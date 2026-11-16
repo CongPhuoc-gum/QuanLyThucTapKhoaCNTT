@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OJT — Test Console (P1)</title>
+<style>
+  :root {
+    --bg: #f0f2f5;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #1677ff;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --err: #dc2626;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+  code, pre, input, select, textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 12px 20px;
+    background: #001529; color: #fff;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-size: 16px; font-weight: 600; letter-spacing: .2px; }
+  .brand .ver { font-size: 11px; background: #1677ff; padding: 2px 7px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+  .topbar .right { display: flex; align-items: center; gap: 14px; font-size: 12px; }
+  .api-status { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); display: inline-block; }
+  .dot.ok { background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.25); }
+  .dot.err { background: #f87171; box-shadow: 0 0 0 3px rgba(248,113,113,.25); }
+
+  /* ---------- layout ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    gap: 16px; padding: 16px 20px 40px;
+    align-items: start;
+  }
+  @media (max-width: 1000px) { .layout { grid-template-columns: 1fr; } }
+
+  aside { display: flex; flex-direction: column; gap: 14px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .card h2 {
+    font-size: 13px; text-transform: uppercase; letter-spacing: .6px;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600;
+  }
+  .field { margin-bottom: 8px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+  input, select, textarea {
+    width: 100%; padding: 7px 9px; font-size: 13px;
+    border: 1px solid #d1d5db; border-radius: 7px; background: #fff; color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid rgba(22,119,255,.25); border-color: var(--primary); }
+
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  button {
+    font-family: inherit; font-size: 12.5px; cursor: pointer;
+    padding: 6px 11px; border-radius: 7px;
+    border: 1px solid #d1d5db; background: #fff; color: var(--text);
+    transition: all .12s;
+  }
+  button:hover { border-color: var(--primary); color: var(--primary); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+  button.primary:hover { background: #0958d9; color: #fff; }
+  button.danger { border-color: #fecaca; color: var(--err); }
+  button.danger:hover { background: #fef2f2; border-color: var(--err); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ---------- token box ---------- */
+  .token-box {
+    margin-top: 10px; padding: 9px 10px; border-radius: 8px;
+    background: #f8fafc; border: 1px dashed #cbd5e1; font-size: 11.5px;
+  }
+  .token-box .row { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .token-box .k { color: var(--muted); }
+  .token-box .v { font-weight: 600; }
+  .token-str { word-break: break-all; color: #475569; font-size: 10.5px; line-height: 1.4; }
+  .empty-token { color: var(--muted); font-style: italic; }
+
+  /* ---------- response panel ---------- */
+  main { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 68px; }
+  .resp { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .resp-head {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 14px; border-bottom: 1px solid var(--border); background: #fafafa;
+  }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; letter-spacing: .3px; }
+  .pill.s2 { background: #dcfce7; color: #15803d; }
+  .pill.s4 { background: #fef3c7; color: #b45309; }
+  .pill.s5 { background: #fee2e2; color: #b91c1c; }
+  .pill.s0 { background: #e5e7eb; color: #374151; }
+  .method { font-weight: 700; font-size: 12px; color: var(--primary); }
+  .path { font-size: 12px; color: #374151; word-break: break-all; }
+  .ms { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+  pre#respBody {
+    margin: 0; padding: 14px; max-height: 46vh; overflow: auto;
+    font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    background: #fff;
+  }
+  .hint { padding: 40px 14px; text-align: center; color: var(--muted); font-size: 13px; }
+
+  /* ---------- history ---------- */
+  .hist { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; }
+  .hist h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+  .hist ul { list-style: none; margin: 0; padding: 0; max-height: 210px; overflow: auto; }
+  .hist li {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 0; border-bottom: 1px dashed #eceff3; font-size: 12px;
+  }
+  .hist li:last-child { border-bottom: 0; }
+  .hist .t { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .hist .p { color: #374151; word-break: break-all; }
+
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.5; margin-top: 8px; }
+  .footer { text-align: center; color: var(--muted); font-size: 11.5px; padding: 0 20px 24px; }
+
+  /* ---------- toast ---------- */
+  #toastArea {
+    position: fixed; right: 20px; top: 74px; z-index: 50;
+    display: flex; flex-direction: column; gap: 8px;
+    max-width: 380px;
+  }
+  .toast {
+    padding: 11px 14px; border-radius: 9px; font-size: 12.5px; line-height: 1.5;
+    box-shadow: 0 6px 20px rgba(0,0,0,.16); white-space: pre-wrap;
+    display: flex; gap: 10px; align-items: flex-start;
+    animation: toastIn .18s ease-out;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .toast.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+  .toast.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+  .toast.warn { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+  .toast .x {
+    margin-left: auto; cursor: pointer; font-weight: 700; opacity: .55;
+    background: none; border: 0; padding: 0 2px; font-size: 14px; line-height: 1;
+  }
+  .toast .x:hover { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div id="toastArea"></div>
+
+<div class="topbar">
+  <div class="brand">🧪 OJT Test Console <span class="ver">P1</span></div>
+  <div class="right">
+    <span id="baseUrlLabel"></span>
+    <span class="api-status"><span class="dot" id="healthDot"></span><span id="healthText">đang kiểm tra…</span></span>
+    <a href="/swagger" target="_blank" style="color:#9ae6b4;text-decoration:none">Swagger ↗</a>
+  </div>
+</div>
+
+<div class="layout">
+  <aside>
+
+    <!-- ============ 1. ĐĂNG NHẬP ============ -->
+    <section class="card">
+      <h2>1. Đăng nhập</h2>
+
+      <div class="field">
+        <label>Tài khoản mẫu (bấm để điền)</label>
+        <select id="seedAccount" onchange="dienTaiKhoan()">
+          <option value="">— chọn tài khoản seed —</option>
+          <option value="admin@ute.udn.vn|Admin@2026">admin@ute.udn.vn — Admin</option>
+          <option value="giaovu01@ute.udn.vn|GiaoVu@2026">giaovu01@ute.udn.vn — GiaoVu</option>
+          <option value="gv001@gv.ute.udn.vn|GiangVien@2026">gv001@gv.ute.udn.vn — GiangVien</option>
+          <option value="sv001@sv.ute.udn.vn|SinhVien@2026">sv001@sv.ute.udn.vn — SinhVien</option>
+          <option value="mentor01@gmail.com|Mentor@2026">mentor01@gmail.com — NhanVienDN</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Email</label>
+        <input id="email" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Mật khẩu</label>
+        <input id="password" type="password" autocomplete="new-password">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="dangNhap()">Đăng nhập</button>
+        <button onclick="layMe()">GET /me</button>
+        <button onclick="lamMoiToken()">Refresh</button>
+        <button onclick="dangXuat()">Đăng xuất</button>
+      </div>
+
+      <div class="token-box" id="tokenBox">
+        <div class="empty-token">Chưa đăng nhập — chưa có token.</div>
+      </div>
+    </section>
+
+    <!-- ============ 2. HỒ SƠ / ĐỔI MẬT KHẨU ============ -->
+    <section class="card">
+      <h2>2. Đổi mật khẩu (P1.2)</h2>
+      <div class="field">
+        <label>Mật khẩu cũ</label>
+        <input id="mkCu" placeholder="SinhVien@2026">
+      </div>
+      <div class="field">
+        <label>Mật khẩu mới</label>
+        <input id="mkMoi" placeholder="SinhVien@2027">
+      </div>
+      <div class="btns">
+        <button class="primary" onclick="doiMatKhau()">Đổi mật khẩu</button>
+        <button onclick="doiMatKhauYeu()">Case lỗi: mật khẩu yếu</button>
+        <button onclick="doiMatKhauSaiCu()">Case lỗi: sai MK cũ</button>
+      </div>
+      <div class="note">Tài khoản tạo mới có <code>phaiDoiMatKhau = true</code> → bị chặn mọi API trừ đổi mật khẩu (P1.3).</div>
+    </section>
+
+    <!-- ============ 3. QUẢN LÝ TÀI KHOẢN ============ -->
+    <section class="card">
+      <h2>3. Quản lý tài khoản (P1.4)</h2>
+
+      <div class="field">
+        <label>Mã người dùng (tự điền sau khi tạo / chọn ở danh sách)</label>
+        <input id="maNguoiDung" placeholder="dán maNguoiDung vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="danhSach()">Danh sách</button>
+        <button onclick="chiTiet()">Chi tiết</button>
+        <button onclick="taoGiangVien()">Tạo GV mới</button>
+        <button onclick="suaNguoiDung()">Sửa</button>
+      </div>
+      <div class="btns">
+        <button onclick="khoaTaiKhoan()">Khóa</button>
+        <button onclick="moKhoaTaiKhoan()">Mở khóa</button>
+        <button class="danger" onclick="xoaNguoiDung()">Xóa mềm</button>
+      </div>
+
+      <div class="note">Nút <b>Khóa / Mở khóa / Sửa / Xóa</b> tác động lên mã ở ô trên.</div>
+    </section>
+
+    <!-- ============ 4. CASE LỖI ============ -->
+    <section class="card">
+      <h2>4. Case lỗi (401 / 403 / 409 / 422 / 423)</h2>
+      <div class="btns">
+        <button onclick="khongToken()">Không token → 401</button>
+        <button onclick="tokenRac()">Token rác → 401</button>
+        <button onclick="quyenSai()">SV chưa đổi MK → 403</button>
+        <button onclick="quyenSaiSauKhiDoiMk()">GV đã đổi MK → 403 (sai vai trò)</button>
+        <button onclick="saiMatKhau()">Sai mật khẩu → 401</button>
+        <button onclick="trungEmail()">Trùng email → 409</button>
+        <button onclick="thieuHoSo()">Thiếu hồ sơ → 422</button>
+        <button onclick="saiDomain()">Sai domain email → 422</button>
+        <button onclick="validation422()">Validation → 422</button>
+        <button class="danger" onclick="sai5Lan()">Sai 5 lần → 423</button>
+      </div>
+    </section>
+
+    <!-- ============ 5. IMPORT ============ -->
+    <section class="card">
+      <h2>5. Cấp tài khoản hàng loạt (P1.6)</h2>
+      <div class="btns">
+        <button class="primary" onclick="import2Dong()">Import 2 dòng hợp lệ</button>
+        <button onclick="importCoLoi()">Import có dòng lỗi</button>
+        <button onclick="importRong()">Import rỗng → 422</button>
+      </div>
+    </section>
+
+  </aside>
+
+  <main>
+    <div class="resp">
+      <div class="resp-head">
+        <span class="pill s0" id="respStatus">—</span>
+        <span class="method" id="respMethod"></span>
+        <span class="path" id="respPath">Chưa gọi API nào</span>
+        <span class="ms" id="respMs"></span>
+      </div>
+      <div id="respWrap">
+        <div class="hint">Bấm một nút bên trái để bắt đầu.<br>Kết quả JSON của API sẽ hiện ở đây.</div>
+      </div>
+    </div>
+
+    <div class="hist">
+      <h3>Lịch sử gọi API (<span id="histCount">0</span>)</h3>
+      <ul id="histList"></ul>
+    </div>
+  </main>
+</div>
+
+<div class="footer">
+  Trang test này chỉ dùng cho môi trường Development. Mật khẩu không được lưu ở đâu cả — chỉ giữ trong biến của trang.
+</div>
+
+<script>
+"use strict";
+
+const state = {
+  token: null,
+  refreshToken: null,
+  email: null,
+  vaiTro: null,
+  maNguoiDung: null,
+  taiKhoanMoi: null,
+  pending: 0
+};
+
+const $ = (id) => document.getElementById(id);
+
+/* ------------------------------------------------------------------ */
+/* Thông báo (không chặn trang như alert)                              */
+/* ------------------------------------------------------------------ */
+function thongBao(noiDung, loai) {
+  const khu = $("toastArea");
+  const box = document.createElement("div");
+  box.className = "toast " + (loai || "info");
+
+  const text = document.createElement("span");
+  text.textContent = noiDung;
+  box.appendChild(text);
+
+  const nut = document.createElement("button");
+  nut.className = "x";
+  nut.type = "button";
+  nut.textContent = "×";
+  nut.onclick = () => box.remove();
+  box.appendChild(nut);
+
+  khu.insertBefore(box, khu.firstChild);
+
+  const hen = setTimeout(() => box.remove(), loai === "warn" ? 12000 : 7000);
+  nut.onclick = () => { clearTimeout(hen); box.remove(); };
+
+  while (khu.children.length > 4) khu.removeChild(khu.lastChild);
+}
+
+/* ------------------------------------------------------------------ */
+/* Gọi API                                                             */
+/* ------------------------------------------------------------------ */
+async function goiApi(method, path, body, opts) {
+  opts = opts || {};
+  const headers = {};
+  const token = opts.token !== undefined ? opts.token : state.token;
+  if (token) headers["Authorization"] = "Bearer " + token;
+
+  const init = { method: method, headers: headers };
+  if (body !== undefined && body !== null) {
+    headers["Content-Type"] = "application/json; charset=utf-8";
+    init.body = JSON.stringify(body);
+  }
+
+  const batDau = performance.now();
+  state.pending++;
+  capNhatTrangThaiCho();
+
+  let status = 0;
+  let duLieu = null;
+  let loiMang = null;
+
+  try {
+    const res = await fetch(path, init);
+    status = res.status;
+    const text = await res.text();
+    if (text) {
+      try { duLieu = JSON.parse(text); } catch (e) { duLieu = text; }
+    }
+    await new Promise((r) => setTimeout(r, 60));
+    hienKetQua(method, path, status, performance.now() - batDau, duLieu);
+  } catch (e) {
+    loiMang = String(e);
+    hienKetQua(method, path, 0, performance.now() - batDau, "Lỗi kết nối: " + loiMang + "\n\nAPI đã chạy chưa? Kiểm tra http://localhost:5080/health");
+  }
+
+  state.pending--;
+  capNhatTrangThaiCho();
+
+  return { status: status, body: duLieu };
+}
+
+function hienKetQua(method, path, status, ms, duLieu) {
+  $("respStatus").textContent = status === 0 ? "LỖI" : status;
+  $("respStatus").className = "pill " + (status === 0 ? "s0" : String(status)[0] === "2" ? "s2" : String(status)[0] === "4" ? "s4" : "s5");
+  $("respMethod").textContent = method;
+  $("respPath").textContent = path;
+  $("respMs").textContent = Math.round(ms) + " ms";
+
+  const noiDung = typeof duLieu === "string" ? duLieu : JSON.stringify(duLieu, null, 2);
+
+  const wrap = $("respWrap");
+  wrap.innerHTML = "";
+  const pre = document.createElement("pre");
+  pre.id = "respBody";
+  // textContent => escape HTML tự động, không sợ XSS
+  pre.textContent = noiDung === undefined ? "(không có nội dung)" : noiDung;
+  wrap.appendChild(pre);
+
+  themLichSu(method, path, status, Math.round(ms));
+}
+
+function themLichSu(method, path, status, ms) {
+  const ul = $("histList");
+  const li = document.createElement("li");
+
+  const pill = document.createElement("span");
+  pill.className = "pill " + (status === 0 ? "s0" : String(status)[0] === "2" ? "s2" : String(status)[0] === "4" ? "s4" : "s5");
+  pill.textContent = status === 0 ? "ERR" : status;
+
+  const p = document.createElement("span");
+  p.className = "p";
+  p.textContent = method + " " + path;
+
+  const t = document.createElement("span");
+  t.className = "t";
+  t.textContent = ms + " ms · " + new Date().toLocaleTimeString("vi-VN");
+
+  li.appendChild(pill);
+  li.appendChild(p);
+  li.appendChild(t);
+  ul.insertBefore(li, ul.firstChild);
+
+  while (ul.children.length > 40) ul.removeChild(ul.lastChild);
+  $("histCount").textContent = ul.children.length;
+}
+
+function capNhatTrangThaiCho() {
+  document.querySelectorAll("button").forEach((b) => {
+    b.disabled = state.pending > 0;
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Token                                                               */
+/* ------------------------------------------------------------------ */
+function capNhatTokenBox() {
+  const box = $("tokenBox");
+  box.innerHTML = "";
+
+  if (!state.token) {
+    const d = document.createElement("div");
+    d.className = "empty-token";
+    d.textContent = "Chưa đăng nhập — chưa có token.";
+    box.appendChild(d);
+    return;
+  }
+
+  const dong = (k, v) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    const ks = document.createElement("span"); ks.className = "k"; ks.textContent = k;
+    const vs = document.createElement("span"); vs.className = "v"; vs.textContent = v;
+    row.appendChild(ks); row.appendChild(vs);
+    return row;
+  };
+
+  box.appendChild(dong("Email", state.email || "-"));
+  box.appendChild(dong("Vai trò", state.vaiTro || "-"));
+
+  const nhan = document.createElement("div");
+  nhan.className = "k";
+  nhan.textContent = "Access token (còn " + demNguocToken() + ")";
+  box.appendChild(nhan);
+
+  const str = document.createElement("div");
+  str.className = "token-str";
+  str.textContent = state.token;
+  box.appendChild(str);
+}
+
+let demNguocTimer = null;
+let tokenHetHan = 0;
+
+function demNguocToken() {
+  if (!tokenHetHan) return "?";
+  const conLai = Math.max(0, Math.floor((tokenHetHan - Date.now()) / 1000));
+  const m = Math.floor(conLai / 60);
+  const s = conLai % 60;
+  return m + " phút " + String(s).padStart(2, "0") + " giây";
+}
+
+function luuDangNhap(data) {
+  state.token = data.accessToken;
+  state.refreshToken = data.refreshToken;
+  state.email = data.email;
+  state.vaiTro = data.vaiTro;
+  state.maNguoiDung = data.maNguoiDung;
+  tokenHetHan = new Date(data.accessTokenHetHan).getTime();
+  capNhatTokenBox();
+
+  if (demNguocTimer) clearInterval(demNguocTimer);
+  demNguocTimer = setInterval(capNhatTokenBox, 1000);
+}
+
+function xoaToken() {
+  state.token = null;
+  state.refreshToken = null;
+  state.email = null;
+  state.vaiTro = null;
+  state.maNguoiDung = null;
+  tokenHetHan = 0;
+  if (demNguocTimer) clearInterval(demNguocTimer);
+  capNhatTokenBox();
+}
+
+function dienTaiKhoan() {
+  const v = $("seedAccount").value;
+  if (!v) return;
+  const phan = v.split("|");
+  $("email").value = phan[0];
+  $("password").value = phan[1];
+}
+
+/* ------------------------------------------------------------------ */
+/* Hành động                                                           */
+/* ------------------------------------------------------------------ */
+async function dangNhap() {
+  const email = $("email").value.trim();
+  const matKhau = $("password").value;
+
+  if (!email || !matKhau) {
+    thongBao("Chưa nhập email/mật khẩu.\nChọn 'tài khoản seed' ở ô trên để tự điền.", "warn");
+    return;
+  }
+
+  const kq = await goiApi("POST", "/api/v1/auth/login", { email: email, matKhau: matKhau });
+
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    luuDangNhap(kq.body.data);
+    thongBao(
+      "Đăng nhập OK với " + kq.body.data.email + " (" + kq.body.data.vaiTro + ")" +
+      (kq.body.data.phaiDoiMatKhau ? "\nTài khoản này PHẢI ĐỔI MẬT KHẨU trước — mọi API khác sẽ trả 403 (xem mục 2)." : ""),
+      kq.body.data.phaiDoiMatKhau ? "warn" : "ok"
+    );
+  } else {
+    xoaToken();
+    thongBao("Đăng nhập thất bại với " + email + " → HTTP " + kq.status, "warn");
+  }
+}
+
+async function layMe() {
+  await goiApi("GET", "/api/v1/auth/me");
+}
+
+async function lamMoiToken() {
+  if (!state.refreshToken) {
+    thongBao("Chưa có refresh token — đăng nhập trước đã.");
+    return;
+  }
+  const kq = await goiApi("POST", "/api/v1/auth/refresh", { refreshToken: state.refreshToken });
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    state.token = kq.body.data.accessToken;
+    state.refreshToken = kq.body.data.refreshToken;
+    tokenHetHan = new Date(kq.body.data.accessTokenHetHan).getTime();
+    capNhatTokenBox();
+  }
+}
+
+async function dangXuat() {
+  await goiApi("POST", "/api/v1/auth/dang-xuat", {});
+  xoaToken();
+}
+
+async function doiMatKhau() {
+  await goiApi("POST", "/api/v1/auth/doi-mat-khau", {
+    matKhauCu: $("mkCu").value,
+    matKhauMoi: $("mkMoi").value
+  });
+}
+
+async function doiMatKhauYeu() {
+  await goiApi("POST", "/api/v1/auth/doi-mat-khau", {
+    matKhauCu: $("mkCu").value,
+    matKhauMoi: "abc"
+  });
+}
+
+async function doiMatKhauSaiCu() {
+  await goiApi("POST", "/api/v1/auth/doi-mat-khau", {
+    matKhauCu: "mat-khau-sai-123",
+    matKhauMoi: $("mkMoi").value || "MatKhauMoi@2026"
+  });
+}
+
+/* ---------------- quản lý tài khoản ---------------- */
+async function danhSach() {
+  const kq = await goiApi("GET", "/api/v1/nguoi-dung?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maNguoiDung").value = kq.body.data.items[0].maNguoiDung;
+  }
+}
+
+async function chiTiet() {
+  const id = $("maNguoiDung").value.trim();
+  if (!id) { thongBao("Nhập mã người dùng trước (hoặc bấm Danh sách để tự điền)."); return; }
+  await goiApi("GET", "/api/v1/nguoi-dung/" + encodeURIComponent(id));
+}
+
+function maNgan() {
+  return Math.random().toString(36).slice(2, 7);
+}
+
+async function taoGiangVien() {
+  const duoi = maNgan();
+  const body = {
+    hoTen: "Giảng Viên Test " + duoi,
+    email: "gvtest" + duoi + "@gv.ute.udn.vn",
+    vaiTro: "GiangVien",
+    soDienThoai: "0905123456",
+    hoSo: {
+      maSoGiangVien: "GVT" + duoi,
+      hocVi: "Thạc sĩ",
+      boMon: "Công nghệ phần mềm",
+      chuyenMon: "Kỹ thuật phần mềm",
+      soSinhVienToiDa: 10
+    }
+  };
+
+  const kq = await goiApi("POST", "/api/v1/nguoi-dung", body);
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maNguoiDung").value = kq.body.data.maNguoiDung;
+    state.taiKhoanMoi = {
+      email: kq.body.data.email,
+      matKhau: kq.body.data.matKhauBanDau,
+      id: kq.body.data.maNguoiDung
+    };
+    thongBao(
+      "Đã tạo tài khoản.\n" +
+      "Email: " + kq.body.data.email + "\n" +
+      "Mật khẩu ban đầu: " + kq.body.data.matKhauBanDau + "\n" +
+      "Đã lưu tài khoản này để test luồng đổi mật khẩu / phân quyền.",
+      "ok"
+    );
+  }
+}
+
+async function suaNguoiDung() {
+  const id = $("maNguoiDung").value.trim();
+  if (!id) { thongBao("Nhập mã người dùng trước."); return; }
+  await goiApi("PUT", "/api/v1/nguoi-dung/" + encodeURIComponent(id), {
+    hoTen: "Đã sửa lúc " + new Date().toLocaleTimeString("vi-VN"),
+    soDienThoai: "0905987654",
+    hoSo: { hocVi: "Tiến sĩ" }
+  });
+}
+
+async function khoaTaiKhoan() {
+  const id = $("maNguoiDung").value.trim();
+  if (!id) { thongBao("Nhập mã người dùng trước."); return; }
+  await goiApi("PATCH", "/api/v1/nguoi-dung/" + encodeURIComponent(id) + "/khoa", {
+    lyDo: "Kiểm thử khóa tài khoản từ Test Console"
+  });
+}
+
+async function moKhoaTaiKhoan() {
+  const id = $("maNguoiDung").value.trim();
+  if (!id) { thongBao("Nhập mã người dùng trước."); return; }
+  await goiApi("PATCH", "/api/v1/nguoi-dung/" + encodeURIComponent(id) + "/mo-khoa");
+}
+
+async function xoaNguoiDung() {
+  const id = $("maNguoiDung").value.trim();
+  if (!id) { thongBao("Nhập mã người dùng trước."); return; }
+  await goiApi("DELETE", "/api/v1/nguoi-dung/" + encodeURIComponent(id));
+}
+
+/* ---------------- case lỗi ---------------- */
+async function khongToken() {
+  await goiApi("GET", "/api/v1/nguoi-dung", null, { token: "" });
+}
+
+async function tokenRac() {
+  await goiApi("GET", "/api/v1/auth/me", null, { token: "token-khong-hop-le" });
+}
+
+async function quyenSai() {
+  // sv001 ở seed còn phaiDoiMatKhau = true => bị middleware chặn TRƯỚC khi xét vai trò
+  thongBao("Đăng nhập sv001 (chưa đổi mật khẩu) rồi gọi /nguoi-dung.\nKỳ vọng: 403 với lý do 'phải đổi mật khẩu'.");
+  const kq = await goiApi("POST", "/api/v1/auth/login", {
+    email: "sv001@sv.ute.udn.vn",
+    matKhau: "SinhVien@2026"
+  });
+  if (kq.status !== 200) {
+    thongBao("sv001 không đăng nhập được (HTTP " + kq.status + ").", "warn");
+    return;
+  }
+  await goiApi("GET", "/api/v1/nguoi-dung", null, { token: kq.body.data.accessToken });
+}
+
+async function quyenSaiSauKhiDoiMk() {
+  const tk = state.taiKhoanMoi;
+  if (!tk) {
+    thongBao("Bấm 'Tạo GV mới' trước — nút này cần 1 tài khoản vừa tạo.", "warn");
+    return;
+  }
+
+  thongBao("Luồng: login → đổi mật khẩu → login lại → gọi API quản lý.\nKỳ vọng: 403 'không có quyền' (GV không phải Admin/Giáo vụ).");
+
+  const dangNhap1 = await goiApi("POST", "/api/v1/auth/login", { email: tk.email, matKhau: tk.matKhau });
+  if (dangNhap1.status !== 200) {
+    thongBao("Login lần 1 thất bại (HTTP " + dangNhap1.status + ").", "warn");
+    return;
+  }
+
+  const mkMoi = "GvTest@2026";
+  const doiMk = await goiApi("POST", "/api/v1/auth/doi-mat-khau",
+    { matKhauCu: tk.matKhau, matKhauMoi: mkMoi },
+    { token: dangNhap1.body.data.accessToken });
+  if (doiMk.status !== 200) {
+    thongBao("Đổi mật khẩu thất bại (HTTP " + doiMk.status + ").", "warn");
+    return;
+  }
+
+  const dangNhap2 = await goiApi("POST", "/api/v1/auth/login", { email: tk.email, matKhau: mkMoi });
+  if (dangNhap2.status !== 200) {
+    thongBao("Login lần 2 thất bại (HTTP " + dangNhap2.status + ").", "warn");
+    return;
+  }
+
+  thongBao("Đã đổi mật khẩu, phaiDoiMatKhau = " + dangNhap2.body.data.phaiDoiMatKhau + ". Giờ gọi API quản lý…", "ok");
+
+  await goiApi("GET", "/api/v1/nguoi-dung", null, { token: dangNhap2.body.data.accessToken });
+}
+
+async function saiMatKhau() {
+  await goiApi("POST", "/api/v1/auth/login", {
+    email: "admin@ute.udn.vn",
+    matKhau: "mat-khau-sai"
+  });
+}
+
+async function trungEmail() {
+  await goiApi("POST", "/api/v1/nguoi-dung", {
+    hoTen: "Trùng Email",
+    email: "sv001@sv.ute.udn.vn",
+    vaiTro: "SinhVien",
+    hoSo: { maSoSinhVien: "TRUNG" + maNgan() }
+  });
+}
+
+async function thieuHoSo() {
+  await goiApi("POST", "/api/v1/nguoi-dung", {
+    hoTen: "SV Thiếu Hồ Sơ",
+    email: "svthieuhoso@sv.ute.udn.vn",
+    vaiTro: "SinhVien"
+  });
+}
+
+async function saiDomain() {
+  await goiApi("POST", "/api/v1/nguoi-dung", {
+    hoTen: "SV Gmail",
+    email: "sv" + maNgan() + "@gmail.com",
+    vaiTro: "SinhVien",
+    hoSo: { maSoSinhVien: "GM" + maNgan() }
+  });
+}
+
+async function validation422() {
+  await goiApi("POST", "/api/v1/auth/login", { email: "khong-phai-email", matKhau: "x" });
+}
+
+async function sai5Lan() {
+  const email = "ghost" + maNgan() + "@sv.ute.udn.vn";
+  const ketQua = [];
+  for (let i = 1; i <= 5; i++) {
+    const kq = await goiApi("POST", "/api/v1/auth/login", { email: email, matKhau: "sai-mat-khau" });
+    ketQua.push(kq.status);
+  }
+  thongBao(
+    "Sai mật khẩu 5 lần với email: " + email + "\n\n" +
+    "Mã trả về: " + ketQua.join(" → ") + "\n\n" +
+    "Kỳ vọng: 401, 401, 401, 401, 423 (lần 5 khóa tạm 15 phút)."
+  );
+}
+
+/* ---------------- import ---------------- */
+async function import2Dong() {
+  const a = maNgan(), b = maNgan();
+  await goiApi("POST", "/api/v1/nguoi-dung/import", {
+    danhSach: [
+      { hoTen: "SV Import A", email: "svimpa" + a + "@sv.ute.udn.vn", vaiTro: "SinhVien", hoSo: { maSoSinhVien: "IMA" + a } },
+      { hoTen: "SV Import B", email: "svimpb" + b + "@sv.ute.udn.vn", vaiTro: "SinhVien", hoSo: { maSoSinhVien: "IMB" + b } }
+    ]
+  });
+}
+
+async function importCoLoi() {
+  const a = maNgan();
+  await goiApi("POST", "/api/v1/nguoi-dung/import", {
+    danhSach: [
+      { hoTen: "SV Import OK", email: "svimpc" + a + "@sv.ute.udn.vn", vaiTro: "SinhVien", hoSo: { maSoSinhVien: "IMC" + a } },
+      { hoTen: "SV Trùng Email", email: "sv001@sv.ute.udn.vn", vaiTro: "SinhVien", hoSo: { maSoSinhVien: "IMD" + a } }
+    ]
+  });
+}
+
+async function importRong() {
+  await goiApi("POST", "/api/v1/nguoi-dung/import", { danhSach: [] });
+}
+
+/* ------------------------------------------------------------------ */
+/* Khởi động                                                           */
+/* ------------------------------------------------------------------ */
+$("baseUrlLabel").textContent = location.origin;
+
+// Điền sẵn tài khoản admin để bấm 1 nút là chạy được
+$("email").value = "admin@ute.udn.vn";
+$("password").value = "Admin@2026";
+
+(async function kiemTraApi() {
+  try {
+    const res = await fetch("/health");
+    if (res.ok) {
+      $("healthDot").className = "dot ok";
+      $("healthText").textContent = "API đang chạy";
+    } else {
+      $("healthDot").className = "dot err";
+      $("healthText").textContent = "API lỗi " + res.status;
+    }
+  } catch (e) {
+    $("healthDot").className = "dot err";
+    $("healthText").textContent = "Không kết nối được";
+  }
+})();
+
+capNhatTokenBox();
+</script>
+</body>
+</html>
