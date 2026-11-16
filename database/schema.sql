@@ -106,6 +106,7 @@ CREATE TABLE doanh_nghiep (
 CREATE TABLE nhan_vien_dn (
     ma_nhan_vien CHAR(36) PRIMARY KEY,
     ma_doanh_nghiep CHAR(36) NOT NULL,
+    ma_nguoi_dung CHAR(36),
     chuc_danh VARCHAR(100),
     bo_phan VARCHAR(100),
     nam_kinh_nghiem INT,
@@ -568,6 +569,7 @@ ALTER TABLE doanh_nghiep ADD CONSTRAINT fk_doanh_nghiep_ma_giao_vu_phu_trach FOR
 
 -- nhan_vien_dn
 ALTER TABLE nhan_vien_dn ADD CONSTRAINT fk_nhan_vien_dn_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
+ALTER TABLE nhan_vien_dn ADD CONSTRAINT fk_nhan_vien_dn_ma_nguoi_dung FOREIGN KEY (ma_nguoi_dung) REFERENCES nguoi_dung(ma_nguoi_dung);
 
 -- chung_chi_ngoai_ngu
 ALTER TABLE chung_chi_ngoai_ngu ADD CONSTRAINT fk_chung_chi_ngoai_ngu_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
@@ -712,6 +714,9 @@ CREATE INDEX idx_sinh_vien_ma_so ON sinh_vien(ma_so_sinh_vien) WHERE da_xoa = FA
 CREATE INDEX idx_giang_vien_ma_so ON giang_vien(ma_so_giang_vien) WHERE da_xoa = FALSE;
 CREATE INDEX idx_giao_vu_ma_so ON giao_vu(ma_so_can_bo) WHERE da_xoa = FALSE;
 CREATE INDEX idx_doanh_nghiep_mst ON doanh_nghiep(ma_so_thue) WHERE da_xoa = FALSE;
+CREATE INDEX idx_nhan_vien_dn_dn ON nhan_vien_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_nhan_vien_dn_nguoi_dung ON nhan_vien_dn(ma_nguoi_dung)
+    WHERE da_xoa = FALSE AND ma_nguoi_dung IS NOT NULL;
 
 CREATE INDEX idx_dot_ojt_trang_thai ON dot_ojt(trang_thai) WHERE da_xoa = FALSE;
 CREATE INDEX idx_dot_ojt_hoc_ky_nam_hoc ON dot_ojt(hoc_ky, nam_hoc) WHERE da_xoa = FALSE;

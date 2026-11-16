@@ -1,5 +1,6 @@
 namespace Ojt.Domain.Entities;
 
+/// <summary>Bảng doanh_nghiep.</summary>
 public class DoanhNghiep : BaseEntity, IDeleteAuditable
 {
     public string TenDoanhNghiep { get; set; } = string.Empty;
@@ -15,11 +16,23 @@ public class DoanhNghiep : BaseEntity, IDeleteAuditable
     public string? GioiThieu { get; set; }
     public string? LoaiDoanhNghiep { get; set; }
     public string TrangThai { get; set; } = "ChoPhepTaoTaiKhoan";
-    public DateTime? NgayBatDauHopTac { get; set; }
-    public DateTime? NgayKetThucHopTac { get; set; }
+    public DateOnly? NgayBatDauHopTac { get; set; }
+    public DateOnly? NgayKetThucHopTac { get; set; }
     public string? MaGiaoVuPhuTrach { get; set; }
     public string? GhiChu { get; set; }
+}
 
-    public virtual GiaoVu? GiaoVuPhuTrach { get; set; }
-    public virtual NhanVienDn? NhanVien { get; set; }
+/// <summary>Bảng nhan_vien_dn — mentor/nhân viên doanh nghiệp, kế thừa 1-1 từ nguoi_dung.</summary>
+public class NhanVienDn : BaseEntity, IDeleteAuditable
+{
+    public string MaDoanhNghiep { get; set; } = string.Empty;
+    public string? MaNguoiDung { get; set; }
+    public string? ChucDanh { get; set; }
+    public string? BoPhan { get; set; }
+    public int? NamKinhNghiem { get; set; }
+    public int? SoSinhVienHuongDanToiDa { get; set; }
+    public string? TrangThaiHuongDan { get; set; }
+
+    public DoanhNghiep DoanhNghiep { get; set; } = null!;
+    public NguoiDung? NguoiDung { get; set; }
 }

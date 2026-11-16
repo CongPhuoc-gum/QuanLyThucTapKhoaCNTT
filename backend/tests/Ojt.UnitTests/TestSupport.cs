@@ -1,0 +1,103 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
+using Ojt.Application.Common;
+using Ojt.Application.Security;
+using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Auth;
+using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Security;
+
+namespace Ojt.UnitTests;
+
+internal static class TestSupport
+{
+    public static IConfiguration TaoConfig() => new ConfigurationBuilder()
+        .AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Jwt:Issuer"] = "ojt-test",
+            ["Jwt:Audience"] = "ojt-test-client",
+            ["Jwt:Key"] = "TEST_KEY_0123456789_0123456789_0123456789",
+            ["Jwt:AccessMinutes"] = "30",
+            ["Jwt:RefreshDays"] = "7",
+            ["Auth:DefaultPassword"] = "Ojt@2026"
+        })
+        .Build();
+
+    public static AppDbContext TaoDb()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning))
+            .Options;
+
+        return new AppDbContext(options);
+    }
+
+    public static AuthService TaoAuthService(AppDbContext db, ILoginAttemptTracker? tracker = null)
+    {
+        var config = TaoConfig();
+        tracker ??= new InMemoryLoginAttemptTracker(new MemoryCache(new MemoryCacheOptions()));
+        return new AuthService(db, new JwtTokenService(config), tracker, config);
+    }
+
+    public static async Task<NguoiDung> ThemNguoiDungAsync(
+        AppDbContext db,
+        string email = "sv001@sv.ute.udn.vn",
+        string matKhau = "SinhVien@2026",
+        string vaiTro = "SinhVien",
+        bool phaiDoiMatKhau = true,
+        string trangThai = "HoatDong")
+    {
+        var nguoiDung = new NguoiDung
+        {
+            HoTen = "Người dùng test",
+            Email = email,
+            VaiTro = vaiTro,
+            MatKhauHash = BCrypt.Net.BCrypt.HashPassword(matKhau, 4),
+            PhaiDoiMatKhau = phaiDoiMatKhau,
+            TrangThai = trangThai
+        };
+
+        db.NguoiDungs.Add(nguoiDung);
+        await db.SaveChangesAsync();
+        return nguoiDung;
+    }
+}
+
+/// <summary>Tracker giả để kiểm tra ngưỡng khóa tài khoản.</summary>
+internal sealed class FakeLoginAttemptTracker : ILoginAttemptTracker
+{
+    private readonly int _soLanTraVe;
+    private readonly bool _dangKhoa;
+
+    public FakeLoginAttemptTracker(int soLanTraVe, bool dangKhoa = false)
+    {
+        _soLanTraVe = soLanTraVe;
+        _dangKhoa = dangKhoa;
+    }
+
+    public bool DangBiKhoa(string khoa, out TimeSpan conLai)
+    {
+        conLai = _dangKhoa ? TimeSpan.FromMinutes(10) : TimeSpan.Zero;
+        return _dangKhoa;
+    }
+
+    public int GhiNhanSai(string khoa) => _soLanTraVe;
+
+    public void Reset(string khoa) { }
+}
+
+internal sealed class FakeCurrentUser : ICurrentUser
+{
+    public string? MaNguoiDung { get; init; } = Guid.NewGuid().ToString();
+    public string? Email => "admin@ute.udn.vn";
+    public string? VaiTro { get; init; } = "Admin";
+    public string? MaSinhVien => null;
+    public string? MaGiangVien => null;
+    public string? MaDoanhNghiep => null;
+    public string? IpAddress => "127.0.0.1";
+    public bool IsAuthenticated => true;
+    public bool IsInRole(string vaiTro) => VaiTro == vaiTro;
+}
