@@ -1,64 +1,133 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.IdentityModel.Tokens;
+using System.Diagnostics;
 using System.Text;
-using Ojt.Infrastructure.Data;
-using Ojt.Infrastructure.Auth;
+using FluentValidation;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
+using Ojt.Api.Common;
+using Ojt.Api.Filters;
+using Ojt.Api.Middleware;
+using Ojt.Application.Audit;
 using Ojt.Application.Auth;
+using Ojt.Application.Auth.Dtos;
+using Ojt.Application.Auth.Validators;
 using Ojt.Application.Common;
-using Swashbuckle.AspNetCore.SwaggerGen;
+using Ojt.Application.Security;
+using Ojt.Application.Users;
+using Ojt.Application.Users.Dtos;
+using Ojt.Application.Users.Validators;
+using Ojt.Domain.Constants;
+using Ojt.Infrastructure.Audit;
+using Ojt.Infrastructure.Auth;
+using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Security;
+using Ojt.Infrastructure.Users;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddControllers();
+// ---------------------------------------------------------------------------
+// MVC + validation
+// ---------------------------------------------------------------------------
+builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
 
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
+// Model binding / DataAnnotations lỗi -> vẫn trả response envelope
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(kv => kv.Value is { Errors.Count: > 0 })
+            .ToDictionary(
+                kv => kv.Key,
+                kv => kv.Value!.Errors
+                    .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                    .ToArray());
+
+        var body = new ApiResponse<object>
+        {
+            Success = false,
+            Message = "Dữ liệu không hợp lệ.",
+            Errors = errors,
+            TraceId = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier
+        };
+
+        return new UnprocessableEntityObjectResult(body);
+    };
+});
+
+// ---------------------------------------------------------------------------
+// Swagger
+// ---------------------------------------------------------------------------
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
-    c.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    c.SwaggerDoc("v1", new OpenApiInfo
     {
         Title = "OJT API",
         Version = "v1",
-        Description = "Hệ thống quản lý thực tập sinh tốt nghiệp"
+        Description = "Hệ thống quản lý thực tập sinh tốt nghiệp — Khoa Công nghệ số"
     });
-    c.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
-        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
-        Scheme = "Bearer",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
         BearerFormat = "JWT",
-        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
-        Description = "Nhập 'Bearer {token}'"
+        In = ParameterLocation.Header,
+        Description = "Nhập access token (không cần gõ 'Bearer ')."
     });
-    c.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+
+    c.AddSecurityRequirement(new OpenApiSecurityRequirement
     {
         {
-            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            new OpenApiSecurityScheme
             {
-                Reference = new Microsoft.OpenApi.Models.OpenApiReference
-                {
-                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
-                    Id = "Bearer"
-                }
+                Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" }
             },
             Array.Empty<string>()
         }
     });
 });
 
-// Configure EF Core + Npgsql
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
+// ---------------------------------------------------------------------------
+// Database
+// ---------------------------------------------------------------------------
+var connectionString = builder.Configuration.GetConnectionString("Default");
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("Thiếu ConnectionStrings:Default trong appsettings.json");
 
-// Register IAppDbContext
+builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
 
-// Register Auth service
-builder.Services.AddScoped<IAuthService, AuthService>();
+// ---------------------------------------------------------------------------
+// Services
+// ---------------------------------------------------------------------------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
 
-// Configure JWT Authentication
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddScoped<ITokenService, JwtTokenService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IAuditLogger, AuditLogger>();
+builder.Services.AddSingleton<ILoginAttemptTracker, InMemoryLoginAttemptTracker>();
+
+// FluentValidation (đăng ký tường minh, không cần package auto-validation)
+builder.Services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
+builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoNguoiDungRequest>, TaoNguoiDungRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaNguoiDungRequest>, SuaNguoiDungRequestValidator>();
+
+// ---------------------------------------------------------------------------
+// Authentication / Authorization
+// ---------------------------------------------------------------------------
+var jwtKey = builder.Configuration["Jwt:Key"];
+if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
+    throw new InvalidOperationException("Jwt:Key phải có ít nhất 32 ký tự.");
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -70,30 +139,59 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateIssuerSigningKey = true,
             ValidIssuer = builder.Configuration["Jwt:Issuer"],
             ValidAudience = builder.Configuration["Jwt:Audience"],
-            IssuerSigningKey = new SymmetricSecurityKey(
-                Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role,
+            NameClaimType = System.Security.Claims.ClaimTypes.Name,
+            ClockSkew = TimeSpan.FromSeconds(30)
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("QuanLyTaiKhoan", p => p.RequireRole(VaiTro.Admin, VaiTro.GiaoVu));
+});
+
+// ---------------------------------------------------------------------------
+// CORS cho frontend Vite (React)
+// ---------------------------------------------------------------------------
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
+                     ?? new[] { "http://localhost:5173", "http://localhost:3000" };
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("Default", policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials());
+});
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+// ---------------------------------------------------------------------------
+// Pipeline
+// ---------------------------------------------------------------------------
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI(c =>
     {
         c.SwaggerEndpoint("/swagger/v1/swagger.json", "OJT API v1");
+        c.RoutePrefix = "swagger";
     });
 }
 
-app.UseHttpsRedirection();
+app.UseCors("Default");
 
 app.UseAuthentication();
+app.UseMiddleware<MustChangePasswordMiddleware>();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.MapGet("/health", () => new { status = "ok", service = "ojt-api", time = DateTime.UtcNow })
+   .AllowAnonymous();
 
 app.Run();

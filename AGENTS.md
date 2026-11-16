@@ -2,9 +2,12 @@
 
 ## 1. Trạng thái repository (quan trọng)
 
-- **Chưa có code backend/frontend.** Chỉ có tài liệu thiết kế trong `F:\DATN` và `database/schema.sql` (33 bảng, đã áp vào PostgreSQL qua Docker).
-- File MDJ duy nhất giữ lại: `OJT_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
-- Kế hoạch code: `KEHOACH_CODE_OJT.md` (5 giai đoạn P0–P5, P0 CSDL đã xong).
+- Đã có backend P1 (Auth + quản lý tài khoản) trong `backend/` (solution `Ojt.sln`, 4 project + test).
+- `database/schema.sql` (33 bảng) và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- Chưa có frontend.
+- File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
+- Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0 xong, P1 xong).
+- Nhánh làm việc: `feature/p1-auth` → merge vào `develop` → `main`.
 
 ## 2. Stack kỹ thuật (chốt, không thay đổi)
 
@@ -55,15 +58,20 @@ docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM informati
 | Endpoint | `kebab-case`, danh từ số nhiều | `/api/v1/job-postings` |
 | Enum C# | `PascalCase`, lưu DB dạng string | `TrangThaiPhien.DangThucTap` |
 
-## 5. Kiến trúc code (Clean Architecture, chưa tạo project)
+## 5. Kiến trúc code (Clean Architecture)
 
 ```
-Domain ← Application ← Infrastructure ← Api
+Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 ```
-- `Ojt.Domain`: entity, enum, BaseEntity, không reference package ngoài.
-- `Ojt.Application`: DTO, command/query, validator, interface (`IAppDbContext`, `ICurrentUser`, `IFileStorage`, `IEmailSender`).
-- `Ojt.Infrastructure`: EF Core config, migration, JWT, MinIO, Hangfire, SMTP.
-- `Ojt.Api`: chỉ controller + DI + middleware, **không viết LINQ trực tiếp**.
+- `Ojt.Domain`: entity, enum/hằng số (`Constants.cs`), `BaseEntity` (Id, NgayTao, NgaySua, DaXoa). Không reference package ngoài.
+- `Ojt.Application`: DTO, validator (FluentValidation), interface (`IAppDbContext`, `ICurrentUser`, `IAuthService`, `IUserService`, `IAuditLogger`, `ILoginAttemptTracker`, `ITokenService`).
+- `Ojt.Infrastructure`: `AppDbContext` (map snake_case thủ công), `AuthService`, `UserService`, `JwtTokenService`, `AuditLogger`, `InMemoryLoginAttemptTracker`.
+- `Ojt.Api`: chỉ controller + middleware + DI, **không viết LINQ trực tiếp**.
+  - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
+  - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
+  - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (18 test cho auth/tài khoản).
+- Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ## 6. Quy tắc database (PostgreSQL)
 
@@ -74,6 +82,9 @@ Domain ← Application ← Infrastructure ← Api
 - Ngày giờ DB: `timestamptz`; ngày nghiệp vụ: `date`.
 - Điểm: `numeric(5,2)`, 0–100. Làm tròn: `Math.Round(x, 2, MidpointRounding.AwayFromZero)`.
 - Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
+- Bảng `nhan_vien_dn` có thêm cột `ma_nguoi_dung` (FK → `nguoi_dung`, unique partial) để nhân viên DN đăng nhập — đã có trong `schema.sql`.
+- Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
+- Nạp dữ liệu mẫu: `Get-Content database\seed.sql | docker exec -i ojt_pg psql -U postgres -d ojt`.
 
 ## 7. Auth & phân quyền
 
