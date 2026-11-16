@@ -1,0 +1,75 @@
+# === .NET / C# ================================================================
+bin/
+obj/
+*.user
+*.suo
+.vs/
+[Dd]ebug/
+[Rr]elease/
+*.nupkg
+packages/
+!.nuget/packages.json
+
+# === Node.js / Frontend =======================================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+dist/
+build/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# === IDE ======================================================================
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# === OS =======================================================================
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# === Project-specific =========================================================
+pgdata/
+redisdata/
+miniodata/
+*.bak
+*.sql.bak
+appsettings.Development.json
+usersecrets.config
+
+# === TÀI LIỆU CŨ KHÔNG ĐƨƯỢC ĐÊN LÊN GITHUB ===================================
+06_OJT_SRS_v1.1_Ban_chot.txt
+07_OJT_Tech_KeHoach_v1.1_Ban_chot.txt
+Actor_Usecase_OJT_v1.1.txt
+Bang_V2_CachHoatDong.md
+Bang_V2_HoatDong_TheoActor.md
+Bang_V2_ThietKe.md
+Bao_Cao_ThietKe_OJT_v2.md
+HUONG_DAN_NoiTay.md
+HuongDan_Ve_UseCase_StarUML_OJT_v1.1.txt
+init_mysql_OJT_v1.1.sql
+init_v1.1_VI.sql
+init_v1.1.sql
+NghiepVu_OJT_PhanTich.md
+OJT_FK_CanNoi.md
+OJT_v2_DAY_NOI.md
+OJT_v3_HuongDanNoiDay.md
+OJT_v4_BaoCaoNghiepVu.md
+OJT_v4_FINAL_HuongDanNoiDay.md
+OJT_v4_HuongDanNoiDay.md
+UseCase_PhacThao_OJT_v1.1.txt
+KeHoachCode/
+OLD_ERD_backup/
+KH_ToanBo_DuAn_OJT.md
+KEHOACH_CODE_OJT.md
+BAO_CAO_CSDL_OJT.md

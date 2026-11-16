@@ -1,0 +1,124 @@
+# AGENTS.md — Hệ thống OJT (Thực tập sinh tốt nghiệp)
+
+## 1. Trạng thái repository (quan trọng)
+
+- **Chưa có code backend/frontend.** Chỉ có tài liệu thiết kế trong `F:\DATN` và `database/schema.sql` (33 bảng, đã áp vào PostgreSQL qua Docker).
+- File MDJ duy nhất giữ lại: `OJT_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
+- Kế hoạch code: `KEHOACH_CODE_OJT.md` (5 giai đoạn P0–P5, P0 CSDL đã xong).
+
+## 2. Stack kỹ thuật (chốt, không thay đổi)
+
+| Lớp | Công nghệ | Phiên bản |
+|-----|-----------|-----------|
+| Backend | ASP.NET Core Web API (C#) | .NET 8 LTS |
+| ORM | EF Core + Npgsql | 8.x |
+| Database | PostgreSQL 15 | Docker `postgres:15-alpine` |
+| Auth | JWT + BCrypt (không SSO ở MVP) | — |
+| Validation | FluentValidation | 11.x |
+| Job nền | Hangfire + Redis | 1.8 / 7 |
+| File | MinIO (S3 compatible) | latest |
+| Frontend | React 18 + TypeScript + Vite | — |
+| UI | Ant Design 5 | — |
+
+**Không dùng:** Next.js, Redux, Prisma, SQL Server, MongoDB.
+
+## 3. Cách chạy hạ tầng (PowerShell)
+
+```powershell
+# 1. Khởi động PostgreSQL + pgAdmin (chỉ có 2 service trong compose tại root)
+docker compose up -d
+
+# 2. Kiểm tra container
+docker compose ps
+
+# 3. Xem database (pgAdmin: http://localhost:5050, admin@ute.udn.vn / admin)
+#    PostgreSQL host port: 5433 (container 5432), user: postgres, pass: postgres, db: ojt
+
+# 4. Áp schema (PowerShell KHÔNG hỗ trợ '<' redirect — dùng Get-Content)
+Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
+
+# 5. Kiểm tra 33 bảng
+docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
+```
+
+**Gotcha:** Không dùng `docker compose down -v` khi đã có dữ liệu demo — sẽ mất volume.
+
+## 4. Quy ước đặt tên (bắt buộc)
+
+| Đối tượng | Quy ước | Ví dụ |
+|-----------|---------|-------|
+| Bảng DB | `snake_case` số ít | `nguoi_dung`, `phien_ojt` |
+| Cột DB | `snake_case` | `ma_phien`, `ngay_tao`, `da_xoa` |
+| Entity C# | `PascalCase` tiếng Việt | `NguoiDung`, `PhienOjt` |
+| Property C# | `PascalCase` | `MaNguoiDung`, `HoTen` |
+| JSON API | `camelCase` | `maNguoiDung`, `hoTen` |
+| Endpoint | `kebab-case`, danh từ số nhiều | `/api/v1/job-postings` |
+| Enum C# | `PascalCase`, lưu DB dạng string | `TrangThaiPhien.DangThucTap` |
+
+## 5. Kiến trúc code (Clean Architecture, chưa tạo project)
+
+```
+Domain ← Application ← Infrastructure ← Api
+```
+- `Ojt.Domain`: entity, enum, BaseEntity, không reference package ngoài.
+- `Ojt.Application`: DTO, command/query, validator, interface (`IAppDbContext`, `ICurrentUser`, `IFileStorage`, `IEmailSender`).
+- `Ojt.Infrastructure`: EF Core config, migration, JWT, MinIO, Hangfire, SMTP.
+- `Ojt.Api`: chỉ controller + DI + middleware, **không viết LINQ trực tiếp**.
+
+## 6. Quy tắc database (PostgreSQL)
+
+- PK: `CHAR(36)` UUID, tên `ma_` + TênBảng.
+- Mọi bảng nghiệp vụ có cột `da_xoa BOOLEAN DEFAULT FALSE` (soft delete, **không xóa cứng**).
+- EF global query filter: `HasQueryFilter(e => !e.DaXoa)`.
+- Unique index phải là **partial**: `WHERE da_xoa = FALSE`.
+- Ngày giờ DB: `timestamptz`; ngày nghiệp vụ: `date`.
+- Điểm: `numeric(5,2)`, 0–100. Làm tròn: `Math.Round(x, 2, MidpointRounding.AwayFromZero)`.
+- Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
+
+## 7. Auth & phân quyền
+
+- Đăng nhập: email + mật khẩu (hash BCrypt), JWT access 30' + refresh 7 ngày.
+- Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau`.
+- Sai ≥5 lần: khóa 15 phút (Redis); ≥10 lần: `trang_thai = TamKhoa`.
+- 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
+- Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
+- DataScope (kiểm tra trong handler, không chỉ controller):
+  - `DN` chỉ thấy `ho_so_ung_tuyen` của `ma_doanh_nghiep` của mình.
+  - `GVHD` chỉ thấy `phien_ojt` có `ma_giang_vien` của mình.
+  - `SV` chỉ thấy dữ liệu của `ma_sinh_vien` của mình.
+- Trả **404** thay vì 403 khi truy cập chéo (trừ admin).
+
+## 8. Response envelope (mọi API)
+
+```json
+{ "success": true, "data": null, "message": null, "errors": null, "traceId": "..." }
+```
+
+## 9. Audit log
+
+- Mọi thao tác THEM/SUA/XOA/GHI_DE/MO_HAN/KHOA_DIEM ghi vào `nhat_ky_he_thong` (giá trị cũ/mới JSONB).
+- Không audit bảng `nhat_ky_he_thong`, `thong_bao`.
+- Không log mật khẩu, token, nội dung file, CCCD đầy đủ (mask `****1234`).
+
+## 10. File upload
+
+- Kiểm tra đuôi (.pdf/.png/.jpg/.jpeg), size ≤ 5MB, magic bytes.
+- Nếu chưa có MinIO: dùng `LocalFileStorage` (cùng interface `IFileStorage`), không đổi code nghiệp vụ.
+
+## 11. Definition of Done (mọi feature)
+
+- API chạy happy path + ≥3 case lỗi (401/403/409/422).
+- Validation ở **backend**, không chỉ frontend.
+- Có phân quyền + DataScope.
+- Thao tác ghi có audit log (nếu là duyệt/chấm/khóa).
+- Có ít nhất 1 unit test cho quy tắc nghiệp vụ chính.
+- Swagger mô tả request/response + mã lỗi.
+- Không hard-code URL, màu, text nghiệp vụ trong component.
+
+## 12. Câu hỏi chưa chốt (nên hỏi cô trước khi code P4)
+
+1. Tỉ lệ điểm DN:GV (30/70 hay khác?) → ảnh hưởng `diem_tong_ket`.
+2. Mentor không duyệt nhật ký > 7 ngày → ai duyệt thay?
+3. DN ngoài duyệt xong có tạo tài khoản hệ thống không?
+4. Có cần chức năng rút/ngừng thực tập không?
+5. Gmail cá nhân vào vai trò gì?
