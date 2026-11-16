@@ -1,3 +1,4 @@
+
 # Hệ thống OJT — Thực tập sinh tốt nghiệp
 
 Hệ thống quản lý thực tập sinh tốt nghiệp (OJT) cho Khoa Công nghệ số.
@@ -93,3 +94,4 @@ Quy trình làm việc:
 
 5. Khi develop ổn định, merge develop → main
 ```
+
