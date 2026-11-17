@@ -30,6 +30,49 @@ public static class TrangThaiNguoiDung
     public const string DaKhoa = "DaKhoa";
 }
 
+/// <summary>Trạng thái đợt thực tập (CHECK constraint bảng dot_ojt).</summary>
+public static class TrangThaiDotOjt
+{
+    public const string ChuanBi = "ChuanBi";
+    public const string DangDienRa = "DangDienRa";
+    public const string DaKetThuc = "DaKetThuc";
+    public const string DaKhoa = "DaKhoa";
+
+    public static readonly string[] TatCa = { ChuanBi, DangDienRa, DaKetThuc, DaKhoa };
+}
+
+/// <summary>Trạng thái duyệt bài tuyển dụng (CHECK constraint bảng bai_tuyen_dung).</summary>
+public static class TrangThaiDuyetBaiTuyenDung
+{
+    public const string ChoDuyet = "ChoDuyet";
+    public const string DaDuyet = "DaDuyet";
+    public const string TraVe = "TraVe";
+}
+
+/// <summary>Trạng thái tuyển của bài tuyển dụng (CHECK constraint bảng bai_tuyen_dung).</summary>
+public static class TrangThaiTuyen
+{
+    public const string DangTuyen = "DangTuyen";
+    public const string DaDong = "DaDong";
+    public const string DaKhoa = "DaKhoa";
+}
+
+/// <summary>Trạng thái hồ sơ ứng tuyển (CHECK constraint bảng ho_so_ung_tuyen).</summary>
+public static class TrangThaiHoSoUngTuyen
+{
+    public const string ChoDuyet = "ChoDuyet";
+    public const string MoiPV = "MoiPV";
+    public const string TiepNhan = "TiepNhan";
+    public const string TuChoi = "TuChoi";
+}
+
+/// <summary>Hình thức phỏng vấn (P2.6 — MVP chỉ hỗ trợ online).</summary>
+public static class HinhThucPhongVan
+{
+    public const string Online = "ONLINE";
+    public const string TrucTiep = "TRUC_TIEP";
+}
+
 /// <summary>Hành động ghi nhật ký hệ thống (CHECK constraint bảng nhat_ky_he_thong).</summary>
 public static class HanhDong
 {
@@ -50,4 +93,7 @@ public static class TenBang
     public const string GiaoVu = "giao_vu";
     public const string DoanhNghiep = "doanh_nghiep";
     public const string NhanVienDn = "nhan_vien_dn";
+    public const string DotOjt = "dot_ojt";
+    public const string BaiTuyenDung = "bai_tuyen_dung";
+    public const string HoSoUngTuyen = "ho_so_ung_tuyen";
 }

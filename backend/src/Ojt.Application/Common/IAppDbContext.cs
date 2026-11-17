@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Ojt.Domain.Entities;
 
 namespace Ojt.Application.Common;
@@ -16,6 +17,17 @@ public interface IAppDbContext
     DbSet<NhanVienDn> NhanVienDns { get; }
     DbSet<NhatKyHeThong> NhatKyHeThongs { get; }
     DbSet<LanImport> LanImports { get; }
+
+    // P2 — đợt thực tập, tuyển dụng, ứng tuyển
+    DbSet<DotOjt> DotOjts { get; }
+    DbSet<DanhMucKyNang> DanhMucKyNangs { get; }
+    DbSet<BaiTuyenDung> BaiTuyenDungs { get; }
+    DbSet<YeuCauKyNang> YeuCauKyNangs { get; }
+    DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus { get; }
+    DbSet<HoSoUngTuyen> HoSoUngTuyens { get; }
+
+    /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
+    DatabaseFacade Database { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

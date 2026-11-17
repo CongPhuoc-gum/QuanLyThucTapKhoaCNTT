@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OJT — Test Console (P1)</title>
+<title>OJT — Test Console (P1 + P2)</title>
 <style>
   :root {
     --bg: #f0f2f5;
@@ -161,7 +161,7 @@
 <div id="toastArea"></div>
 
 <div class="topbar">
-  <div class="brand">🧪 OJT Test Console <span class="ver">P1</span></div>
+  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2</span></div>
   <div class="right">
     <span id="baseUrlLabel"></span>
     <span class="api-status"><span class="dot" id="healthDot"></span><span id="healthText">đang kiểm tra…</span></span>
@@ -241,6 +241,8 @@
         <button class="primary" onclick="danhSach()">Danh sách</button>
         <button onclick="chiTiet()">Chi tiết</button>
         <button onclick="taoGiangVien()">Tạo GV mới</button>
+        <button onclick="taoDoanhNghiep()">Tạo DN mới</button>
+        <button onclick="taoSinhVien()">Tạo SV mới</button>
         <button onclick="suaNguoiDung()">Sửa</button>
       </div>
       <div class="btns">
@@ -276,6 +278,92 @@
         <button class="primary" onclick="import2Dong()">Import 2 dòng hợp lệ</button>
         <button onclick="importCoLoi()">Import có dòng lỗi</button>
         <button onclick="importRong()">Import rỗng → 422</button>
+      </div>
+    </section>
+
+    <!-- ============ 6. ĐỢT THỰC TẬP ============ -->
+    <section class="card">
+      <h2>6. Đợt thực tập (P2.1)</h2>
+
+      <div class="field">
+        <label>Mã đợt (tự điền khi tạo / chọn ở danh sách)</label>
+        <input id="maDot" placeholder="dán maDot vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="dotDanhSach()">Danh sách đợt</button>
+        <button onclick="dotChiTiet()">Chi tiết đợt</button>
+        <button onclick="dotTao()">Tạo đợt mới</button>
+      </div>
+      <div class="btns">
+        <button onclick="dotDoiTrangThai()">Đổi trạng thái → DangDienRa</button>
+        <button onclick="dotTrungLap()">Case lỗi: trùng HK + năm học → 409</button>
+      </div>
+
+      <div class="note">
+        Tạo / sửa / đổi trạng thái cần quyền <b>Admin</b> hoặc <b>Giáo vụ</b>.
+        Ô mã đợt đang điền sẵn đợt seed để bấm được ngay.
+      </div>
+    </section>
+
+    <!-- ============ 7. BÀI TUYỂN DỤNG ============ -->
+    <section class="card">
+      <h2>7. Bài tuyển dụng (P2.2 / P2.3)</h2>
+
+      <div class="field">
+        <label>Mã bài tuyển dụng (tự điền khi đăng / chọn ở danh sách)</label>
+        <input id="maBai" placeholder="dán maBai vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="baiDanhSach()">Danh sách bài</button>
+        <button onclick="baiKyNang()">Danh mục kỹ năng</button>
+        <button onclick="baiDang()">Đăng bài (DN)</button>
+      </div>
+      <div class="btns">
+        <button onclick="baiDuyet()">Duyệt bài (GV/Admin)</button>
+        <button onclick="baiTraVe()">Trả về kèm lý do</button>
+        <button onclick="baiDong()">Đóng bài (DN)</button>
+        <button class="danger" onclick="baiXoa()">Xoá bài</button>
+      </div>
+      <div class="btns">
+        <button onclick="baiDangKhiLaSinhVien()">Case lỗi: SV đăng bài → 403</button>
+      </div>
+
+      <div class="note">
+        <b>Thứ tự test:</b> đăng nhập <code>mentor01@gmail.com</code> → <b>Đăng bài</b> (bài mới ở trạng thái
+        <code>ChoDuyet</code>, SV chưa thấy) → đăng nhập <code>admin@ute.udn.vn</code> → <b>Duyệt bài</b> →
+        SV mới thấy. Duyệt lần 2 sẽ trả 409.
+      </div>
+    </section>
+
+    <!-- ============ 8. ỨNG TUYỂN ============ -->
+    <section class="card">
+      <h2>8. Ứng tuyển &amp; phỏng vấn (P2.4 – P2.6)</h2>
+
+      <div class="field">
+        <label>Mã hồ sơ ứng tuyển (tự điền sau khi nộp)</label>
+        <input id="maHoSo" placeholder="dán maHoSo vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="hoSoNop()">Nộp hồ sơ (SV)</button>
+        <button onclick="hoSoDanhSach()">Danh sách hồ sơ</button>
+        <button onclick="hoSoNopLai()">Case lỗi: nộp lại → 409</button>
+      </div>
+      <div class="btns">
+        <button onclick="hoSoMoiPv()">Mời PV online (DN)</button>
+        <button onclick="hoSoMoiPvTrucTiep()">Case lỗi: PV trực tiếp → 422</button>
+      </div>
+      <div class="btns">
+        <button onclick="hoSoKetQua(true)">Tiếp nhận (trừ slot)</button>
+        <button class="danger" onclick="hoSoKetQua(false)">Từ chối</button>
+      </div>
+
+      <div class="note">
+        <b>Thứ tự test:</b> SV nộp hồ sơ (cần bài <b>đã duyệt</b>) → DN mời PV online → DN nhập kết quả.
+        Tiếp nhận sẽ trừ 1 slot; hết slot thì bài tự đóng. Chưa cấu hình SMTP nên
+        <code>daGuiEmail = false</code> là bình thường.
       </div>
     </section>
 
@@ -655,6 +743,78 @@ async function suaNguoiDung() {
   });
 }
 
+/* Tạo tài khoản doanh nghiệp gắn với doanh nghiệp seed (để test luồng P2 an toàn,
+   không phải đổi mật khẩu của mentor01 trong seed). */
+async function taoDoanhNghiep() {
+  const duoi = maNgan();
+  const body = {
+    hoTen: "Nhân Viên DN Test " + duoi,
+    email: "dntest" + duoi + "@gmail.com",
+    vaiTro: "NhanVienDN",
+    hoSo: {
+      maDoanhNghiep: "eeeeeeee-0000-0000-0000-000000000001",
+      chucDanh: "Mentor",
+      boPhan: "Kỹ thuật",
+      soSinhVienHuongDanToiDa: 5
+    }
+  };
+
+  const kq = await goiApi("POST", "/api/v1/nguoi-dung", body);
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maNguoiDung").value = kq.body.data.maNguoiDung;
+    state.taiKhoanMoi = {
+      email: kq.body.data.email,
+      matKhau: kq.body.data.matKhauBanDau,
+      id: kq.body.data.maNguoiDung
+    };
+    $("email").value = kq.body.data.email;
+    $("password").value = kq.body.data.matKhauBanDau;
+    thongBao(
+      "Đã tạo tài khoản doanh nghiệp.\n" +
+      "Email: " + kq.body.data.email + "\n" +
+      "Mật khẩu ban đầu: " + kq.body.data.matKhauBanDau + " (đã điền sẵn ở mục 1)\n" +
+      "Đăng nhập → đổi mật khẩu ở mục 2 → quay lại mục 7 để đăng bài.",
+      "ok"
+    );
+  }
+}
+
+/* Tạo tài khoản sinh viên để test luồng nộp hồ sơ. */
+async function taoSinhVien() {
+  const duoi = maNgan();
+  const body = {
+    hoTen: "Sinh Viên Test " + duoi,
+    email: "svtest" + duoi + "@sv.ute.udn.vn",
+    vaiTro: "SinhVien",
+    hoSo: {
+      maSoSinhVien: "SVT" + duoi,
+      lop: "20TCLC1",
+      khoa: "Khoa Công nghệ số",
+      nganhHoc: "Công nghệ phần mềm",
+      heDaoTao: "Chính quy"
+    }
+  };
+
+  const kq = await goiApi("POST", "/api/v1/nguoi-dung", body);
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maNguoiDung").value = kq.body.data.maNguoiDung;
+    state.taiKhoanMoi = {
+      email: kq.body.data.email,
+      matKhau: kq.body.data.matKhauBanDau,
+      id: kq.body.data.maNguoiDung
+    };
+    $("email").value = kq.body.data.email;
+    $("password").value = kq.body.data.matKhauBanDau;
+    thongBao(
+      "Đã tạo tài khoản sinh viên.\n" +
+      "Email: " + kq.body.data.email + "\n" +
+      "Mật khẩu ban đầu: " + kq.body.data.matKhauBanDau + " (đã điền sẵn ở mục 1)\n" +
+      "Đăng nhập → đổi mật khẩu ở mục 2 → quay lại mục 8 để nộp hồ sơ.",
+      "ok"
+    );
+  }
+}
+
 async function khoaTaiKhoan() {
   const id = $("maNguoiDung").value.trim();
   if (!id) { thongBao("Nhập mã người dùng trước."); return; }
@@ -810,6 +970,238 @@ async function importRong() {
 }
 
 /* ------------------------------------------------------------------ */
+/* P2.1 — đợt thực tập                                                 */
+/* ------------------------------------------------------------------ */
+function batBuoc(ma, ten) {
+  const v = (ma || "").trim();
+  if (!v) thongBao("Chưa có " + ten + " — bấm nút danh sách / tạo mới để tự điền.", "warn");
+  return v;
+}
+
+async function dotDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/dot-ojt?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maDot").value = kq.body.data.items[0].maDot;
+  }
+}
+
+async function dotChiTiet() {
+  const ma = batBuoc($("maDot").value, "mã đợt");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/dot-ojt/" + encodeURIComponent(ma));
+}
+
+async function dotTao() {
+  const y = 2080 + Math.floor(Math.random() * 40);
+  const namHoc = y + "-" + (y + 1);
+
+  const kq = await goiApi("POST", "/api/v1/dot-ojt", {
+    tenDot: "Đợt test P2 " + namHoc,
+    hocKy: "HK2",
+    namHoc: namHoc,
+    ngayBatDau: y + "-09-01",
+    ngayKetThuc: y + "-12-31",
+    hanUngTuyen: y + "-08-25",
+    ngayBatDauThucTap: y + "-09-10",
+    ngayKetThucThucTap: y + "-12-20",
+    trongSoDiemDoanhNghiep: 30,
+    trongSoGiangVien: 70,
+    ghiChu: "Tạo từ Test Console"
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maDot").value = kq.body.data.maDot;
+    thongBao("Đã tạo đợt " + kq.body.data.tenDot + " (trạng thái " + kq.body.data.trangThai + ").", "ok");
+  }
+}
+
+async function dotDoiTrangThai() {
+  const ma = batBuoc($("maDot").value, "mã đợt");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/dot-ojt/" + encodeURIComponent(ma) + "/trang-thai", { trangThai: "DangDienRa" });
+}
+
+async function dotTrungLap() {
+  await goiApi("POST", "/api/v1/dot-ojt", {
+    tenDot: "Đợt trùng HK1 2026-2027",
+    hocKy: "HK1",
+    namHoc: "2026-2027",
+    ngayBatDau: "2026-09-01",
+    ngayKetThuc: "2026-12-31",
+    trongSoDiemDoanhNghiep: 30,
+    trongSoGiangVien: 70
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* P2.2 / P2.3 — bài tuyển dụng                                        */
+/* ------------------------------------------------------------------ */
+async function baiDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/bai-tuyen-dung?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maBai").value = kq.body.data.items[0].maBai;
+  }
+}
+
+async function baiKyNang() {
+  await goiApi("GET", "/api/v1/bai-tuyen-dung/ky-nang");
+}
+
+async function baiDang() {
+  const maDot = batBuoc($("maDot").value, "mã đợt");
+  if (!maDot) return;
+
+  const kq = await goiApi("POST", "/api/v1/bai-tuyen-dung", {
+    maDot: maDot,
+    tenViTri: "Thực tập Backend .NET " + maNgan(),
+    moTaCongViec: "Làm API ASP.NET Core 8, viết unit test.",
+    yeuCauChung: "Chăm chỉ, biết Git.",
+    soLuong: 2,
+    diaDiem: "Đà Nẵng",
+    loaiHinhLamViec: "FullTime",
+    mucHoTro: "3.000.000",
+    soNamKinhNghiemToiThieu: 0,
+    yeuCauKyNangs: [
+      { maDanhMucKyNang: "90000000-0000-0000-0000-000000000001", mucDoToiThieu: 3, batBuoc: true }
+    ],
+    yeuCauNgoaiNgus: [
+      { ngonNgu: "Tiếng Anh", diemToiThieu: 90, capDoToiThieu: "B1", batBuoc: false }
+    ]
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maBai").value = kq.body.data.maBai;
+    thongBao(
+      "Đã đăng bài \"" + kq.body.data.tenViTri + "\" (" + kq.body.data.trangThaiDuyet + ").\n" +
+      "Số slot: " + kq.body.data.soLuongConLai + "/" + kq.body.data.soLuong + ".\n" +
+      "Giờ đăng nhập Admin/Giáo vụ để duyệt.",
+      "ok"
+    );
+  } else if (kq.status === 403) {
+    thongBao("Chỉ tài khoản doanh nghiệp (NhanVienDN) được đăng bài.\nĐăng nhập mentor01@gmail.com rồi thử lại.", "warn");
+  }
+}
+
+async function baiDuyet() {
+  const ma = batBuoc($("maBai").value, "mã bài tuyển dụng");
+  if (!ma) return;
+  const kq = await goiApi("PATCH", "/api/v1/bai-tuyen-dung/" + encodeURIComponent(ma) + "/duyet");
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    thongBao("Đã duyệt bài \"" + kq.body.data.tenViTri + "\". Sinh viên đã thấy bài này.", "ok");
+  }
+}
+
+async function baiTraVe() {
+  const ma = batBuoc($("maBai").value, "mã bài tuyển dụng");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/bai-tuyen-dung/" + encodeURIComponent(ma) + "/tra-ve", {
+    lyDo: "Thiếu mô tả công việc chi tiết, bổ sung giúp khoa."
+  });
+}
+
+async function baiDong() {
+  const ma = batBuoc($("maBai").value, "mã bài tuyển dụng");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/bai-tuyen-dung/" + encodeURIComponent(ma) + "/dong");
+}
+
+async function baiXoa() {
+  const ma = batBuoc($("maBai").value, "mã bài tuyển dụng");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/bai-tuyen-dung/" + encodeURIComponent(ma));
+}
+
+async function baiDangKhiLaSinhVien() {
+  const maDot = $("maDot").value.trim();
+  await goiApi("POST", "/api/v1/bai-tuyen-dung", {
+    maDot: maDot,
+    tenViTri: "Sinh viên tự đăng bài",
+    soLuong: 1
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* P2.4 – P2.6 — ứng tuyển, phỏng vấn, trừ slot                        */
+/* ------------------------------------------------------------------ */
+async function hoSoNop() {
+  const maBai = batBuoc($("maBai").value, "mã bài tuyển dụng");
+  if (!maBai) return;
+
+  const kq = await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai });
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maHoSo").value = kq.body.data.maHoSo;
+    thongBao("Đã nộp hồ sơ vào \"" + kq.body.data.tenViTri + "\" (" + kq.body.data.trangThai + ").", "ok");
+  } else if (kq.status === 409) {
+    thongBao("Không nộp được: " + (kq.body && kq.body.message), "warn");
+  }
+}
+
+async function hoSoDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/ung-tuyen?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maHoSo").value = kq.body.data.items[0].maHoSo;
+  }
+}
+
+async function hoSoNopLai() {
+  const maBai = ($("maBai").value || "").trim();
+  if (!maBai) { thongBao("Chưa có mã bài — đăng bài + nộp hồ sơ trước đã.", "warn"); return; }
+  await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai });
+}
+
+function ngayPvSau3Ngay() {
+  const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10) + "T09:00:00";
+}
+
+async function hoSoMoiPv() {
+  const ma = batBuoc($("maHoSo").value, "mã hồ sơ");
+  if (!ma) return;
+
+  const kq = await goiApi("PATCH", "/api/v1/ung-tuyen/" + encodeURIComponent(ma) + "/moi-phong-van", {
+    ngayPhongVan: ngayPvSau3Ngay(),
+    hinhThuc: "ONLINE",
+    ghiChu: "Phỏng vấn qua Google Meet, link gửi sau."
+  });
+
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    thongBao(
+      "Đã mời phỏng vấn online (" + kq.body.data.trangThai + ").\n" +
+      "Email gửi thật: " + (kq.body.data.daGuiEmail ? "có" : "CHƯA (chưa cấu hình SMTP — bình thường ở MVP)"),
+      "ok"
+    );
+  }
+}
+
+async function hoSoMoiPvTrucTiep() {
+  const ma = batBuoc($("maHoSo").value, "mã hồ sơ");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/ung-tuyen/" + encodeURIComponent(ma) + "/moi-phong-van", {
+    ngayPhongVan: ngayPvSau3Ngay(),
+    hinhThuc: "TRUC_TIEP"
+  });
+}
+
+async function hoSoKetQua(tiepNhan) {
+  const ma = batBuoc($("maHoSo").value, "mã hồ sơ");
+  if (!ma) return;
+
+  const body = tiepNhan
+    ? { tiepNhan: true, ketQuaPhongVan: "Trả lời tốt, đạt yêu cầu." }
+    : { tiepNhan: false, lyDoTuChoi: "Chưa đáp ứng yêu cầu chuyên môn." };
+
+  const kq = await goiApi("PATCH", "/api/v1/ung-tuyen/" + encodeURIComponent(ma) + "/ket-qua", body);
+
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    thongBao(
+      (tiepNhan ? "Đã tiếp nhận sinh viên." : "Đã từ chối sinh viên.") + "\n" +
+      "Slot còn lại của bài: " + kq.body.data.soLuongConLai + " (phiên bản " + kq.body.data.phienBan + ").",
+      "ok"
+    );
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Khởi động                                                           */
 /* ------------------------------------------------------------------ */
 $("baseUrlLabel").textContent = location.origin;
@@ -817,6 +1209,9 @@ $("baseUrlLabel").textContent = location.origin;
 // Điền sẵn tài khoản admin để bấm 1 nút là chạy được
 $("email").value = "admin@ute.udn.vn";
 $("password").value = "Admin@2026";
+
+// Điền sẵn đợt seed để test P2 bấm được ngay
+$("maDot").value = "ffffffff-0000-0000-0000-000000000001";
 
 (async function kiemTraApi() {
   try {

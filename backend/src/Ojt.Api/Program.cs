@@ -14,6 +14,9 @@ using Ojt.Application.Auth;
 using Ojt.Application.Auth.Dtos;
 using Ojt.Application.Auth.Validators;
 using Ojt.Application.Common;
+using Ojt.Application.Recruitment;
+using Ojt.Application.Recruitment.Dtos;
+using Ojt.Application.Recruitment.Validators;
 using Ojt.Application.Security;
 using Ojt.Application.Users;
 using Ojt.Application.Users.Dtos;
@@ -22,6 +25,8 @@ using Ojt.Domain.Constants;
 using Ojt.Infrastructure.Audit;
 using Ojt.Infrastructure.Auth;
 using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Notifications;
+using Ojt.Infrastructure.Recruitment;
 using Ojt.Infrastructure.Security;
 using Ojt.Infrastructure.Users;
 
@@ -30,7 +35,12 @@ var builder = WebApplication.CreateBuilder(args);
 // ---------------------------------------------------------------------------
 // MVC + validation
 // ---------------------------------------------------------------------------
-builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>());
+builder.Services.AddControllers(options => options.Filters.Add<ValidationFilter>())
+    .AddJsonOptions(options =>
+    {
+        // timestamptz của PostgreSQL chỉ nhận UTC — chuẩn hoá mọi DateTime từ JSON về UTC
+        options.JsonSerializerOptions.Converters.Add(new UtcDateTimeJsonConverter());
+    });
 
 // Model binding / DataAnnotations lỗi -> vẫn trả response envelope
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -115,11 +125,28 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 builder.Services.AddSingleton<ILoginAttemptTracker, InMemoryLoginAttemptTracker>();
 
+// P2 — đợt thực tập, tuyển dụng, ứng tuyển
+builder.Services.AddScoped<IDotOjtService, DotOjtService>();
+builder.Services.AddScoped<IBaiTuyenDungService, BaiTuyenDungService>();
+builder.Services.AddScoped<IUngTuyenService, UngTuyenService>();
+builder.Services.AddScoped<IEmailSender, LoggingEmailSender>();
+
 // FluentValidation (đăng ký tường minh, không cần package auto-validation)
 builder.Services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
 builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordRequestValidator>();
 builder.Services.AddScoped<IValidator<TaoNguoiDungRequest>, TaoNguoiDungRequestValidator>();
 builder.Services.AddScoped<IValidator<SuaNguoiDungRequest>, SuaNguoiDungRequestValidator>();
+
+// P2 — validators
+builder.Services.AddScoped<IValidator<TaoDotOjtRequest>, TaoDotOjtRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaDotOjtRequest>, SuaDotOjtRequestValidator>();
+builder.Services.AddScoped<IValidator<DoiTrangThaiDotRequest>, DoiTrangThaiDotRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoBaiTuyenDungRequest>, TaoBaiTuyenDungRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaBaiTuyenDungRequest>, SuaBaiTuyenDungRequestValidator>();
+builder.Services.AddScoped<IValidator<TraVeBaiTuyenDungRequest>, TraVeBaiTuyenDungRequestValidator>();
+builder.Services.AddScoped<IValidator<NopHoSoRequest>, NopHoSoRequestValidator>();
+builder.Services.AddScoped<IValidator<MoiPhongVanRequest>, MoiPhongVanRequestValidator>();
+builder.Services.AddScoped<IValidator<KetQuaPhongVanRequest>, KetQuaPhongVanRequestValidator>();
 
 // ---------------------------------------------------------------------------
 // Authentication / Authorization

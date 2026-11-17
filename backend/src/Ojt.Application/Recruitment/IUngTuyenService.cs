@@ -1,0 +1,21 @@
+using Ojt.Application.Common;
+using Ojt.Application.Recruitment.Dtos;
+
+namespace Ojt.Application.Recruitment;
+
+/// <summary>Nghiệp vụ hồ sơ ứng tuyển (P2.4 – P2.6).</summary>
+public interface IUngTuyenService
+{
+    Task<PagedResult<HoSoUngTuyenResponse>> DanhSachAsync(HoSoUngTuyenQuery query, CancellationToken cancellationToken = default);
+
+    Task<HoSoUngTuyenResponse> ChiTietAsync(string maHoSo, CancellationToken cancellationToken = default);
+
+    /// <summary>Sinh viên nộp hồ sơ — mỗi SV chỉ 1 hồ sơ / bài tuyển dụng.</summary>
+    Task<HoSoUngTuyenResponse> NopHoSoAsync(NopHoSoRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Doanh nghiệp mời phỏng vấn online.</summary>
+    Task<HoSoUngTuyenResponse> MoiPhongVanAsync(string maHoSo, MoiPhongVanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Doanh nghiệp nhập kết quả; tiếp nhận sẽ trừ slot trong transaction (P2.5).</summary>
+    Task<KetQuaTiepNhanResponse> KetQuaPhongVanAsync(string maHoSo, KetQuaPhongVanRequest request, CancellationToken cancellationToken = default);
+}
