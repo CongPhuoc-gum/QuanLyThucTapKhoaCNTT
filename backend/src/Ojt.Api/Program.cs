@@ -144,6 +144,26 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = System.Security.Claims.ClaimTypes.Name,
             ClockSkew = TimeSpan.FromSeconds(30)
         };
+
+        // Chặn ở tầng authentication/authorization vẫn phải trả response envelope
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                await ApiErrorWriter.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status401Unauthorized,
+                    "Bạn chưa đăng nhập hoặc phiên đã hết hạn.");
+            },
+            OnForbidden = async context =>
+            {
+                await ApiErrorWriter.WriteAsync(
+                    context.HttpContext,
+                    StatusCodes.Status403Forbidden,
+                    "Bạn không có quyền thực hiện thao tác này.");
+            }
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -184,6 +204,11 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Default");
+
+// Trang test console (chỉ dùng khi phát triển): http://localhost:5080/test
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.MapGet("/test", () => Results.Redirect("/test-console.html"));
 
 app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();

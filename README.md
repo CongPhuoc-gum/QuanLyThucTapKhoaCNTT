@@ -66,10 +66,27 @@ dotnet run --project src\Ojt.Api --urls "http://localhost:5080"
 
 ### 4. Test
 
+**Unit test** (không cần Docker, ~5 giây):
+
 ```powershell
 cd backend
 dotnet test
 ```
+
+**Smoke test API thật** (cần Docker + đã nạp schema.sql và seed.sql):
+
+```powershell
+cd F:\DATN
+powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
+```
+
+Script tự khởi động API ở cổng 5080, chạy 65 test case (happy path + 401/403/404/409/422/423), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `65/65 PASS`.
+
+| Tham số | Ý nghĩa |
+|---------|---------|
+| `-SkipStartApi` | API đã chạy sẵn ở terminal khác |
+| `-SkipCleanup` | Giữ dữ liệu test lại để xem trong pgAdmin |
+| `-BaseUrl` | Đổi địa chỉ API (mặc định `http://localhost:5080`) |
 
 ## Tài khoản mẫu (seed.sql)
 

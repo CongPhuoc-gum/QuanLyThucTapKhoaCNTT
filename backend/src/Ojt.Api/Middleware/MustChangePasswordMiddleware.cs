@@ -1,7 +1,6 @@
-using System.Diagnostics;
 using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Ojt.Api.Common;
 using Ojt.Application.Common;
 using Ojt.Infrastructure.Auth;
 
@@ -47,22 +46,14 @@ public class MustChangePasswordMiddleware
 
                 if (conPhaiDoi)
                 {
-                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                    context.Response.ContentType = "application/json; charset=utf-8";
-
-                    var body = new ApiResponse<object>
-                    {
-                        Success = false,
-                        Message = "Bạn phải đổi mật khẩu trước khi sử dụng hệ thống.",
-                        Errors = new Dictionary<string, string[]>
+                    await ApiErrorWriter.WriteAsync(
+                        context,
+                        StatusCodes.Status403Forbidden,
+                        "Bạn phải đổi mật khẩu trước khi sử dụng hệ thống.",
+                        new Dictionary<string, string[]>
                         {
                             ["phaiDoiMatKhau"] = new[] { "Gọi POST /api/v1/auth/doi-mat-khau để đổi mật khẩu." }
-                        },
-                        TraceId = Activity.Current?.Id ?? context.TraceIdentifier
-                    };
-
-                    await context.Response.WriteAsync(
-                        JsonSerializer.Serialize(body, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+                        });
                     return;
                 }
             }
