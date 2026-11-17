@@ -63,6 +63,7 @@ dotnet run --project src\Ojt.Api --urls "http://localhost:5080"
 
 - Swagger: http://localhost:5080/swagger
 - Health: http://localhost:5080/health
+- **Test Console (bấm chuột để test API)**: http://localhost:5080/test
 
 ### 4. Test
 
@@ -80,7 +81,7 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy 65 test case (happy path + 401/403/404/409/422/423), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `65/65 PASS`.
+Script tự khởi động API ở cổng 5080, chạy 115 test case (happy path + 401/403/404/409/422/423), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `115/115 PASS`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -117,6 +118,41 @@ Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: `Ojt@2026` (
 | PATCH | `/api/v1/nguoi-dung/{id}/mo-khoa` | Admin, GiaoVu |
 | DELETE | `/api/v1/nguoi-dung/{id}` | Admin, GiaoVu |
 | POST | `/api/v1/nguoi-dung/import` | Admin, GiaoVu |
+
+## API đã có (P2 — đợt, tuyển dụng, ứng tuyển)
+
+| Method | Endpoint | Quyền |
+|--------|----------|-------|
+| GET | `/api/v1/dot-ojt` | Đã đăng nhập |
+| GET | `/api/v1/dot-ojt/{maDot}` | Đã đăng nhập |
+| POST | `/api/v1/dot-ojt` | Admin, GiaoVu |
+| PUT | `/api/v1/dot-ojt/{maDot}` | Admin, GiaoVu |
+| PATCH | `/api/v1/dot-ojt/{maDot}/trang-thai` | Admin, GiaoVu |
+| DELETE | `/api/v1/dot-ojt/{maDot}` | Admin, GiaoVu |
+| GET | `/api/v1/bai-tuyen-dung` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/bai-tuyen-dung/ky-nang` | Đã đăng nhập |
+| GET | `/api/v1/bai-tuyen-dung/{maBai}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/bai-tuyen-dung` | NhanVienDN |
+| PUT | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/duyet` | Admin, GiaoVu |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/tra-ve` | Admin, GiaoVu |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/dong` | NhanVienDN |
+| DELETE | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN, Admin, GiaoVu |
+| GET | `/api/v1/ung-tuyen` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/ung-tuyen/{maHoSo}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/ung-tuyen` | SinhVien |
+| PATCH | `/api/v1/ung-tuyen/{maHoSo}/moi-phong-van` | NhanVienDN |
+| PATCH | `/api/v1/ung-tuyen/{maHoSo}/ket-qua` | NhanVienDN |
+
+Quy tắc nghiệp vụ P2:
+
+- `dot_ojt`: unique `(hoc_ky, nam_hoc)`; trạng thái `ChuanBi → DangDienRa → DaKetThuc → DaKhoa`; tổng trọng số DN + GV phải bằng 100; chỉ xoá được đợt `ChuanBi` chưa có bài tuyển dụng.
+- `bai_tuyen_dung`: DN đăng → `ChoDuyet` (SV chưa thấy) → Giáo vụ **duyệt** mới hiện cho SV; có thể **trả về** kèm lý do (DN sửa xong quay lại `ChoDuyet`); bài đã duyệt không xoá được, chỉ **đóng**.
+- `ho_so_ung_tuyen`: mỗi SV chỉ 1 hồ sơ / bài (unique `(ma_sinh_vien, ma_bai)`); SV apply nhiều bài khác nhau.
+- Phỏng vấn: MVP chỉ hỗ trợ `ONLINE` (`TRUC_TIEP` → 422).
+- **Trừ slot**: DN tiếp nhận SV → `so_luong_con_lai - 1` trong transaction có `SELECT … FOR UPDATE`, `phien_ban + 1`; hết slot thì bài tự `DaDong`; hết slot mà vẫn tiếp nhận → 409 và rollback.
+- DataScope: SV chỉ thấy hồ sơ của mình, DN chỉ thấy hồ sơ nộp vào bài của mình; truy cập chéo trả **404**.
+- Email: chưa cấu hình SMTP nên dùng `LoggingEmailSender` (chỉ ghi log) → response có `daGuiEmail = false`.
 
 Mọi response theo envelope:
 
