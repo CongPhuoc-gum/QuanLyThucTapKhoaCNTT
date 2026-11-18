@@ -14,6 +14,9 @@ using Ojt.Application.Auth;
 using Ojt.Application.Auth.Dtos;
 using Ojt.Application.Auth.Validators;
 using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Internship.Validators;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Application.Recruitment.Validators;
@@ -25,6 +28,7 @@ using Ojt.Domain.Constants;
 using Ojt.Infrastructure.Audit;
 using Ojt.Infrastructure.Auth;
 using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Internship;
 using Ojt.Infrastructure.Notifications;
 using Ojt.Infrastructure.Recruitment;
 using Ojt.Infrastructure.Security;
@@ -131,6 +135,14 @@ builder.Services.AddScoped<IBaiTuyenDungService, BaiTuyenDungService>();
 builder.Services.AddScoped<IUngTuyenService, UngTuyenService>();
 builder.Services.AddScoped<IEmailSender, LoggingEmailSender>();
 
+// P3 — phiên thực tập, nhật ký tuần, lịch & bài nộp, doanh nghiệp ngoài, hồ sơ sinh viên
+builder.Services.AddScoped<IPhienOjtService, PhienOjtService>();
+builder.Services.AddScoped<INhatKyTuanService, NhatKyTuanService>();
+builder.Services.AddScoped<ILichBaoCaoService, LichBaoCaoService>();
+builder.Services.AddScoped<IBaiNopService, BaiNopService>();
+builder.Services.AddScoped<IToTrinhDnNgoaiService, ToTrinhDnNgoaiService>();
+builder.Services.AddScoped<IHoSoSinhVienService, HoSoSinhVienService>();
+
 // FluentValidation (đăng ký tường minh, không cần package auto-validation)
 builder.Services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
 builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordRequestValidator>();
@@ -147,6 +159,31 @@ builder.Services.AddScoped<IValidator<TraVeBaiTuyenDungRequest>, TraVeBaiTuyenDu
 builder.Services.AddScoped<IValidator<NopHoSoRequest>, NopHoSoRequestValidator>();
 builder.Services.AddScoped<IValidator<MoiPhongVanRequest>, MoiPhongVanRequestValidator>();
 builder.Services.AddScoped<IValidator<KetQuaPhongVanRequest>, KetQuaPhongVanRequestValidator>();
+
+// P3 — validators
+builder.Services.AddScoped<IValidator<TaoPhienOjtRequest>, TaoPhienOjtRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaPhienOjtRequest>, SuaPhienOjtRequestValidator>();
+builder.Services.AddScoped<IValidator<DoiTrangThaiPhienRequest>, DoiTrangThaiPhienRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoNhatKyTuanRequest>, TaoNhatKyTuanRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaNhatKyTuanRequest>, SuaNhatKyTuanRequestValidator>();
+builder.Services.AddScoped<IValidator<DuyetNhatKyRequest>, DuyetNhatKyRequestValidator>();
+builder.Services.AddScoped<IValidator<DuyetThayNhatKyRequest>, DuyetThayNhatKyRequestValidator>();
+builder.Services.AddScoped<IValidator<DanhGiaGiangVienRequest>, DanhGiaGiangVienRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoLichBaoCaoRequest>, TaoLichBaoCaoRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaLichBaoCaoRequest>, SuaLichBaoCaoRequestValidator>();
+builder.Services.AddScoped<IValidator<DoiKhoaLichBaoCaoRequest>, DoiKhoaLichBaoCaoRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoBaiNopRequest>, TaoBaiNopRequestValidator>();
+builder.Services.AddScoped<IValidator<DuyetBaiNopRequest>, DuyetBaiNopRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoToTrinhDnNgoaiRequest>, TaoToTrinhDnNgoaiRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaToTrinhDnNgoaiRequest>, SuaToTrinhDnNgoaiRequestValidator>();
+builder.Services.AddScoped<IValidator<DuyetToTrinhRequest>, DuyetToTrinhRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoChungChiRequest>, TaoChungChiRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaChungChiRequest>, SuaChungChiRequestValidator>();
+builder.Services.AddScoped<IValidator<XacMinhChungChiRequest>, XacMinhChungChiRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoKyNangRequest>, TaoKyNangRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaKyNangRequest>, SuaKyNangRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoKinhNghiemRequest>, TaoKinhNghiemRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaKinhNghiemRequest>, SuaKinhNghiemRequestValidator>();
 
 // ---------------------------------------------------------------------------
 // Authentication / Authorization

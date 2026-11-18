@@ -1,0 +1,15 @@
+using Ojt.Application.Common;
+using Ojt.Application.Internship.Dtos;
+
+namespace Ojt.Application.Internship;
+
+/// <summary>Lịch nộp báo cáo theo đợt: giáo vụ cấu hình, khóa/mở hạn nộp (P3.4).</summary>
+public interface ILichBaoCaoService
+{
+    Task<PagedResult<LichBaoCaoResponse>> DanhSachAsync(LichBaoCaoQuery query, CancellationToken cancellationToken = default);
+    Task<LichBaoCaoResponse> ChiTietAsync(string maLich, CancellationToken cancellationToken = default);
+    Task<LichBaoCaoResponse> TaoAsync(TaoLichBaoCaoRequest request, CancellationToken cancellationToken = default);
+    Task<LichBaoCaoResponse> SuaAsync(string maLich, SuaLichBaoCaoRequest request, CancellationToken cancellationToken = default);
+    Task<LichBaoCaoResponse> DoiKhoaAsync(string maLich, DoiKhoaLichBaoCaoRequest request, CancellationToken cancellationToken = default);
+    Task XoaAsync(string maLich, CancellationToken cancellationToken = default);
+}

@@ -1,0 +1,950 @@
+using FluentValidation;
+using Microsoft.EntityFrameworkCore;
+using Ojt.Application.Audit;
+using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Internship.Validators;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Internship;
+using Xunit;
+
+namespace Ojt.UnitTests;
+
+/// <summary>
+/// Kiểm thử nghiệp vụ P3: phiên thực tập, nhật ký tuần (mentor duyệt/GV duyệt thay),
+/// lịch & bài nộp nhiều phiên bản, tờ trình doanh nghiệp ngoài và hồ sơ sinh viên.
+/// </summary>
+public class InternshipServiceTests
+{
+    private const string MaDoanhNghiep = "eeeeeeee-0000-0000-0000-000000000001";
+    private const string MaDoanhNghiepKhac = "eeeeeeee-0000-0000-0000-000000000002";
+    private const string MaDanhMucKyNang = "90000000-0000-0000-0000-000000000001";
+
+    private sealed class BoiCanh
+    {
+        public required AppDbContext Db { get; init; }
+        public required DotOjt Dot { get; init; }
+        public required SinhVien SinhVien { get; init; }
+        public required SinhVien SinhVienKhac { get; init; }
+        public required GiangVien GiangVien { get; init; }
+        public required NhanVienDn NhanVienDn { get; init; }
+        public required DoanhNghiep DoanhNghiep { get; init; }
+
+        public string MaDot => Dot.Id;
+        public string MaSinhVien => SinhVien.Id;
+        public string MaGiangVien => GiangVien.Id;
+        public string MaNhanVien => NhanVienDn.Id;
+    }
+
+    private static async Task<BoiCanh> ChuanBiAsync()
+    {
+        var db = TestSupport.TaoDb();
+
+        var dot = new DotOjt
+        {
+            TenDot = "Đợt thực tập test",
+            HocKy = "HK1",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2026, 9, 1),
+            NgayKetThuc = new DateOnly(2026, 12, 31),
+            NgayBatDauThucTap = new DateOnly(2026, 9, 5),
+            NgayKetThucThucTap = new DateOnly(2026, 12, 20),
+            TrangThai = TrangThaiDotOjt.DangDienRa
+        };
+        db.DotOjts.Add(dot);
+
+        var doanhNghiep = new DoanhNghiep
+        {
+            Id = MaDoanhNghiep,
+            TenDoanhNghiep = "Công ty Liên kết",
+            MaSoThue = "0312345678",
+            LoaiDoanhNghiep = LoaiDoanhNghiep.LienKet,
+            TrangThai = TrangThaiDoanhNghiep.DangHopTac
+        };
+        db.DoanhNghieps.Add(doanhNghiep);
+
+        db.DoanhNghieps.Add(new DoanhNghiep
+        {
+            Id = MaDoanhNghiepKhac,
+            TenDoanhNghiep = "Công ty Khác",
+            MaSoThue = "0312345679",
+            LoaiDoanhNghiep = LoaiDoanhNghiep.LienKet,
+            TrangThai = TrangThaiDoanhNghiep.DangHopTac
+        });
+
+        var nguoiDungSv = new NguoiDung
+        {
+            HoTen = "Sinh viên test",
+            Email = "sv001@sv.ute.udn.vn",
+            VaiTro = VaiTro.SinhVien,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        db.NguoiDungs.Add(nguoiDungSv);
+
+        var sinhVien = new SinhVien
+        {
+            MaNguoiDung = nguoiDungSv.Id,
+            MaSoSinhVien = "SV0001",
+            Lop = "20TCLC1",
+            NganhHoc = "Công nghệ phần mềm",
+            NguoiDung = nguoiDungSv
+        };
+        db.SinhViens.Add(sinhVien);
+
+        var nguoiDungSvKhac = new NguoiDung
+        {
+            HoTen = "Sinh viên khác",
+            Email = "sv002@sv.ute.udn.vn",
+            VaiTro = VaiTro.SinhVien,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        db.NguoiDungs.Add(nguoiDungSvKhac);
+
+        var sinhVienKhac = new SinhVien
+        {
+            MaNguoiDung = nguoiDungSvKhac.Id,
+            MaSoSinhVien = "SV0002",
+            NguoiDung = nguoiDungSvKhac
+        };
+        db.SinhViens.Add(sinhVienKhac);
+
+        var nguoiDungGv = new NguoiDung
+        {
+            HoTen = "Giảng viên test",
+            Email = "gv001@gv.ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        db.NguoiDungs.Add(nguoiDungGv);
+
+        var giangVien = new GiangVien
+        {
+            MaNguoiDung = nguoiDungGv.Id,
+            MaSoGiangVien = "GV0001",
+            NguoiDung = nguoiDungGv
+        };
+        db.GiangViens.Add(giangVien);
+
+        var nguoiDungDn = new NguoiDung
+        {
+            HoTen = "Mentor test",
+            Email = "mentor01@gmail.com",
+            VaiTro = VaiTro.NhanVienDN,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        db.NguoiDungs.Add(nguoiDungDn);
+
+        var nhanVienDn = new NhanVienDn
+        {
+            MaDoanhNghiep = MaDoanhNghiep,
+            MaNguoiDung = nguoiDungDn.Id,
+            NguoiDung = nguoiDungDn
+        };
+        db.NhanVienDns.Add(nhanVienDn);
+
+        db.DanhMucKyNangs.Add(new DanhMucKyNang
+        {
+            Id = MaDanhMucKyNang,
+            TenKyNang = "C# / .NET",
+            NhomKyNang = "CongNghe",
+            DangHoatDong = true
+        });
+
+        await db.SaveChangesAsync();
+
+        return new BoiCanh
+        {
+            Db = db,
+            Dot = dot,
+            SinhVien = sinhVien,
+            SinhVienKhac = sinhVienKhac,
+            GiangVien = giangVien,
+            NhanVienDn = nhanVienDn,
+            DoanhNghiep = doanhNghiep
+        };
+    }
+
+    // -------------------------------------------------------------------
+    // Người dùng giả cho từng vai trò
+    // -------------------------------------------------------------------
+    private static FakeCurrentUser NguoiDungSinhVien(BoiCanh c) => new()
+    {
+        MaNguoiDung = c.SinhVien.MaNguoiDung,
+        VaiTro = VaiTro.SinhVien
+    };
+
+    private static FakeCurrentUser NguoiDungSinhVienKhac(BoiCanh c) => new()
+    {
+        MaNguoiDung = c.SinhVienKhac.MaNguoiDung,
+        VaiTro = VaiTro.SinhVien
+    };
+
+    private static FakeCurrentUser NguoiDungGiangVien(BoiCanh c) => new()
+    {
+        MaNguoiDung = c.GiangVien.MaNguoiDung,
+        VaiTro = VaiTro.GiangVien
+    };
+
+    private static FakeCurrentUser NguoiDungMentor(BoiCanh c) => new()
+    {
+        MaNguoiDung = c.NhanVienDn.MaNguoiDung,
+        VaiTro = VaiTro.NhanVienDN
+    };
+
+    private static FakeCurrentUser GiaoVu() => new() { VaiTro = VaiTro.GiaoVu };
+
+    // -------------------------------------------------------------------
+    // Helper tạo service
+    // -------------------------------------------------------------------
+    private static PhienOjtService TaoPhienService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static NhatKyTuanService TaoNhatKyService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static LichBaoCaoService TaoLichService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static BaiNopService TaoBaiNopService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static ToTrinhDnNgoaiService TaoToTrinhService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static HoSoSinhVienService TaoHoSoService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    private static async Task<PhienOjtResponse> TaoPhienAsync(BoiCanh c, string? maGiangVien = null)
+        => await TaoPhienService(c, GiaoVu()).TaoAsync(new TaoPhienOjtRequest
+        {
+            MaDot = c.MaDot,
+            MaSinhVien = c.MaSinhVien,
+            MaDoanhNghiep = MaDoanhNghiep,
+            MaNhanVien = c.MaNhanVien,
+            MaGiangVien = maGiangVien ?? c.MaGiangVien,
+            ViTriThucTap = "Thực tập Backend"
+        });
+
+    private static async Task<LichBaoCaoResponse> TaoLichAsync(BoiCanh c, DateTime? hanNop = null)
+        => await TaoLichService(c, GiaoVu()).TaoAsync(new TaoLichBaoCaoRequest
+        {
+            MaDot = c.MaDot,
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Báo cáo thực tập",
+            HanNop = hanNop ?? DateTime.UtcNow.AddDays(7)
+        });
+
+    // ===================================================================
+    // P3.1 — Phiên thực tập
+    // ===================================================================
+
+    [Fact]
+    public async Task P31_TaoPhien_ThanhCong_GanGiangVienVaDungTrangThai()
+    {
+        var c = await ChuanBiAsync();
+
+        var kq = await TaoPhienAsync(c);
+
+        Assert.Equal(TrangThaiPhienOjt.DangThucTap, kq.TrangThai);
+        Assert.Equal(c.MaGiangVien, kq.MaGiangVien);
+        Assert.Equal(c.MaNhanVien, kq.MaNhanVien);
+        Assert.Equal(new DateOnly(2026, 9, 5), kq.NgayBatDau);
+        Assert.Equal("SV0001", kq.MaSoSinhVien);
+    }
+
+    [Fact]
+    public async Task P31_TaoPhien_TrungSinhVienTrongDot_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        await TaoPhienAsync(c);
+
+        // Xoá mềm rồi tạo lại vẫn phải báo trùng vì UNIQUE là ràng buộc toàn phần
+        var phien = await c.Db.PhienOjts.FirstAsync();
+        phien.DaXoa = true;
+        await c.Db.SaveChangesAsync();
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienAsync(c));
+
+        Assert.Equal(409, loi.StatusCode);
+        Assert.Contains("đã có phiên thực tập", loi.Message);
+    }
+
+    [Fact]
+    public async Task P31_TaoPhien_GiangVienVuotGioiHan_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        c.GiangVien.SoSinhVienToiDa = 1;
+        await c.Db.SaveChangesAsync();
+
+        await TaoPhienAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienService(c, GiaoVu()).TaoAsync(new TaoPhienOjtRequest
+        {
+            MaDot = c.MaDot,
+            MaSinhVien = c.SinhVienKhac.Id,
+            MaDoanhNghiep = MaDoanhNghiep,
+            MaGiangVien = c.MaGiangVien
+        }));
+
+        Assert.Equal(409, loi.StatusCode);
+        Assert.Contains("1/1", loi.Message);
+    }
+
+    [Fact]
+    public async Task P31_DoiTrangThai_SaiLuong_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var service = TaoPhienService(c, GiaoVu());
+
+        await service.DoiTrangThaiAsync(phien.MaPhien, new DoiTrangThaiPhienRequest
+        {
+            TrangThai = TrangThaiPhienOjt.Rut,
+            LyDoNghi = "Chuyển hướng nghề nghiệp"
+        });
+
+        // Rút rồi thì không thể hoàn thành trực tiếp
+        var loi = await Assert.ThrowsAsync<AppException>(() => service.DoiTrangThaiAsync(
+            phien.MaPhien,
+            new DoiTrangThaiPhienRequest { TrangThai = TrangThaiPhienOjt.DaHoanThanh }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P31_DoiTrangThai_RutThieuLyDo_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienService(c, GiaoVu())
+            .DoiTrangThaiAsync(phien.MaPhien, new DoiTrangThaiPhienRequest
+            {
+                TrangThai = TrangThaiPhienOjt.Ngung
+            }));
+
+        Assert.Equal(422, loi.StatusCode);
+        Assert.NotNull(loi.Errors);
+    }
+
+    [Fact]
+    public async Task P31_SinhVienKhacXemPhien_Tra404()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienService(c, NguoiDungSinhVienKhac(c))
+            .ChiTietAsync(phien.MaPhien));
+
+        Assert.Equal(404, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P31_Validator_Phien_SaiNgay_TraLoi()
+    {
+        var validator = new TaoPhienOjtRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoPhienOjtRequest
+        {
+            MaDot = "dot",
+            MaSinhVien = "sv",
+            MaDoanhNghiep = "dn",
+            NgayBatDau = new DateOnly(2026, 10, 1),
+            NgayKetThuc = new DateOnly(2026, 9, 1)
+        });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "ngayKetThuc");
+    }
+
+    // ===================================================================
+    // P3.2 – P3.3 — Nhật ký tuần
+    // ===================================================================
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(21)]
+    public async Task P32_Validator_TuanNgoaiKhoang_TraLoi(int tuan)
+    {
+        var validator = new TaoNhatKyTuanRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = "phien",
+            Tuan = tuan,
+            NoiDungCongViec = "Làm việc"
+        });
+
+        Assert.False(kq.IsValid);
+    }
+
+    [Fact]
+    public async Task P32_NopNhatKy_ThanhCong_VaTrungTuan_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var service = TaoNhatKyService(c, NguoiDungSinhVien(c));
+
+        var kq = await service.TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 1,
+            NoiDungCongViec = "Tìm hiểu quy trình",
+            ThanhTichDuoc = "Đọc xong tài liệu"
+        });
+
+        Assert.Equal(TrangThaiDuyetNhatKy.ChoDuyet, kq.TrangThaiDuyet);
+        Assert.Equal("SV0001", kq.MaSoSinhVien);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 1,
+            NoiDungCongViec = "Trùng tuần"
+        }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P32_SinhVienKhacNopNhatKy_Tra404()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoNhatKyService(c, NguoiDungSinhVienKhac(c))
+            .TaoAsync(new TaoNhatKyTuanRequest
+            {
+                MaPhien = phien.MaPhien,
+                Tuan = 1,
+                NoiDungCongViec = "Chen ngang"
+            }));
+
+        Assert.Equal(404, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P33_MentorDuyet_CanDiem_GiangVienDanhGiaSauKhiDuyet()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var nhatKy = await TaoNhatKyService(c, NguoiDungSinhVien(c)).TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 1,
+            NoiDungCongViec = "Viết API"
+        });
+
+        var giangVien = TaoNhatKyService(c, NguoiDungGiangVien(c));
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => giangVien.DanhGiaAsync(
+            nhatKy.MaNhatKy,
+            new DanhGiaGiangVienRequest { DanhGia = 8 }));
+
+        Assert.Equal(409, loi.StatusCode);
+
+        var daDuyet = await TaoNhatKyService(c, NguoiDungMentor(c)).DuyetAsync(nhatKy.MaNhatKy, new DuyetNhatKyRequest
+        {
+            Duyet = true,
+            DanhGia = 9,
+            NhanXet = "Tốt"
+        });
+
+        Assert.Equal(TrangThaiDuyetNhatKy.DaDuyet, daDuyet.TrangThaiDuyet);
+        Assert.Equal(9, (int)daDuyet.DanhGiaMentor!.Value);
+
+        var danhGia = await giangVien.DanhGiaAsync(nhatKy.MaNhatKy, new DanhGiaGiangVienRequest
+        {
+            DanhGia = 8,
+            NhanXet = "Đạt yêu cầu"
+        });
+
+        Assert.Equal(8, (int)danhGia.DanhGiaGiangVien!.Value);
+    }
+
+    [Fact]
+    public async Task P33_DuyetThay_Trong7Ngay_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var nhatKy = await TaoNhatKyService(c, NguoiDungSinhVien(c)).TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 2,
+            NoiDungCongViec = "Kiểm thử"
+        });
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoNhatKyService(c, NguoiDungGiangVien(c))
+            .DuyetThayAsync(nhatKy.MaNhatKy, new DuyetThayNhatKyRequest
+            {
+                DanhGia = 7,
+                LyDo = "Mentor bận"
+            }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P33_DuyetThay_Sau7Ngay_ThanhCong()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var nhatKy = await TaoNhatKyService(c, NguoiDungSinhVien(c)).TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 3,
+            NoiDungCongViec = "Kiểm thử"
+        });
+
+        // Đẩy ngày nộp về 8 ngày trước để đủ điều kiện duyệt thay
+        var banGhi = await c.Db.NhatKyTuans.FirstAsync(n => n.Id == nhatKy.MaNhatKy);
+        banGhi.NgayNop = DateTime.UtcNow.AddDays(-(GioiHanP3.SoNgayChoMentorDuyet + 1));
+        await c.Db.SaveChangesAsync();
+
+        var kq = await TaoNhatKyService(c, NguoiDungGiangVien(c)).DuyetThayAsync(nhatKy.MaNhatKy, new DuyetThayNhatKyRequest
+        {
+            DanhGia = 7,
+            LyDo = "Mentor không phản hồi quá 7 ngày"
+        });
+
+        Assert.True(kq.LaDuyetThay);
+        Assert.Equal(TrangThaiDuyetNhatKy.DaDuyet, kq.TrangThaiDuyet);
+        Assert.Equal(7, (int)kq.DanhGiaGiangVien!.Value);
+    }
+
+    // ===================================================================
+    // P3.4 — Lịch nộp báo cáo
+    // ===================================================================
+
+    [Fact]
+    public async Task P34_TaoLich_TrungLoaiTrongDot_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        await TaoLichAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoLichAsync(c));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P34_KhoaLich_ChuyenBaiMuonThanhKhoa_VaChanNop()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var lich = await TaoLichAsync(c, DateTime.UtcNow.AddMinutes(-5));
+
+        var baiNop = await TaoBaiNopService(c, NguoiDungSinhVien(c)).NopAsync(new TaoBaiNopRequest
+        {
+            MaPhien = phien.MaPhien,
+            MaLich = lich.MaLich,
+            TenGocFile = "bao-cao.pdf",
+            UrlFile = "/files/bao-cao.pdf"
+        });
+
+        Assert.Equal(TrangThaiNopBai.Muon, baiNop.TrangThaiNop);
+
+        var daKhoa = await TaoLichService(c, GiaoVu()).DoiKhoaAsync(lich.MaLich,
+            new DoiKhoaLichBaoCaoRequest { DaKhoa = true, GhiChu = "Hết hạn" });
+
+        Assert.True(daKhoa.DaKhoa);
+
+        var banGhi = await c.Db.BaiNops.FirstAsync(b => b.Id == baiNop.MaBaiNop);
+        Assert.Equal(TrangThaiNopBai.Khoa, banGhi.TrangThaiNop);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoBaiNopService(c, NguoiDungSinhVien(c))
+            .NopAsync(new TaoBaiNopRequest
+            {
+                MaPhien = phien.MaPhien,
+                MaLich = lich.MaLich,
+                TenGocFile = "lan-2.pdf",
+                UrlFile = "/files/lan-2.pdf"
+            }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    // ===================================================================
+    // P3.5 — Bài nộp nhiều phiên bản
+    // ===================================================================
+
+    [Fact]
+    public async Task P35_NopLai_TaoPhienBanMoi_VaBoCoHienTai()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var lich = await TaoLichAsync(c);
+        var service = TaoBaiNopService(c, NguoiDungSinhVien(c));
+
+        var lan1 = await service.NopAsync(new TaoBaiNopRequest
+        {
+            MaPhien = phien.MaPhien,
+            MaLich = lich.MaLich,
+            TenGocFile = "bao-cao.pdf",
+            UrlFile = "/files/bao-cao.pdf"
+        });
+
+        var lan2 = await service.NopAsync(new TaoBaiNopRequest
+        {
+            MaPhien = phien.MaPhien,
+            MaLich = lich.MaLich,
+            TenGocFile = "bao-cao-v2.pdf",
+            UrlFile = "/files/bao-cao-v2.pdf"
+        });
+
+        Assert.Equal(1, lan1.PhienBan);
+        Assert.Equal(TrangThaiNopBai.DungHan, lan1.TrangThaiNop);
+        Assert.Equal(2, lan2.PhienBan);
+        Assert.True(lan2.LaPhienBanHienTai);
+
+        var ban1 = await c.Db.BaiNops.AsNoTracking().FirstAsync(b => b.Id == lan1.MaBaiNop);
+        Assert.False(ban1.LaPhienBanHienTai);
+
+        // Xoá bản hiện tại → khôi phục bản 1
+        await service.XoaAsync(lan2.MaBaiNop);
+
+        var banCu = await c.Db.BaiNops.AsNoTracking().FirstAsync(b => b.Id == lan1.MaBaiNop);
+        Assert.True(banCu.LaPhienBanHienTai);
+    }
+
+    [Fact]
+    public async Task P35_Validator_FileSaiDinhDang_TraLoi()
+    {
+        var validator = new TaoBaiNopRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoBaiNopRequest
+        {
+            MaPhien = "phien",
+            MaLich = "lich",
+            TenGocFile = "malware.exe",
+            UrlFile = "/files/malware.exe"
+        });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "TenGocFile");
+    }
+
+    [Fact]
+    public async Task P35_GiangVienDuyetBai_TraKetQua()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var lich = await TaoLichAsync(c);
+
+        var baiNop = await TaoBaiNopService(c, NguoiDungSinhVien(c)).NopAsync(new TaoBaiNopRequest
+        {
+            MaPhien = phien.MaPhien,
+            MaLich = lich.MaLich,
+            TenGocFile = "bao-cao.pdf",
+            UrlFile = "/files/bao-cao.pdf"
+        });
+
+        var kq = await TaoBaiNopService(c, NguoiDungGiangVien(c)).DuyetAsync(baiNop.MaBaiNop, new DuyetBaiNopRequest
+        {
+            Duyet = true,
+            NhanXet = "Đạt"
+        });
+
+        Assert.Equal(TrangThaiDuyetBaiNop.DaDuyet, kq.TrangThaiDuyet);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoBaiNopService(c, NguoiDungSinhVien(c))
+            .XoaAsync(baiNop.MaBaiNop));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    // ===================================================================
+    // P3.6 — Tờ trình doanh nghiệp ngoài
+    // ===================================================================
+
+    private static TaoToTrinhDnNgoaiRequest ToTrinhRequest(BoiCanh c, string? maSoThue = "0399999999") => new()
+    {
+        MaDot = c.MaDot,
+        TenDoanhNghiep = "Công ty Ngoài",
+        MaSoThue = maSoThue,
+        DiaChi = "123 Nguyễn Văn Linh, Đà Nẵng",
+        LinhVuc = "Phần mềm",
+        ViTriThucTap = "Backend Intern",
+        NguoiHuongDan = "Trần Văn A",
+        EmailNguoiHuongDan = "hr@congtyngoai.vn"
+    };
+
+    [Fact]
+    public async Task P36_SinhVienNopToTrinh_TrungDot_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoToTrinhService(c, NguoiDungSinhVien(c));
+
+        var kq = await service.TaoAsync(ToTrinhRequest(c));
+
+        Assert.Equal(TrangThaiDuyetToTrinh.ChoDuyet, kq.TrangThaiDuyet);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(ToTrinhRequest(c)));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P36_DuyetKhongCoMst_KhongGanDoanhNghiep_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c, maSoThue: null));
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, GiaoVu())
+            .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true }));
+
+        Assert.Equal(422, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P36_DuyetCoMst_TuTaoDoanhNghiepNgoaiLienKet()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
+
+        var kq = await TaoToTrinhService(c, GiaoVu()).DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest
+        {
+            Duyet = true,
+            GhiChuKiemTra = "Đã xác minh"
+        });
+
+        Assert.Equal(TrangThaiDuyetToTrinh.DaDuyet, kq.TrangThaiDuyet);
+        Assert.NotNull(kq.MaDoanhNghiep);
+
+        var doanhNghiep = await c.Db.DoanhNghieps.AsNoTracking()
+            .FirstAsync(d => d.Id == kq.MaDoanhNghiep);
+
+        Assert.Equal("0399999999", doanhNghiep.MaSoThue);
+        Assert.Equal(LoaiDoanhNghiep.NgoaiLienKet, doanhNghiep.LoaiDoanhNghiep);
+    }
+
+    [Fact]
+    public async Task P36_DuyetCoMst_TrungDoanhNghiepDaXoaMem_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
+
+        c.Db.DoanhNghieps.Add(new DoanhNghiep
+        {
+            TenDoanhNghiep = "Công ty đã xoá",
+            MaSoThue = "0399999999",
+            DaXoa = true
+        });
+        await c.Db.SaveChangesAsync();
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, GiaoVu())
+            .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P36_SinhVienKhacSuaToTrinh_Tra404()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, NguoiDungSinhVienKhac(c))
+            .SuaAsync(toTrinh.MaToTrinh, new SuaToTrinhDnNgoaiRequest
+            {
+                TenDoanhNghiep = "Sửa lén"
+            }));
+
+        Assert.Equal(404, loi.StatusCode);
+    }
+
+    // ===================================================================
+    // P3.7a — Chứng chỉ ngoại ngữ
+    // ===================================================================
+
+    [Fact]
+    public async Task P37_ChungChi_TaoXacMinh_SuaSauKhiXacMinh_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var sv = TaoHoSoService(c, NguoiDungSinhVien(c));
+
+        var chungChi = await sv.TaoChungChiAsync(new TaoChungChiRequest
+        {
+            TenChungChi = "IELTS",
+            NgonNgu = "Tiếng Anh",
+            SoDiem = 7.5m,
+            CapDo = "B2"
+        });
+
+        Assert.Equal(TrangThaiXacMinhChungChi.ChoXacMinh, chungChi.TrangThaiXacMinh);
+
+        var daXacMinh = await TaoHoSoService(c, GiaoVu()).XacMinhChungChiAsync(
+            chungChi.MaChungChi,
+            new XacMinhChungChiRequest { Duyet = true, GhiChu = "Đã đối chiếu bản gốc" });
+
+        Assert.Equal(TrangThaiXacMinhChungChi.DaXacMinh, daXacMinh.TrangThaiXacMinh);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => sv.SuaChungChiAsync(
+            chungChi.MaChungChi,
+            new SuaChungChiRequest { TenChungChi = "IELTS", SoDiem = 8m }));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P37_ChungChi_SinhVienKhacSua_Tra404()
+    {
+        var c = await ChuanBiAsync();
+
+        var chungChi = await TaoHoSoService(c, NguoiDungSinhVien(c)).TaoChungChiAsync(new TaoChungChiRequest
+        {
+            TenChungChi = "TOEIC",
+            SoDiem = 800m
+        });
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoHoSoService(c, NguoiDungSinhVienKhac(c))
+            .SuaChungChiAsync(chungChi.MaChungChi, new SuaChungChiRequest { TenChungChi = "TOEIC", SoDiem = 900m }));
+
+        Assert.Equal(404, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P37_Validator_ChungChi_DiemVuotNumeric_TraLoi()
+    {
+        var validator = new TaoChungChiRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoChungChiRequest
+        {
+            TenChungChi = "IELTS",
+            SoDiem = 100m
+        });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "SoDiem");
+    }
+
+    // ===================================================================
+    // P3.7b — Kỹ năng
+    // ===================================================================
+
+    [Fact]
+    public async Task P37_KyNang_TrungDanhMuc_Tra409_VaKhoiPhucSauKhiXoaMem()
+    {
+        var c = await ChuanBiAsync();
+        var sv = TaoHoSoService(c, NguoiDungSinhVien(c));
+
+        var kyNang = await sv.TaoKyNangAsync(new TaoKyNangRequest
+        {
+            MaDanhMucKyNang = MaDanhMucKyNang,
+            MucDo = 7,
+            SoNamKinhNghiem = 1.5m
+        });
+
+        Assert.Equal("C# / .NET", kyNang.TenKyNang);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => sv.TaoKyNangAsync(new TaoKyNangRequest
+        {
+            MaDanhMucKyNang = MaDanhMucKyNang
+        }));
+
+        Assert.Equal(409, loi.StatusCode);
+
+        await sv.XoaKyNangAsync(kyNang.MaKyNang);
+
+        var khoiPhuc = await sv.TaoKyNangAsync(new TaoKyNangRequest
+        {
+            MaDanhMucKyNang = MaDanhMucKyNang,
+            MucDo = 9
+        });
+
+        Assert.Equal(kyNang.MaKyNang, khoiPhuc.MaKyNang);
+        Assert.Equal(9, (int)khoiPhuc.MucDo!.Value);
+
+        var conHieuLuc = await sv.DanhSachKyNangAsync(new KyNangQuery());
+        Assert.Single(conHieuLuc);
+    }
+
+    [Fact]
+    public async Task P37_Validator_KyNang_MucDoNgoaiKhoang_TraLoi()
+    {
+        var validator = new TaoKyNangRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoKyNangRequest
+        {
+            MaDanhMucKyNang = MaDanhMucKyNang,
+            MucDo = 11,
+            SoNamKinhNghiem = 100m
+        });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "MucDo");
+        Assert.Contains(kq.Errors, e => e.PropertyName == "SoNamKinhNghiem");
+    }
+
+    // ===================================================================
+    // P3.7c — Kinh nghiệm
+    // ===================================================================
+
+    [Fact]
+    public async Task P37_KinhNghiem_ThemSuaXoa_ThanhCong()
+    {
+        var c = await ChuanBiAsync();
+        var sv = TaoHoSoService(c, NguoiDungSinhVien(c));
+
+        var kq = await sv.TaoKinhNghiemAsync(new TaoKinhNghiemRequest
+        {
+            TenCongTy = "Công ty ABC",
+            ViTriLamViec = "Thực tập sinh",
+            TuNgay = new DateOnly(2025, 6, 1),
+            DenNgay = new DateOnly(2025, 8, 31)
+        });
+
+        Assert.Equal("Công ty ABC", kq.TenCongTy);
+
+        var sua = await sv.SuaKinhNghiemAsync(kq.MaKinhNghiem, new SuaKinhNghiemRequest
+        {
+            TenCongTy = "Công ty ABC",
+            ViTriLamViec = "Junior Developer"
+        });
+
+        Assert.Equal("Junior Developer", sua.ViTriLamViec);
+
+        await sv.XoaKinhNghiemAsync(kq.MaKinhNghiem);
+
+        var ds = await sv.DanhSachKinhNghiemAsync(new KinhNghiemQuery());
+        Assert.Empty(ds);
+    }
+
+    [Fact]
+    public async Task P37_Validator_KinhNghiem_NgayKetThucTruocNgayBatDau_TraLoi()
+    {
+        var validator = new TaoKinhNghiemRequestValidator();
+
+        var kq = await validator.ValidateAsync(new TaoKinhNghiemRequest
+        {
+            TenCongTy = "ABC",
+            TuNgay = new DateOnly(2026, 1, 1),
+            DenNgay = new DateOnly(2025, 1, 1)
+        });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "denNgay");
+    }
+
+    // ===================================================================
+    // Quản lý xem toàn bộ dữ liệu
+    // ===================================================================
+
+    [Fact]
+    public async Task QuanLy_XemDuocPhienCuaSinhVienKhac()
+    {
+        var c = await ChuanBiAsync();
+        await TaoPhienAsync(c);
+
+        var ds = await TaoPhienService(c, GiaoVu()).DanhSachAsync(new PhienOjtQuery());
+
+        Assert.Single(ds.Items);
+
+        var dsSv = await TaoPhienService(c, NguoiDungSinhVienKhac(c)).DanhSachAsync(new PhienOjtQuery());
+
+        Assert.Empty(dsSv.Items);
+    }
+}

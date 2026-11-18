@@ -1,0 +1,403 @@
+using Microsoft.EntityFrameworkCore;
+using Ojt.Application.Audit;
+using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
+
+namespace Ojt.Infrastructure.Internship;
+
+/// <summary>
+/// Bài nộp theo lịch: SV nộp nhiều phiên bản, kiểm tra hạn nộp và trạng thái khóa,
+/// GVHD duyệt (P3.5).
+/// </summary>
+public class BaiNopService : IBaiNopService
+{
+    private readonly IAppDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditLogger _audit;
+
+    public BaiNopService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _audit = audit;
+    }
+
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+
+    // -------------------------------------------------------------------
+    // Danh sách / chi tiết
+    // -------------------------------------------------------------------
+    public async Task<PagedResult<BaiNopResponse>> DanhSachAsync(BaiNopQuery query, CancellationToken cancellationToken = default)
+    {
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize is < 1 or > 200 ? 20 : query.PageSize;
+
+        var q = await ApDungDataScopeAsync(_db.BaiNops.AsNoTracking(), cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(query.MaPhien))
+            q = q.Where(b => b.MaPhien == query.MaPhien);
+
+        if (!string.IsNullOrWhiteSpace(query.MaLich))
+            q = q.Where(b => b.MaLich == query.MaLich);
+
+        if (!string.IsNullOrWhiteSpace(query.TrangThaiNop))
+            q = q.Where(b => b.TrangThaiNop == query.TrangThaiNop);
+
+        if (!string.IsNullOrWhiteSpace(query.TrangThaiDuyet))
+            q = q.Where(b => b.TrangThaiDuyet == query.TrangThaiDuyet);
+
+        if (query.LaPhienBanHienTai.HasValue)
+            q = q.Where(b => b.LaPhienBanHienTai == query.LaPhienBanHienTai.Value);
+
+        var total = await q.CountAsync(cancellationToken);
+
+        var items = await q
+            .OrderByDescending(b => b.NgayNop)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(b => new BaiNopResponse
+            {
+                MaBaiNop = b.Id,
+                MaPhien = b.MaPhien,
+                MaLich = b.MaLich,
+                TenLich = b.LichBaoCao != null ? b.LichBaoCao.TieuDe : null,
+                LoaiLich = b.LichBaoCao != null ? b.LichBaoCao.Loai : null,
+                PhienBan = b.PhienBan,
+                LaPhienBanHienTai = b.LaPhienBanHienTai,
+                TenGocFile = b.TenGocFile,
+                UrlFile = b.UrlFile,
+                NgayNop = b.NgayNop,
+                TrangThaiNop = b.TrangThaiNop,
+                TrangThaiDuyet = b.TrangThaiDuyet,
+                NguoiDuyet = b.NguoiDuyet,
+                NgayDuyet = b.NgayDuyet,
+                NhanXet = b.NhanXet,
+                MaSinhVien = b.PhienOjt != null ? b.PhienOjt.MaSinhVien : null,
+                MaSoSinhVien = b.PhienOjt != null && b.PhienOjt.SinhVien != null
+                    ? b.PhienOjt.SinhVien.MaSoSinhVien : null,
+                HoTenSinhVien = b.PhienOjt != null && b.PhienOjt.SinhVien != null
+                    ? b.PhienOjt.SinhVien.NguoiDung.HoTen : null,
+                NgayTao = b.NgayTao
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<BaiNopResponse>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = total
+        };
+    }
+
+    public async Task<BaiNopResponse> ChiTietAsync(string maBaiNop, CancellationToken cancellationToken = default)
+    {
+        var baiNop = await _db.BaiNops.AsNoTracking()
+            .Include(b => b.LichBaoCao)
+            .Include(b => b.PhienOjt).ThenInclude(p => p!.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        await KiemTraQuyenXemAsync(baiNop, cancellationToken);
+
+        return Map(baiNop);
+    }
+
+    // -------------------------------------------------------------------
+    // SV nộp / xoá
+    // -------------------------------------------------------------------
+    public async Task<BaiNopResponse> NopAsync(TaoBaiNopRequest request, CancellationToken cancellationToken = default)
+    {
+        var phien = await _db.PhienOjts.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == request.MaPhien, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(phien, cancellationToken);
+
+        if (phien.TrangThai != TrangThaiPhienOjt.DangThucTap)
+            throw AppException.Conflict("Phiên thực tập không ở trạng thái đang thực tập.");
+
+        var lich = await _db.LichBaoCaos.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == request.MaLich, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy lịch nộp báo cáo.");
+
+        if (lich.MaDot != phien.MaDot)
+        {
+            throw new AppException(
+                "Lịch nộp không thuộc đợt của phiên thực tập.",
+                422,
+                new Dictionary<string, string[]> { ["maLich"] = new[] { "Lịch nộp không thuộc đợt này." } });
+        }
+
+        if (lich.DaKhoa)
+            throw AppException.Conflict("Lịch nộp đã bị khóa.");
+
+        var homNay = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (lich.NgayBatDauNop.HasValue && homNay < lich.NgayBatDauNop.Value)
+            throw AppException.Conflict($"Chưa đến thời gian nộp (mở từ {lich.NgayBatDauNop:dd/MM/yyyy}).");
+
+        var now = DateTime.UtcNow;
+
+        // Phiên bản = max (kể cả bản ghi đã xoá mềm) + 1 vì UNIQUE là toàn phần
+        var phienBanCu = await _db.BaiNops.IgnoreQueryFilters()
+            .Where(b => b.MaPhien == phien.Id && b.MaLich == lich.Id)
+            .MaxAsync(b => (int?)b.PhienBan, cancellationToken) ?? 0;
+
+        var phienBan = phienBanCu + 1;
+
+        // Bỏ đánh dấu phiên bản hiện tại của các lần nộp trước
+        var dsCu = await _db.BaiNops
+            .Where(b => b.MaPhien == phien.Id && b.MaLich == lich.Id && b.LaPhienBanHienTai)
+            .ToListAsync(cancellationToken);
+
+        foreach (var cu in dsCu)
+        {
+            cu.LaPhienBanHienTai = false;
+            cu.NgaySua = now;
+        }
+
+        var baiNop = new BaiNop
+        {
+            MaPhien = phien.Id,
+            MaLich = lich.Id,
+            PhienBan = phienBan,
+            LaPhienBanHienTai = true,
+            TenGocFile = request.TenGocFile.Trim(),
+            UrlFile = request.UrlFile.Trim(),
+            NgayNop = now,
+            TrangThaiNop = now > lich.HanNop ? TrangThaiNopBai.Muon : TrangThaiNopBai.DungHan,
+            TrangThaiDuyet = TrangThaiDuyetBaiNop.ChoDuyet
+        };
+
+        _db.BaiNops.Add(baiNop);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            phienBan > 1 ? HanhDong.GhiDe : HanhDong.Them, TenBang.BaiNop, baiNop.Id,
+            moTa: phienBan > 1
+                ? $"Nộp lại bài (phiên bản {phienBan}) cho lịch {lich.TieuDe}"
+                : $"Nộp bài cho lịch {lich.TieuDe}",
+            giaTriMoi: new
+            {
+                baiNop.MaPhien,
+                baiNop.MaLich,
+                baiNop.PhienBan,
+                baiNop.TrangThaiNop,
+                baiNop.TenGocFile
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(baiNop.Id, cancellationToken);
+    }
+
+    public async Task XoaAsync(string maBaiNop, CancellationToken cancellationToken = default)
+    {
+        var baiNop = await _db.BaiNops
+            .Include(b => b.PhienOjt)
+            .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(baiNop.PhienOjt!, cancellationToken);
+
+        if (!baiNop.LaPhienBanHienTai)
+            throw AppException.Conflict("Chỉ xoá được phiên bản đang có hiệu lực.");
+
+        if (baiNop.TrangThaiDuyet != TrangThaiDuyetBaiNop.ChoDuyet)
+            throw AppException.Conflict("Bài nộp đã được duyệt, không thể xoá.");
+
+        baiNop.DaXoa = true;
+        baiNop.NgaySua = DateTime.UtcNow;
+
+        // Khôi phục phiên bản trước đó làm bản hiện tại
+        var truoc = await _db.BaiNops
+            .Where(b => b.MaPhien == baiNop.MaPhien && b.MaLich == baiNop.MaLich && b.Id != baiNop.Id)
+            .OrderByDescending(b => b.PhienBan)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (truoc is not null)
+            truoc.LaPhienBanHienTai = true;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Xoa, TenBang.BaiNop, baiNop.Id,
+            moTa: $"Xoá mềm bài nộp phiên bản {baiNop.PhienBan}",
+            giaTriCu: new { baiNop.MaPhien, baiNop.MaLich, baiNop.PhienBan, baiNop.TenGocFile },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // GVHD duyệt
+    // -------------------------------------------------------------------
+    public async Task<BaiNopResponse> DuyetAsync(string maBaiNop, DuyetBaiNopRequest request, CancellationToken cancellationToken = default)
+    {
+        var baiNop = await _db.BaiNops
+            .Include(b => b.PhienOjt)
+            .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        await KiemTraQuyenDuyetAsync(baiNop.PhienOjt!, cancellationToken);
+
+        if (baiNop.TrangThaiDuyet != TrangThaiDuyetBaiNop.ChoDuyet)
+            throw AppException.Conflict("Bài nộp đã được duyệt.");
+
+        if (!request.Duyet && string.IsNullOrWhiteSpace(request.NhanXet))
+        {
+            throw new AppException(
+                "Phải ghi nhận xét khi không duyệt bài nộp.",
+                422,
+                new Dictionary<string, string[]> { ["nhanXet"] = new[] { "Nhận xét không được để trống." } });
+        }
+
+        var truoc = baiNop.TrangThaiDuyet;
+
+        baiNop.TrangThaiDuyet = request.Duyet
+            ? TrangThaiDuyetBaiNop.DaDuyet
+            : TrangThaiDuyetBaiNop.KhongDuyet;
+        baiNop.NhanXet = request.NhanXet?.Trim();
+        baiNop.NguoiDuyet = _currentUser.MaNguoiDung;
+        baiNop.NgayDuyet = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.BaiNop, baiNop.Id,
+            moTa: request.Duyet ? "Duyệt bài nộp" : "Không duyệt bài nộp",
+            giaTriCu: new { TrangThaiDuyet = truoc },
+            giaTriMoi: new { baiNop.TrangThaiDuyet, baiNop.NhanXet },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(baiNop.Id, cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // Hỗ trợ nội bộ
+    // -------------------------------------------------------------------
+    private async Task<IQueryable<BaiNop>> ApDungDataScopeAsync(IQueryable<BaiNop> q, CancellationToken cancellationToken)
+    {
+        if (LaXemToanBo) return q;
+
+        if (_currentUser.IsInRole(VaiTro.SinhVien))
+        {
+            var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken);
+            return maSv is null ? q.Where(_ => false) : q.Where(b => b.PhienOjt!.MaSinhVien == maSv);
+        }
+
+        if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
+            return maGv is null ? q.Where(_ => false) : q.Where(b => b.PhienOjt!.MaGiangVien == maGv);
+        }
+
+        if (_currentUser.IsInRole(VaiTro.NhanVienDN))
+        {
+            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
+            return maDn is null ? q.Where(_ => false) : q.Where(b => b.PhienOjt!.MaDoanhNghiep == maDn);
+        }
+
+        return q.Where(_ => false);
+    }
+
+    private async Task KiemTraQuyenXemAsync(BaiNop baiNop, CancellationToken cancellationToken)
+    {
+        if (LaXemToanBo) return;
+
+        var phien = baiNop.PhienOjt
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        if (_currentUser.IsInRole(VaiTro.SinhVien))
+        {
+            if (await LayMaSinhVienCuaToiAsync(cancellationToken) != phien.MaSinhVien)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+            return;
+        }
+
+        if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            if (await LayMaGiangVienCuaToiAsync(cancellationToken) != phien.MaGiangVien)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+            return;
+        }
+
+        if (_currentUser.IsInRole(VaiTro.NhanVienDN))
+        {
+            if (await LayMaDoanhNghiepCuaToiAsync(cancellationToken) != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+            return;
+        }
+
+        throw AppException.NotFound("Không tìm thấy bài nộp.");
+    }
+
+    private async Task KiemTraQuyenDuyetAsync(PhienOjt phien, CancellationToken cancellationToken)
+    {
+        if (LaXemToanBo) return;
+
+        if (!_currentUser.IsInRole(VaiTro.GiangVien))
+            throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
+        if (maGv is null || maGv != phien.MaGiangVien)
+            throw AppException.NotFound("Không tìm thấy bài nộp.");
+    }
+
+    private async Task KiemTraLaSinhVienCuaPhienAsync(PhienOjt phien, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsInRole(VaiTro.SinhVien))
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken);
+        if (maSv is null || maSv != phien.MaSinhVien)
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+    }
+
+    private Task<string?> LayMaSinhVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.SinhViens.AsNoTracking()
+            .Where(s => s.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(s => (string?)s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private Task<string?> LayMaGiangVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.GiangViens.AsNoTracking()
+            .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(g => (string?)g.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private Task<string?> LayMaDoanhNghiepCuaToiAsync(CancellationToken cancellationToken)
+        => _db.NhanVienDns.AsNoTracking()
+            .Where(n => n.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(n => (string?)n.MaDoanhNghiep)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static BaiNopResponse Map(BaiNop b) => new()
+    {
+        MaBaiNop = b.Id,
+        MaPhien = b.MaPhien,
+        MaLich = b.MaLich,
+        TenLich = b.LichBaoCao?.TieuDe,
+        LoaiLich = b.LichBaoCao?.Loai,
+        PhienBan = b.PhienBan,
+        LaPhienBanHienTai = b.LaPhienBanHienTai,
+        TenGocFile = b.TenGocFile,
+        UrlFile = b.UrlFile,
+        NgayNop = b.NgayNop,
+        TrangThaiNop = b.TrangThaiNop,
+        TrangThaiDuyet = b.TrangThaiDuyet,
+        NguoiDuyet = b.NguoiDuyet,
+        NgayDuyet = b.NgayDuyet,
+        NhanXet = b.NhanXet,
+        MaSinhVien = b.PhienOjt?.MaSinhVien,
+        MaSoSinhVien = b.PhienOjt?.SinhVien?.MaSoSinhVien,
+        HoTenSinhVien = b.PhienOjt?.SinhVien?.NguoiDung?.HoTen,
+        NgayTao = b.NgayTao
+    };
+}

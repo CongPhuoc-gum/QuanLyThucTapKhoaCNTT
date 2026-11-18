@@ -1,0 +1,520 @@
+using Microsoft.EntityFrameworkCore;
+using Ojt.Application.Audit;
+using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
+
+namespace Ojt.Infrastructure.Internship;
+
+/// <summary>
+/// Nhật ký tuần: SV nộp theo tuần, mentor doanh nghiệp duyệt trước, GVHD chỉ đánh giá tổng hợp
+/// và duyệt thay khi mentor quá hạn (P3.2 – P3.3).
+/// </summary>
+public class NhatKyTuanService : INhatKyTuanService
+{
+    private readonly IAppDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditLogger _audit;
+
+    public NhatKyTuanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _audit = audit;
+    }
+
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+
+    // -------------------------------------------------------------------
+    // Danh sách / chi tiết
+    // -------------------------------------------------------------------
+    public async Task<PagedResult<NhatKyTuanResponse>> DanhSachAsync(NhatKyTuanQuery query, CancellationToken cancellationToken = default)
+    {
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize is < 1 or > 200 ? 20 : query.PageSize;
+
+        var q = await ApDungDataScopeAsync(_db.NhatKyTuans.AsNoTracking(), cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(query.MaPhien))
+            q = q.Where(n => n.MaPhien == query.MaPhien);
+
+        if (query.Tuan.HasValue)
+            q = q.Where(n => n.Tuan == query.Tuan.Value);
+
+        if (!string.IsNullOrWhiteSpace(query.TrangThaiDuyet))
+            q = q.Where(n => n.TrangThaiDuyet == query.TrangThaiDuyet);
+
+        var total = await q.CountAsync(cancellationToken);
+
+        var items = await q
+            .OrderBy(n => n.Tuan)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(n => new NhatKyTuanResponse
+            {
+                MaNhatKy = n.Id,
+                MaPhien = n.MaPhien,
+                Tuan = n.Tuan,
+                NgayNop = n.NgayNop,
+                NoiDungCongViec = n.NoiDungCongViec,
+                ThanhTichDuoc = n.ThanhTichDuoc,
+                VanDeKhoKhan = n.VanDeKhoKhan,
+                KeHoachTuanSau = n.KeHoachTuanSau,
+                UrlFileKy = n.UrlFileKy,
+                TrangThaiDuyet = n.TrangThaiDuyet,
+                NguoiDuyet = n.NguoiDuyet,
+                NgayDuyet = n.NgayDuyet,
+                DanhGiaMentor = n.DanhGiaMentor,
+                NhanXetMentor = n.NhanXetMentor,
+                DanhGiaGiangVien = n.DanhGiaGiangVien,
+                NhanXetGiangVien = n.NhanXetGiangVien,
+                LaDuyetThay = n.LaDuyetThay,
+                LyDoDuyetThay = n.LyDoDuyetThay,
+                MaSinhVien = n.PhienOjt != null ? n.PhienOjt.MaSinhVien : null,
+                MaSoSinhVien = n.PhienOjt != null && n.PhienOjt.SinhVien != null
+                    ? n.PhienOjt.SinhVien.MaSoSinhVien : null,
+                HoTenSinhVien = n.PhienOjt != null && n.PhienOjt.SinhVien != null
+                    ? n.PhienOjt.SinhVien.NguoiDung.HoTen : null,
+                NgayTao = n.NgayTao
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<NhatKyTuanResponse>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = total
+        };
+    }
+
+    public async Task<NhatKyTuanResponse> ChiTietAsync(string maNhatKy, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans.AsNoTracking()
+            .Include(n => n.PhienOjt).ThenInclude(p => p!.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraQuyenXemAsync(nhatKy, cancellationToken);
+
+        return Map(nhatKy);
+    }
+
+    // -------------------------------------------------------------------
+    // SV nộp / sửa / xoá
+    // -------------------------------------------------------------------
+    public async Task<NhatKyTuanResponse> TaoAsync(TaoNhatKyTuanRequest request, CancellationToken cancellationToken = default)
+    {
+        var phien = await LayPhienAsync(request.MaPhien, cancellationToken);
+        await KiemTraLaSinhVienCuaPhienAsync(phien, cancellationToken);
+
+        if (phien.TrangThai != TrangThaiPhienOjt.DangThucTap)
+            throw AppException.Conflict("Phiên thực tập không ở trạng thái đang thực tập.");
+
+        // UNIQUE (ma_phien, tuan) là ràng buộc toàn phần
+        var daCo = await _db.NhatKyTuans.IgnoreQueryFilters()
+            .AnyAsync(n => n.MaPhien == phien.Id && n.Tuan == request.Tuan, cancellationToken);
+
+        if (daCo)
+            throw AppException.Conflict($"Tuần {request.Tuan} đã có nhật ký.");
+
+        var nhatKy = new NhatKyTuan
+        {
+            MaPhien = phien.Id,
+            Tuan = request.Tuan,
+            NgayNop = DateTime.UtcNow,
+            NoiDungCongViec = request.NoiDungCongViec.Trim(),
+            ThanhTichDuoc = request.ThanhTichDuoc?.Trim(),
+            VanDeKhoKhan = request.VanDeKhoKhan?.Trim(),
+            KeHoachTuanSau = request.KeHoachTuanSau?.Trim(),
+            UrlFileKy = request.UrlFileKy?.Trim(),
+            TrangThaiDuyet = TrangThaiDuyetNhatKy.ChoDuyet
+        };
+
+        _db.NhatKyTuans.Add(nhatKy);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Them, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: $"Nộp nhật ký tuần {nhatKy.Tuan}",
+            giaTriMoi: new { nhatKy.MaPhien, nhatKy.Tuan, nhatKy.TrangThaiDuyet },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    public async Task<NhatKyTuanResponse> SuaAsync(string maNhatKy, SuaNhatKyTuanRequest request, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet is not (TrangThaiDuyetNhatKy.ChoDuyet or TrangThaiDuyetNhatKy.KhongDuyet))
+            throw AppException.Conflict("Nhật ký đã được duyệt, không thể sửa.");
+
+        var truoc = nhatKy.TrangThaiDuyet;
+
+        nhatKy.NoiDungCongViec = request.NoiDungCongViec.Trim();
+        nhatKy.ThanhTichDuoc = request.ThanhTichDuoc?.Trim();
+        nhatKy.VanDeKhoKhan = request.VanDeKhoKhan?.Trim();
+        nhatKy.KeHoachTuanSau = request.KeHoachTuanSau?.Trim();
+        nhatKy.UrlFileKy = request.UrlFileKy?.Trim();
+
+        // Nộp lại → quay về chờ duyệt, xoá kết quả duyệt cũ
+        nhatKy.TrangThaiDuyet = TrangThaiDuyetNhatKy.ChoDuyet;
+        nhatKy.NgayNop = DateTime.UtcNow;
+        nhatKy.NguoiDuyet = null;
+        nhatKy.NgayDuyet = null;
+        nhatKy.DanhGiaMentor = null;
+        nhatKy.NhanXetMentor = null;
+        nhatKy.DanhGiaGiangVien = null;
+        nhatKy.NhanXetGiangVien = null;
+        nhatKy.LaDuyetThay = false;
+        nhatKy.LyDoDuyetThay = null;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: $"Cập nhật nhật ký tuần {nhatKy.Tuan}",
+            giaTriCu: new { TrangThaiDuyet = truoc },
+            giaTriMoi: new { nhatKy.TrangThaiDuyet, nhatKy.NoiDungCongViec },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    public async Task XoaAsync(string maNhatKy, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet is not (TrangThaiDuyetNhatKy.ChoDuyet or TrangThaiDuyetNhatKy.KhongDuyet))
+            throw AppException.Conflict("Chỉ xoá được nhật ký chưa duyệt hoặc bị trả về.");
+
+        nhatKy.DaXoa = true;
+        nhatKy.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Xoa, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: $"Xoá mềm nhật ký tuần {nhatKy.Tuan}",
+            giaTriCu: new { nhatKy.MaPhien, nhatKy.Tuan, nhatKy.TrangThaiDuyet },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // Mentor duyệt (bước 1)
+    // -------------------------------------------------------------------
+    public async Task<NhatKyTuanResponse> DuyetAsync(string maNhatKy, DuyetNhatKyRequest request, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaMentorCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet != TrangThaiDuyetNhatKy.ChoDuyet)
+            throw AppException.Conflict("Nhật ký không ở trạng thái chờ duyệt.");
+
+        var truoc = nhatKy.TrangThaiDuyet;
+
+        if (request.Duyet)
+        {
+            if (!request.DanhGia.HasValue)
+            {
+                throw new AppException(
+                    "Phải nhập điểm đánh giá khi duyệt nhật ký.",
+                    422,
+                    new Dictionary<string, string[]> { ["danhGia"] = new[] { "Điểm đánh giá không được để trống." } });
+            }
+
+            nhatKy.TrangThaiDuyet = TrangThaiDuyetNhatKy.DaDuyet;
+            nhatKy.DanhGiaMentor = request.DanhGia;
+            nhatKy.NhanXetMentor = request.NhanXet?.Trim();
+            nhatKy.LaDuyetThay = false;
+            nhatKy.LyDoDuyetThay = null;
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(request.NhanXet))
+            {
+                throw new AppException(
+                    "Phải ghi nhận xét khi không duyệt nhật ký.",
+                    422,
+                    new Dictionary<string, string[]> { ["nhanXet"] = new[] { "Nhận xét không được để trống." } });
+            }
+
+            nhatKy.TrangThaiDuyet = TrangThaiDuyetNhatKy.KhongDuyet;
+            nhatKy.DanhGiaMentor = null;
+            nhatKy.NhanXetMentor = request.NhanXet!.Trim();
+            nhatKy.LaDuyetThay = false;
+            nhatKy.LyDoDuyetThay = null;
+        }
+
+        nhatKy.NguoiDuyet = _currentUser.MaNguoiDung;
+        nhatKy.NgayDuyet = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: request.Duyet ? "Mentor duyệt nhật ký tuần" : "Mentor không duyệt nhật ký tuần",
+            giaTriCu: new { TrangThaiDuyet = truoc },
+            giaTriMoi: new { nhatKy.TrangThaiDuyet, nhatKy.DanhGiaMentor, nhatKy.NhanXetMentor },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // GVHD duyệt thay / đánh giá
+    // -------------------------------------------------------------------
+    public async Task<NhatKyTuanResponse> DuyetThayAsync(string maNhatKy, DuyetThayNhatKyRequest request, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaGiangVienCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet != TrangThaiDuyetNhatKy.ChoDuyet)
+            throw AppException.Conflict("Nhật ký không ở trạng thái chờ duyệt.");
+
+        if (!request.DanhGia.HasValue)
+        {
+            throw new AppException(
+                "Phải nhập điểm đánh giá khi duyệt thay.",
+                422,
+                new Dictionary<string, string[]> { ["danhGia"] = new[] { "Điểm đánh giá không được để trống." } });
+        }
+
+        var mocNop = nhatKy.NgayNop ?? nhatKy.NgayTao;
+        var hanMentor = mocNop.AddDays(GioiHanP3.SoNgayChoMentorDuyet);
+
+        if (DateTime.UtcNow < hanMentor)
+        {
+            throw AppException.Conflict(
+                $"Mentor còn trong thời hạn {GioiHanP3.SoNgayChoMentorDuyet} ngày " +
+                $"(có thể duyệt thay từ {hanMentor:dd/MM/yyyy HH:mm}).");
+        }
+
+        var truoc = nhatKy.TrangThaiDuyet;
+
+        nhatKy.TrangThaiDuyet = TrangThaiDuyetNhatKy.DaDuyet;
+        nhatKy.LaDuyetThay = true;
+        nhatKy.LyDoDuyetThay = request.LyDo.Trim();
+        nhatKy.DanhGiaGiangVien = request.DanhGia;
+        nhatKy.NguoiDuyet = _currentUser.MaNguoiDung;
+        nhatKy.NgayDuyet = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: "Giảng viên duyệt thay mentor",
+            giaTriCu: new { TrangThaiDuyet = truoc },
+            giaTriMoi: new { nhatKy.TrangThaiDuyet, nhatKy.LaDuyetThay, nhatKy.LyDoDuyetThay, nhatKy.DanhGiaGiangVien },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    public async Task<NhatKyTuanResponse> DanhGiaAsync(string maNhatKy, DanhGiaGiangVienRequest request, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaGiangVienCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet != TrangThaiDuyetNhatKy.DaDuyet)
+            throw AppException.Conflict("Mentor phải duyệt nhật ký trước khi giảng viên đánh giá.");
+
+        var truoc = new { nhatKy.DanhGiaGiangVien, nhatKy.NhanXetGiangVien };
+
+        nhatKy.DanhGiaGiangVien = request.DanhGia;
+        nhatKy.NhanXetGiangVien = request.NhanXet?.Trim();
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: "Giảng viên đánh giá nhật ký tuần",
+            giaTriCu: truoc,
+            giaTriMoi: new { nhatKy.DanhGiaGiangVien, nhatKy.NhanXetGiangVien },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // Hỗ trợ nội bộ
+    // -------------------------------------------------------------------
+    private async Task<IQueryable<NhatKyTuan>> ApDungDataScopeAsync(IQueryable<NhatKyTuan> q, CancellationToken cancellationToken)
+    {
+        if (LaXemToanBo) return q;
+
+        if (_currentUser.IsInRole(VaiTro.SinhVien))
+        {
+            var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken);
+            return maSv is null ? q.Where(_ => false) : q.Where(n => n.PhienOjt!.MaSinhVien == maSv);
+        }
+
+        if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
+            return maGv is null ? q.Where(_ => false) : q.Where(n => n.PhienOjt!.MaGiangVien == maGv);
+        }
+
+        if (_currentUser.IsInRole(VaiTro.NhanVienDN))
+        {
+            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
+            return maDn is null ? q.Where(_ => false) : q.Where(n => n.PhienOjt!.MaDoanhNghiep == maDn);
+        }
+
+        return q.Where(_ => false);
+    }
+
+    private async Task KiemTraQuyenXemAsync(NhatKyTuan nhatKy, CancellationToken cancellationToken)
+    {
+        if (LaXemToanBo) return;
+
+        var phien = nhatKy.PhienOjt
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        if (_currentUser.IsInRole(VaiTro.SinhVien))
+        {
+            if (await LayMaSinhVienCuaToiAsync(cancellationToken) != phien.MaSinhVien)
+                throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+            return;
+        }
+
+        if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            if (await LayMaGiangVienCuaToiAsync(cancellationToken) != phien.MaGiangVien)
+                throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+            return;
+        }
+
+        if (_currentUser.IsInRole(VaiTro.NhanVienDN))
+        {
+            if (await LayMaDoanhNghiepCuaToiAsync(cancellationToken) != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+            return;
+        }
+
+        throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+    }
+
+    private async Task<PhienOjt> LayPhienAsync(string maPhien, CancellationToken cancellationToken)
+        => await _db.PhienOjts.AsNoTracking()
+               .FirstOrDefaultAsync(p => p.Id == maPhien, cancellationToken)
+           ?? throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+    /// <summary>Chỉ chính sinh viên của phiên mới được nộp/sửa/xoá nhật ký; truy cập chéo trả 404.</summary>
+    private async Task KiemTraLaSinhVienCuaPhienAsync(PhienOjt phien, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsInRole(VaiTro.SinhVien))
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken);
+        if (maSv is null || maSv != phien.MaSinhVien)
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+    }
+
+    /// <summary>Mentor phải thuộc đúng doanh nghiệp của phiên; nếu phiên đã gán mentor cụ thể thì phải đúng người đó.</summary>
+    private async Task KiemTraLaMentorCuaPhienAsync(PhienOjt phien, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsInRole(VaiTro.NhanVienDN))
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        var nhanVien = await _db.NhanVienDns.AsNoTracking()
+            .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
+        if (nhanVien is null || nhanVien.MaDoanhNghiep != phien.MaDoanhNghiep)
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        if (!string.IsNullOrWhiteSpace(phien.MaNhanVien) && phien.MaNhanVien != nhanVien.Id)
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+    }
+
+    private async Task KiemTraLaGiangVienCuaPhienAsync(PhienOjt phien, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsInRole(VaiTro.GiangVien))
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
+        if (maGv is null || maGv != phien.MaGiangVien)
+            throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+    }
+
+    private Task<string?> LayMaSinhVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.SinhViens.AsNoTracking()
+            .Where(s => s.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(s => (string?)s.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private Task<string?> LayMaGiangVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.GiangViens.AsNoTracking()
+            .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(g => (string?)g.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private Task<string?> LayMaDoanhNghiepCuaToiAsync(CancellationToken cancellationToken)
+        => _db.NhanVienDns.AsNoTracking()
+            .Where(n => n.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(n => (string?)n.MaDoanhNghiep)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private static NhatKyTuanResponse Map(NhatKyTuan n) => new()
+    {
+        MaNhatKy = n.Id,
+        MaPhien = n.MaPhien,
+        Tuan = n.Tuan,
+        NgayNop = n.NgayNop,
+        NoiDungCongViec = n.NoiDungCongViec,
+        ThanhTichDuoc = n.ThanhTichDuoc,
+        VanDeKhoKhan = n.VanDeKhoKhan,
+        KeHoachTuanSau = n.KeHoachTuanSau,
+        UrlFileKy = n.UrlFileKy,
+        TrangThaiDuyet = n.TrangThaiDuyet,
+        NguoiDuyet = n.NguoiDuyet,
+        NgayDuyet = n.NgayDuyet,
+        DanhGiaMentor = n.DanhGiaMentor,
+        NhanXetMentor = n.NhanXetMentor,
+        DanhGiaGiangVien = n.DanhGiaGiangVien,
+        NhanXetGiangVien = n.NhanXetGiangVien,
+        LaDuyetThay = n.LaDuyetThay,
+        LyDoDuyetThay = n.LyDoDuyetThay,
+        MaSinhVien = n.PhienOjt?.MaSinhVien,
+        MaSoSinhVien = n.PhienOjt?.SinhVien?.MaSoSinhVien,
+        HoTenSinhVien = n.PhienOjt?.SinhVien?.NguoiDung?.HoTen,
+        NgayTao = n.NgayTao
+    };
+}

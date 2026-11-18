@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OJT — Test Console (P1 + P2)</title>
+<title>OJT — Test Console (P1 + P2 + P3)</title>
 <style>
   :root {
     --bg: #f0f2f5;
@@ -161,7 +161,7 @@
 <div id="toastArea"></div>
 
 <div class="topbar">
-  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2</span></div>
+  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2 + P3</span></div>
   <div class="right">
     <span id="baseUrlLabel"></span>
     <span class="api-status"><span class="dot" id="healthDot"></span><span id="healthText">đang kiểm tra…</span></span>
@@ -364,6 +364,209 @@
         <b>Thứ tự test:</b> SV nộp hồ sơ (cần bài <b>đã duyệt</b>) → DN mời PV online → DN nhập kết quả.
         Tiếp nhận sẽ trừ 1 slot; hết slot thì bài tự đóng. Chưa cấu hình SMTP nên
         <code>daGuiEmail = false</code> là bình thường.
+      </div>
+    </section>
+
+    <!-- ============ 9. PHIÊN THỰC TẬP ============ -->
+    <section class="card">
+      <h2>9. Phiên thực tập (P3.1)</h2>
+
+      <div class="field">
+        <label>Mã phiên (tự điền khi tạo / chọn ở danh sách)</label>
+        <input id="maPhien" placeholder="dán maPhien vào đây">
+      </div>
+      <div class="field">
+        <label>Mã sinh viên (bảng sinh_vien)</label>
+        <input id="maSinhVienP3" value="aaaaaaaa-0000-0000-0000-000000000001">
+      </div>
+      <div class="field">
+        <label>Mã giảng viên hướng dẫn (bảng giang_vien)</label>
+        <input id="maGiangVienP3" value="bbbbbbbb-0000-0000-0000-000000000001">
+      </div>
+      <div class="field">
+        <label>Mã nhân viên doanh nghiệp / mentor (bảng nhan_vien_dn)</label>
+        <input id="maNhanVienP3" value="dddddddd-0000-0000-0000-000000000001">
+      </div>
+      <div class="field">
+        <label>Mã doanh nghiệp (bảng doanh_nghiep)</label>
+        <input id="maDoanhNghiepP3" value="eeeeeeee-0000-0000-0000-000000000001">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p3PhienDanhSach()">Danh sách phiên</button>
+        <button onclick="p3PhienTao()">Tạo phiên (GV/Admin)</button>
+        <button onclick="p3PhienChiTiet()">Chi tiết</button>
+        <button onclick="p3PhienSua()">Sửa</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3PhienHoanThanh()">Đổi trạng thái → DaHoanThanh</button>
+        <button onclick="p3PhienRut()">Rút thực tập (kèm lý do)</button>
+        <button class="danger" onclick="p3PhienXoa()">Xoá phiên</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3LayHoSo()">Lấy mã hồ sơ theo mã người dùng (mục 3)</button>
+        <button onclick="p3PhienSaiQuyen()">Case lỗi: SV tạo phiên → 403</button>
+      </div>
+
+      <div class="note">
+        Chỉ <b>Admin / Giáo vụ</b> được tạo – sửa – đổi trạng thái phiên. Mã SV/GV/Mentor lấy từ
+        <b>mục 3</b> (ô mã người dùng → nút "Lấy mã hồ sơ"), rồi bấm <b>Tạo phiên</b>.
+        Mỗi SV chỉ có 1 phiên trong 1 đợt → tạo lần 2 trả <code>409</code>.
+      </div>
+    </section>
+
+    <!-- ============ 10. NHẬT KÝ TUẦN ============ -->
+    <section class="card">
+      <h2>10. Nhật ký tuần (P3.2 / P3.3)</h2>
+
+      <div class="field">
+        <label>Mã nhật ký (tự điền khi nộp / chọn ở danh sách)</label>
+        <input id="maNhatKy" placeholder="dán maNhatKy vào đây">
+      </div>
+      <div class="field">
+        <label>Tuần thực tập (1 – 20)</label>
+        <input id="tuanP3" type="number" min="1" max="20" value="1">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p3NhatKyNop()">Nộp nhật ký (SV)</button>
+        <button onclick="p3NhatKyDanhSach()">Danh sách nhật ký</button>
+        <button onclick="p3NhatKyChiTiet()">Chi tiết</button>
+        <button onclick="p3NhatKySua()">Sửa (SV)</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3NhatKyMentorDuyet(true)">Mentor duyệt (9 điểm)</button>
+        <button onclick="p3NhatKyMentorDuyet(false)">Mentor trả lại</button>
+        <button onclick="p3NhatKyGvDanhGia()">GV đánh giá</button>
+        <button onclick="p3NhatKyGvDuyetThay()">GV duyệt thay</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3NhatKyTuan21()">Case lỗi: tuần 21 → 422</button>
+        <button class="danger" onclick="p3NhatKyXoa()">Xoá nhật ký chưa duyệt</button>
+      </div>
+
+      <div class="note">
+        <b>Thứ tự test:</b> SV nộp nhật ký → mentor duyệt kèm điểm → GV đánh giá tổng hợp.
+        GV <b>duyệt thay</b> chỉ được khi mentor chưa duyệt quá <b>7 ngày</b> (chưa đủ thì trả <code>409</code>).
+        Sửa/xoá chỉ áp dụng khi nhật ký chưa được duyệt.
+      </div>
+    </section>
+
+    <!-- ============ 11. LỊCH & BÀI NỘP ============ -->
+    <section class="card">
+      <h2>11. Lịch nộp &amp; bài nộp (P3.4 / P3.5)</h2>
+
+      <div class="field">
+        <label>Mã lịch nộp (tự điền khi tạo / chọn ở danh sách)</label>
+        <input id="maLich" placeholder="dán maLich vào đây">
+      </div>
+      <div class="field">
+        <label>Mã bài nộp (tự điền khi nộp / chọn ở danh sách)</label>
+        <input id="maBaiNop" placeholder="dán maBaiNop vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p3LichDanhSach()">Danh sách lịch</button>
+        <button onclick="p3LichTao()">Tạo lịch báo cáo (GV/Admin)</button>
+        <button onclick="p3LichKhoa(true)">Khoá lịch</button>
+        <button onclick="p3LichKhoa(false)">Mở khoá</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3BaiNopDanhSach()">Danh sách bài nộp</button>
+        <button onclick="p3BaiNopNop()">Nộp bài (SV)</button>
+        <button onclick="p3BaiNopNopLai()">Nộp lại → phiên bản 2</button>
+        <button onclick="p3BaiNopDuyet(true)">GV duyệt bài</button>
+        <button onclick="p3BaiNopDuyet(false)">GV trả lại bài</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3BaiNopFileSai()">Case lỗi: file .exe → 422</button>
+        <button class="danger" onclick="p3BaiNopXoa()">Xoá bản nộp hiện tại</button>
+      </div>
+
+      <div class="note">
+        Mỗi lần nộp tạo một <b>phiên bản mới</b>; xoá bản hiện tại sẽ khôi phục bản trước.
+        Khoá lịch sẽ chuyển các bài nộp <code>Muon</code> sang <code>Khoa</code> và chặn nộp tiếp (<code>409</code>).
+        Lịch lấy theo <b>mã đợt ở mục 6</b>; mỗi đợt chỉ 1 lịch cho mỗi loại.
+      </div>
+    </section>
+
+    <!-- ============ 12. DOANH NGHIỆP NGOÀI ============ -->
+    <section class="card">
+      <h2>12. Tờ trình doanh nghiệp ngoài (P3.6)</h2>
+
+      <div class="field">
+        <label>Mã tờ trình (tự điền khi nộp / chọn ở danh sách)</label>
+        <input id="maToTrinh" placeholder="dán maToTrinh vào đây">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p3ToTrinhNop()">Nộp tờ trình (SV)</button>
+        <button onclick="p3ToTrinhDanhSach()">Danh sách tờ trình</button>
+        <button onclick="p3ToTrinhChiTiet()">Chi tiết</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3ToTrinhDuyet()">Duyệt → tự tạo doanh nghiệp</button>
+        <button onclick="p3ToTrinhTuChoiThieuLyDo()">Case lỗi: từ chối thiếu lý do → 422</button>
+        <button class="danger" onclick="p3ToTrinhXoa()">Xoá tờ trình chờ duyệt</button>
+      </div>
+
+      <div class="note">
+        SV khai biểu mẫu → <b>Giáo vụ / Admin</b> duyệt. Khi duyệt mà chưa gắn doanh nghiệp, hệ thống
+        tự tạo <code>doanh_nghiep</code> từ thông tin tờ trình (bắt buộc có <b>mã số thuế</b>).
+        Mỗi SV chỉ 1 tờ trình / đợt (trừ tờ trình bị từ chối) → nộp lại trả <code>409</code>.
+      </div>
+    </section>
+
+    <!-- ============ 13. HỒ SƠ SINH VIÊN ============ -->
+    <section class="card">
+      <h2>13. Hồ sơ sinh viên (P3.7)</h2>
+
+      <div class="field">
+        <label>Mã chứng chỉ ngoại ngữ</label>
+        <input id="maChungChi" placeholder="tự điền khi thêm chứng chỉ">
+      </div>
+      <div class="field">
+        <label>Mã kỹ năng</label>
+        <input id="maKyNang" placeholder="tự điền khi thêm kỹ năng">
+      </div>
+      <div class="field">
+        <label>Mã danh mục kỹ năng</label>
+        <input id="maDanhMucKyNangP3" value="90000000-0000-0000-0000-000000000001">
+      </div>
+      <div class="field">
+        <label>Mã kinh nghiệm làm việc</label>
+        <input id="maKinhNghiem" placeholder="tự điền khi thêm kinh nghiệm">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p3ChungChiThem()">Thêm chứng chỉ (SV)</button>
+        <button onclick="p3ChungChiDanhSach()">Danh sách chứng chỉ</button>
+        <button onclick="p3ChungChiXacMinh()">Xác minh chứng chỉ (GV/Admin)</button>
+        <button onclick="p3ChungChiDiemSai()">Case lỗi: điểm 100 → 422</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3ChungChiSua()">Sửa chứng chỉ (SV)</button>
+        <button class="danger" onclick="p3ChungChiXoa()">Xoá chứng chỉ (SV)</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3KyNangThem()">Thêm kỹ năng (SV)</button>
+        <button onclick="p3KyNangDanhSach()">Danh sách kỹ năng</button>
+        <button onclick="p3KyNangSua()">Sửa kỹ năng</button>
+        <button onclick="p3KyNangMucDoSai()">Case lỗi: mức độ 11 → 422</button>
+        <button class="danger" onclick="p3KyNangXoa()">Xoá kỹ năng</button>
+      </div>
+      <div class="btns">
+        <button onclick="p3KinhNghiemThem()">Thêm kinh nghiệm (SV)</button>
+        <button onclick="p3KinhNghiemDanhSach()">Danh sách kinh nghiệm</button>
+        <button onclick="p3KinhNghiemSua()">Sửa kinh nghiệm</button>
+        <button onclick="p3KinhNghiemNgaySai()">Case lỗi: ngày sai → 422</button>
+        <button class="danger" onclick="p3KinhNghiemXoa()">Xoá kinh nghiệm</button>
+      </div>
+
+      <div class="note">
+        Chỉ <b>sinh viên</b> được thêm / sửa / xoá hồ sơ của mình; <b>Giáo vụ / Admin</b> chỉ đọc và
+        xác minh chứng chỉ. Chứng chỉ đã xác minh thì không sửa / xoá được (<code>409</code>).
+        Khai lại kỹ năng đã xoá mềm sẽ <b>khôi phục</b> bản ghi cũ thay vì tạo mới.
       </div>
     </section>
 
@@ -1199,6 +1402,557 @@ async function hoSoKetQua(tiepNhan) {
       "ok"
     );
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* P3 — phiên thực tập, nhật ký, lịch & bài nộp, DN ngoài, hồ sơ SV    */
+/* ------------------------------------------------------------------ */
+function giaTri(id) { return ($(id).value || "").trim(); }
+
+/** Bỏ các khoá rỗng để backend dùng giá trị mặc định. */
+function gon(o) {
+  const kq = {};
+  Object.keys(o).forEach((k) => {
+    const v = o[k];
+    if (v !== "" && v !== null && v !== undefined) kq[k] = v;
+  });
+  return kq;
+}
+
+/** Ngày giờ địa phương dạng yyyy-MM-ddTHH:mm:ss (backend coi là UTC). */
+function sauNgay(n) {
+  const d = new Date(Date.now() + n * 86400000);
+  const p = (x) => String(x).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+    "T" + p(d.getHours()) + ":" + p(d.getMinutes()) + ":00";
+}
+
+function ngaySauNgay(n) {
+  return sauNgay(n).slice(0, 10);
+}
+
+/* ------------- P3.1 — phiên thực tập ------------- */
+async function p3LayHoSo() {
+  const maNguoiDung = giaTri("maNguoiDung");
+  if (!maNguoiDung) {
+    thongBao("Nhập 'mã người dùng' ở mục 3 trước (bấm Danh sách để tự điền).", "warn");
+    return;
+  }
+
+  const kq = await goiApi("GET", "/api/v1/nguoi-dung/" + encodeURIComponent(maNguoiDung));
+  if (kq.status !== 200 || !kq.body || !kq.body.success) return;
+
+  const hs = kq.body.data.hoSo;
+  if (!hs) { thongBao("Tài khoản này chưa có hồ sơ.", "warn"); return; }
+
+  const da = [];
+  if (hs.maSinhVien) { $("maSinhVienP3").value = hs.maSinhVien; da.push("sinh viên"); }
+  if (hs.maGiangVien) { $("maGiangVienP3").value = hs.maGiangVien; da.push("giảng viên"); }
+  if (hs.maNhanVien) {
+    $("maNhanVienP3").value = hs.maNhanVien;
+    if (hs.maDoanhNghiep) $("maDoanhNghiepP3").value = hs.maDoanhNghiep;
+    da.push("nhân viên doanh nghiệp");
+  }
+
+  thongBao(
+    da.length
+      ? "Đã lấy mã " + da.join(", ") + " từ " + kq.body.data.email + "."
+      : "Tài khoản này không phải SV/GV/nhân viên DN.",
+    da.length ? "ok" : "warn"
+  );
+}
+
+async function p3PhienDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/phien-ojt?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maPhien").value = kq.body.data.items[0].maPhien;
+  }
+}
+
+async function p3PhienTao() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt");
+  if (!maDot) return;
+  const maSinhVien = batBuoc(giaTri("maSinhVienP3"), "mã sinh viên");
+  if (!maSinhVien) return;
+
+  const kq = await goiApi("POST", "/api/v1/phien-ojt", gon({
+    maDot: maDot,
+    maSinhVien: maSinhVien,
+    maDoanhNghiep: giaTri("maDoanhNghiepP3"),
+    maNhanVien: giaTri("maNhanVienP3"),
+    maGiangVien: giaTri("maGiangVienP3"),
+    viTriThucTap: "Thực tập Backend .NET"
+  }));
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maPhien").value = kq.body.data.maPhien;
+    thongBao("Đã tạo phiên (" + kq.body.data.trangThai + ") cho " + kq.body.data.maSoSinhVien + ".", "ok");
+  }
+}
+
+async function p3PhienChiTiet() {
+  const ma = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/phien-ojt/" + encodeURIComponent(ma));
+}
+
+async function p3PhienSua() {
+  const ma = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!ma) return;
+  const maDoanhNghiep = batBuoc(giaTri("maDoanhNghiepP3"), "mã doanh nghiệp");
+  if (!maDoanhNghiep) return;
+
+  await goiApi("PUT", "/api/v1/phien-ojt/" + encodeURIComponent(ma), gon({
+    maDoanhNghiep: maDoanhNghiep,
+    maNhanVien: giaTri("maNhanVienP3"),
+    maGiangVien: giaTri("maGiangVienP3"),
+    viTriThucTap: "Thực tập Full-stack"
+  }));
+}
+
+async function p3PhienHoanThanh() {
+  const ma = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/phien-ojt/" + encodeURIComponent(ma) + "/trang-thai", {
+    trangThai: "DaHoanThanh"
+  });
+}
+
+async function p3PhienRut() {
+  const ma = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/phien-ojt/" + encodeURIComponent(ma) + "/trang-thai", {
+    trangThai: "Rut",
+    lyDoNghi: "Chuyển hướng nghề nghiệp, xin rút thực tập."
+  });
+}
+
+async function p3PhienXoa() {
+  const ma = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/phien-ojt/" + encodeURIComponent(ma));
+}
+
+async function p3PhienSaiQuyen() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt");
+  if (!maDot) return;
+  thongBao("Đang dùng token hiện tại. Nếu là SV sẽ nhận 403; Admin/Giáo vụ thì tạo được.");
+  await goiApi("POST", "/api/v1/phien-ojt", {
+    maDot: maDot,
+    maSinhVien: giaTri("maSinhVienP3")
+  });
+}
+
+/* ------------- P3.2 / P3.3 — nhật ký tuần ------------- */
+async function p3NhatKyNop() {
+  const maPhien = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!maPhien) return;
+  const tuan = Number(giaTri("tuanP3")) || 1;
+
+  const kq = await goiApi("POST", "/api/v1/nhat-ky-tuan", {
+    maPhien: maPhien,
+    tuan: tuan,
+    noiDungCongViec: "Tuần " + tuan + ": tìm hiểu quy trình, viết API ASP.NET Core.",
+    thanhTichDuoc: "Hoàn thành module đăng nhập.",
+    vanDeKhoKhan: "Chưa quen kiến trúc Clean Architecture.",
+    keHoachTuanSau: "Viết unit test cho module mới."
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maNhatKy").value = kq.body.data.maNhatKy;
+    thongBao("Đã nộp nhật ký tuần " + kq.body.data.tuan + " (" + kq.body.data.trangThaiDuyet + ").", "ok");
+  }
+}
+
+async function p3NhatKyDanhSach() {
+  const maPhien = giaTri("maPhien");
+  const q = maPhien ? "?page=1&pageSize=20&maPhien=" + encodeURIComponent(maPhien) : "?page=1&pageSize=20";
+  const kq = await goiApi("GET", "/api/v1/nhat-ky-tuan" + q);
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maNhatKy").value = kq.body.data.items[0].maNhatKy;
+  }
+}
+
+async function p3NhatKyChiTiet() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma));
+}
+
+async function p3NhatKySua() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("PUT", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma), {
+    noiDungCongViec: "Nội dung bổ sung lúc " + new Date().toLocaleTimeString("vi-VN"),
+    thanhTichDuoc: "Đã bổ sung số liệu.",
+    keHoachTuanSau: "Tiếp tục hoàn thiện báo cáo."
+  });
+}
+
+async function p3NhatKyMentorDuyet(duyet) {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+
+  const body = duyet
+    ? { duyet: true, danhGia: 9, nhanXet: "Tiến độ tốt, chủ động học hỏi." }
+    : { duyet: false, nhanXet: "Cần bổ sung số liệu và minh chứng công việc." };
+
+  await goiApi("PATCH", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma) + "/duyet", body);
+}
+
+async function p3NhatKyGvDanhGia() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma) + "/danh-gia", {
+    danhGia: 8,
+    nhanXet: "Đạt yêu cầu, cần chú ý định dạng báo cáo."
+  });
+}
+
+async function p3NhatKyGvDuyetThay() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma) + "/duyet-thay", {
+    danhGia: 7,
+    lyDo: "Mentor không phản hồi quá 7 ngày, giảng viên duyệt thay."
+  });
+}
+
+async function p3NhatKyTuan21() {
+  const maPhien = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!maPhien) return;
+  await goiApi("POST", "/api/v1/nhat-ky-tuan", {
+    maPhien: maPhien,
+    tuan: 21,
+    noiDungCongViec: "Tuần không hợp lệ"
+  });
+}
+
+async function p3NhatKyXoa() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/nhat-ky-tuan/" + encodeURIComponent(ma));
+}
+
+/* ------------- P3.4 / P3.5 — lịch & bài nộp ------------- */
+async function p3LichDanhSach() {
+  const maDot = giaTri("maDot");
+  const q = maDot ? "?page=1&pageSize=20&maDot=" + encodeURIComponent(maDot) : "?page=1&pageSize=20";
+  const kq = await goiApi("GET", "/api/v1/lich-bao-cao" + q);
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maLich").value = kq.body.data.items[0].maLich;
+  }
+}
+
+async function p3LichTao() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt");
+  if (!maDot) return;
+
+  const kq = await goiApi("POST", "/api/v1/lich-bao-cao", {
+    maDot: maDot,
+    loai: "BieuMauKy",
+    tieuDe: "Nộp biểu mẫu có ký xác nhận " + maNgan(),
+    moTa: "Biểu mẫu nhận xét của doanh nghiệp, có ký và đóng dấu.",
+    hanNop: sauNgay(10),
+    batBuoc: true
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maLich").value = kq.body.data.maLich;
+    thongBao("Đã tạo lịch \"" + kq.body.data.tieuDe + "\", hạn nộp " + kq.body.data.hanNop + ".", "ok");
+  } else if (kq.status === 409) {
+    thongBao("Đợt này đã có lịch loại BieuMauKy — đổi mã đợt hoặc dùng lịch đã có.", "warn");
+  }
+}
+
+async function p3LichKhoa(daKhoa) {
+  const ma = batBuoc(giaTri("maLich"), "mã lịch");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/lich-bao-cao/" + encodeURIComponent(ma) + "/khoa", {
+    daKhoa: daKhoa,
+    ghiChu: daKhoa ? "Đã hết hạn nộp, khoá lịch." : "Mở lại để sinh viên nộp bổ sung."
+  });
+}
+
+async function p3BaiNopDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/bai-nop?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maBaiNop").value = kq.body.data.items[0].maBaiNop;
+  }
+}
+
+async function p3BaiNopGui(tenFile, urlFile) {
+  const maPhien = batBuoc(giaTri("maPhien"), "mã phiên");
+  if (!maPhien) return null;
+  const maLich = batBuoc(giaTri("maLich"), "mã lịch");
+  if (!maLich) return null;
+
+  const kq = await goiApi("POST", "/api/v1/bai-nop", {
+    maPhien: maPhien,
+    maLich: maLich,
+    tenGocFile: tenFile,
+    urlFile: urlFile
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maBaiNop").value = kq.body.data.maBaiNop;
+    thongBao(
+      "Đã nộp phiên bản " + kq.body.data.phienBan + " (" + kq.body.data.trangThaiNop + ").",
+      "ok"
+    );
+  }
+
+  return kq;
+}
+
+async function p3BaiNopNop() {
+  await p3BaiNopGui("bao-cao-thuc-tap.pdf", "/files/bao-cao-thuc-tap.pdf");
+}
+
+async function p3BaiNopNopLai() {
+  await p3BaiNopGui("bao-cao-thuc-tap-v2.pdf", "/files/bao-cao-thuc-tap-v2.pdf");
+}
+
+async function p3BaiNopFileSai() {
+  await p3BaiNopGui("malware.exe", "/files/malware.exe");
+}
+
+async function p3BaiNopDuyet(duyet) {
+  const ma = batBuoc(giaTri("maBaiNop"), "mã bài nộp");
+  if (!ma) return;
+
+  await goiApi("PATCH", "/api/v1/bai-nop/" + encodeURIComponent(ma) + "/duyet", duyet
+    ? { duyet: true, nhanXet: "Đạt yêu cầu." }
+    : { duyet: false, nhanXet: "Thiếu phần nhận xét của doanh nghiệp, nộp lại." });
+}
+
+async function p3BaiNopXoa() {
+  const ma = batBuoc(giaTri("maBaiNop"), "mã bài nộp");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/bai-nop/" + encodeURIComponent(ma));
+}
+
+/* ------------- P3.6 — tờ trình doanh nghiệp ngoài ------------- */
+async function p3ToTrinhNop() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt");
+  if (!maDot) return;
+
+  const kq = await goiApi("POST", "/api/v1/to-trinh-dn-ngoai", {
+    maDot: maDot,
+    tenDoanhNghiep: "Công ty Phần mềm Ngoài",
+    maSoThue: "0399999999",
+    diaChi: "123 Nguyễn Văn Linh, Đà Nẵng",
+    linhVuc: "Phần mềm",
+    viTriThucTap: "Backend Intern",
+    nguoiHuongDan: "Trần Văn A",
+    chucVuNguoiHuongDan: "Trưởng nhóm",
+    emailNguoiHuongDan: "hr@congtyngoai.vn",
+    soDienThoaiNguoiHuongDan: "0905123456",
+    lyDoChon: "Môi trường phù hợp định hướng backend."
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maToTrinh").value = kq.body.data.maToTrinh;
+    thongBao("Đã nộp tờ trình (" + kq.body.data.trangThaiDuyet + ").", "ok");
+  } else if (kq.status === 409) {
+    thongBao("Đợt này đã có tờ trình — xoá tờ trình cũ hoặc đổi đợt.", "warn");
+  }
+}
+
+async function p3ToTrinhDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/to-trinh-dn-ngoai?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maToTrinh").value = kq.body.data.items[0].maToTrinh;
+  }
+}
+
+async function p3ToTrinhChiTiet() {
+  const ma = batBuoc(giaTri("maToTrinh"), "mã tờ trình");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/to-trinh-dn-ngoai/" + encodeURIComponent(ma));
+}
+
+async function p3ToTrinhDuyet() {
+  const ma = batBuoc(giaTri("maToTrinh"), "mã tờ trình");
+  if (!ma) return;
+
+  const kq = await goiApi("PATCH", "/api/v1/to-trinh-dn-ngoai/" + encodeURIComponent(ma) + "/duyet", {
+    duyet: true,
+    ghiChuKiemTra: "Đã gọi xác minh doanh nghiệp."
+  });
+
+  if (kq.status === 200 && kq.body && kq.body.success) {
+    thongBao("Đã duyệt. Doanh nghiệp gắn: " + (kq.body.data.tenDoanhNghiepDaTao || kq.body.data.maDoanhNghiep), "ok");
+  }
+}
+
+async function p3ToTrinhTuChoiThieuLyDo() {
+  const ma = batBuoc(giaTri("maToTrinh"), "mã tờ trình");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/to-trinh-dn-ngoai/" + encodeURIComponent(ma) + "/duyet", {
+    duyet: false,
+    ghiChuKiemTra: ""
+  });
+}
+
+async function p3ToTrinhXoa() {
+  const ma = batBuoc(giaTri("maToTrinh"), "mã tờ trình");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/to-trinh-dn-ngoai/" + encodeURIComponent(ma));
+}
+
+/* ------------- P3.7 — hồ sơ sinh viên ------------- */
+async function p3ChungChiThem() {
+  const kq = await goiApi("POST", "/api/v1/ho-so-sinh-vien/chung-chi", {
+    tenChungChi: "IELTS",
+    ngonNgu: "Tiếng Anh",
+    soDiem: 7.5,
+    capDo: "B2",
+    ngayCap: "2025-06-01",
+    noiCap: "British Council"
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maChungChi").value = kq.body.data.maChungChi;
+    thongBao("Đã thêm chứng chỉ (" + kq.body.data.trangThaiXacMinh + ").", "ok");
+  }
+}
+
+async function p3ChungChiDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/ho-so-sinh-vien/chung-chi");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.length) {
+    $("maChungChi").value = kq.body.data[0].maChungChi;
+  }
+}
+
+async function p3ChungChiXacMinh() {
+  const ma = batBuoc(giaTri("maChungChi"), "mã chứng chỉ");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/ho-so-sinh-vien/chung-chi/" + encodeURIComponent(ma) + "/xac-minh", {
+    duyet: true,
+    ghiChu: "Đã đối chiếu bản gốc."
+  });
+}
+
+async function p3ChungChiDiemSai() {
+  await goiApi("POST", "/api/v1/ho-so-sinh-vien/chung-chi", {
+    tenChungChi: "IELTS",
+    soDiem: 100
+  });
+}
+
+async function p3ChungChiSua() {
+  const ma = batBuoc(giaTri("maChungChi"), "mã chứng chỉ");
+  if (!ma) return;
+  await goiApi("PUT", "/api/v1/ho-so-sinh-vien/chung-chi/" + encodeURIComponent(ma), {
+    tenChungChi: "IELTS",
+    ngonNgu: "Tiếng Anh",
+    soDiem: 8,
+    capDo: "C1",
+    ngayCap: "2025-06-01",
+    noiCap: "British Council"
+  });
+}
+
+async function p3ChungChiXoa() {
+  const ma = batBuoc(giaTri("maChungChi"), "mã chứng chỉ");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/ho-so-sinh-vien/chung-chi/" + encodeURIComponent(ma));
+}
+
+async function p3KyNangThem() {
+  const maDanhMucKyNang = batBuoc(giaTri("maDanhMucKyNangP3"), "mã danh mục kỹ năng");
+  if (!maDanhMucKyNang) return;
+
+  const kq = await goiApi("POST", "/api/v1/ho-so-sinh-vien/ky-nang", {
+    maDanhMucKyNang: maDanhMucKyNang,
+    mucDo: 7,
+    soNamKinhNghiem: 1.5,
+    moTa: "Đã làm 2 dự án ASP.NET Core."
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maKyNang").value = kq.body.data.maKyNang;
+    thongBao("Đã thêm kỹ năng " + (kq.body.data.tenKyNang || "") + ".", "ok");
+  }
+}
+
+async function p3KyNangDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/ho-so-sinh-vien/ky-nang");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.length) {
+    $("maKyNang").value = kq.body.data[0].maKyNang;
+  }
+}
+
+async function p3KyNangSua() {
+  const ma = batBuoc(giaTri("maKyNang"), "mã kỹ năng");
+  if (!ma) return;
+  await goiApi("PUT", "/api/v1/ho-so-sinh-vien/ky-nang/" + encodeURIComponent(ma), {
+    mucDo: 8,
+    soNamKinhNghiem: 2,
+    moTa: "Đã dùng trong dự án thực tế."
+  });
+}
+
+async function p3KyNangMucDoSai() {
+  await goiApi("POST", "/api/v1/ho-so-sinh-vien/ky-nang", {
+    maDanhMucKyNang: giaTri("maDanhMucKyNangP3"),
+    mucDo: 11
+  });
+}
+
+async function p3KyNangXoa() {
+  const ma = batBuoc(giaTri("maKyNang"), "mã kỹ năng");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/ho-so-sinh-vien/ky-nang/" + encodeURIComponent(ma));
+}
+
+async function p3KinhNghiemThem() {
+  const kq = await goiApi("POST", "/api/v1/ho-so-sinh-vien/kinh-nghiem", {
+    tenCongTy: "Công ty ABC",
+    viTriLamViec: "Thực tập sinh",
+    linhVuc: "Phần mềm",
+    tuNgay: ngaySauNgay(-180),
+    denNgay: ngaySauNgay(-90),
+    moTaCongViec: "Phát triển module báo cáo."
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maKinhNghiem").value = kq.body.data.maKinhNghiem;
+    thongBao("Đã thêm kinh nghiệm làm việc.", "ok");
+  }
+}
+
+async function p3KinhNghiemDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/ho-so-sinh-vien/kinh-nghiem");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.length) {
+    $("maKinhNghiem").value = kq.body.data[0].maKinhNghiem;
+  }
+}
+
+async function p3KinhNghiemSua() {
+  const ma = batBuoc(giaTri("maKinhNghiem"), "mã kinh nghiệm");
+  if (!ma) return;
+  await goiApi("PUT", "/api/v1/ho-so-sinh-vien/kinh-nghiem/" + encodeURIComponent(ma), {
+    tenCongTy: "Công ty ABC",
+    viTriLamViec: "Junior Developer",
+    tuNgay: ngaySauNgay(-180),
+    denNgay: ngaySauNgay(-90)
+  });
+}
+
+async function p3KinhNghiemNgaySai() {
+  await goiApi("POST", "/api/v1/ho-so-sinh-vien/kinh-nghiem", {
+    tenCongTy: "Công ty XYZ",
+    tuNgay: "2026-01-01",
+    denNgay: "2025-01-01"
+  });
+}
+
+async function p3KinhNghiemXoa() {
+  const ma = batBuoc(giaTri("maKinhNghiem"), "mã kinh nghiệm");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/ho-so-sinh-vien/kinh-nghiem/" + encodeURIComponent(ma));
 }
 
 /* ------------------------------------------------------------------ */
