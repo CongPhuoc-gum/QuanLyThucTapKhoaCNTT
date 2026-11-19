@@ -21,7 +21,9 @@ internal static class TestSupport
             ["Jwt:Key"] = "TEST_KEY_0123456789_0123456789_0123456789",
             ["Jwt:AccessMinutes"] = "30",
             ["Jwt:RefreshDays"] = "7",
-            ["Auth:DefaultPassword"] = "Ojt@2026"
+            ["Auth:DefaultPassword"] = "Ojt@2026",
+            ["Auth:SoNgayDoiMatKhauLanDau"] = "7",
+            ["Auth:SoNgayCanhBaoTruocHan"] = "2"
         })
         .Build();
 
@@ -35,11 +37,11 @@ internal static class TestSupport
         return new AppDbContext(options);
     }
 
-    public static AuthService TaoAuthService(AppDbContext db, ILoginAttemptTracker? tracker = null)
+    public static AuthService TaoAuthService(AppDbContext db, ILoginAttemptTracker? tracker = null, TimeProvider? timeProvider = null)
     {
         var config = TaoConfig();
         tracker ??= new InMemoryLoginAttemptTracker(new MemoryCache(new MemoryCacheOptions()));
-        return new AuthService(db, new JwtTokenService(config), tracker, config);
+        return new AuthService(db, new JwtTokenService(config), tracker, config, timeProvider ?? TimeProvider.System);
     }
 
     public static async Task<NguoiDung> ThemNguoiDungAsync(
@@ -48,7 +50,9 @@ internal static class TestSupport
         string matKhau = "SinhVien@2026",
         string vaiTro = "SinhVien",
         bool phaiDoiMatKhau = true,
-        string trangThai = "HoatDong")
+        string trangThai = "HoatDong",
+        DateOnly? ngayCapTaiKhoan = null,
+        DateTime? ngayTao = null)
     {
         var nguoiDung = new NguoiDung
         {
@@ -57,7 +61,9 @@ internal static class TestSupport
             VaiTro = vaiTro,
             MatKhauHash = BCrypt.Net.BCrypt.HashPassword(matKhau, 4),
             PhaiDoiMatKhau = phaiDoiMatKhau,
-            TrangThai = trangThai
+            TrangThai = trangThai,
+            NgayCapTaiKhoan = ngayCapTaiKhoan,
+            NgayTao = ngayTao ?? DateTime.UtcNow
         };
 
         db.NguoiDungs.Add(nguoiDung);
@@ -87,6 +93,16 @@ internal sealed class FakeLoginAttemptTracker : ILoginAttemptTracker
     public int GhiNhanSai(string khoa) => _soLanTraVe;
 
     public void Reset(string khoa) { }
+}
+
+/// <summary>TimeProvider cố định để test hạn đổi mật khẩu.</summary>
+internal sealed class FakeTimeProvider : TimeProvider
+{
+    private readonly DateTimeOffset _now;
+
+    public FakeTimeProvider(DateTimeOffset now) => _now = now;
+
+    public override DateTimeOffset GetUtcNow() => _now;
 }
 
 internal sealed class FakeCurrentUser : ICurrentUser

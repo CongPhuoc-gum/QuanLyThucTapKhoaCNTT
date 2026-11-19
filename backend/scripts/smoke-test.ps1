@@ -207,10 +207,30 @@ SELECT ma_dot FROM dot_ojt WHERE hoc_ky = 'HK9' AND nam_hoc = '2099-2100';
 CREATE TEMP TABLE _test_bais ON COMMIT DROP AS
 SELECT ma_bai FROM bai_tuyen_dung WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
 
+-- Mọi bản ghi sẽ bị xoá (kể cả bản ghi con) để dọn nhat_ky_he_thong tương ứng
+CREATE TEMP TABLE _audit_ids ON COMMIT DROP AS
+SELECT ma_nguoi_dung::text AS id FROM _test_users
+UNION SELECT ma_dot::text FROM _test_dots
+UNION SELECT ma_bai::text FROM _test_bais
+UNION SELECT ma_phien::text FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots)
+UNION SELECT ma_lich::text FROM lich_bao_cao WHERE ma_dot IN (SELECT ma_dot FROM _test_dots)
+UNION SELECT ma_to_trinh::text FROM to_trinh_doanh_nghiep_ngoai WHERE ma_dot IN (SELECT ma_dot FROM _test_dots)
+UNION SELECT ma_ho_so::text FROM ho_so_ung_tuyen WHERE ma_bai IN (SELECT ma_bai FROM _test_bais)
+UNION SELECT ma_bai_nop::text FROM bai_nop WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots))
+UNION SELECT ma_doanh_nghiep::text FROM doanh_nghiep WHERE ma_so_thue = '0399999999'
+UNION SELECT ma_chung_chi::text FROM chung_chi_ngoai_ngu WHERE ma_sinh_vien IN
+    (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users))
+UNION SELECT ma_ky_nang::text FROM ky_nang WHERE ma_sinh_vien IN
+    (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users))
+UNION SELECT ma_kinh_nghiem::text FROM kinh_nghiem WHERE ma_sinh_vien IN
+    (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users));
+
 DELETE FROM nhat_ky_he_thong
 WHERE ma_ban_ghi IN (SELECT ma_nguoi_dung::text FROM _test_users)
    OR ma_ban_ghi IN (SELECT ma_dot::text FROM _test_dots)
    OR ma_ban_ghi IN (SELECT ma_bai::text FROM _test_bais)
+   OR ma_ban_ghi IN (SELECT id FROM _audit_ids)
    OR ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 
 DELETE FROM lan_import WHERE ten_file = 'api-import';
@@ -382,6 +402,80 @@ try {
 
     $sauKhiDoi = Invoke-Api -Method GET -Path '/api/v1/nguoi-dung' -Token $gvToken2
     Test-Case -Name 'GV da doi MK goi API quan ly -> 403 (sai vai tro)' -Expected 403 -Actual $sauKhiDoi.Status
+
+    # -----------------------------------------------------------------------
+    # 3b. Hạn đổi mật khẩu lần đầu (7 ngày — chỉ cảnh báo, không khoá)
+    # -----------------------------------------------------------------------
+    Write-Section '3b. Han doi mat khau lan dau (P1.6)'
+
+    Test-Case -Name 'Admin (khong phai doi MK) khong co han' -Expected $null -Actual $admin.Content.data.hanDoiMatKhau
+    Test-Case -Name 'Admin khong co canh bao mat khau' -Expected $null -Actual $admin.Content.data.canhBao
+
+    $taoHan1 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen = 'GV Qua Han'; email = 'gvtesthan1@gv.ute.udn.vn'; vaiTro = 'GiangVien'
+        hoSo  = @{ maSoGiangVien = 'GVHAN01'; hocVi = 'Thac si'; boMon = 'CNPM'; soSinhVienToiDa = 5 }
+    }
+    Test-Case -Name 'Tao GV test qua han' -Expected 201 -Actual $taoHan1.Status
+
+    $taoHan2 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen = 'GV Sap Het Han'; email = 'gvtesthan2@gv.ute.udn.vn'; vaiTro = 'GiangVien'
+        hoSo  = @{ maSoGiangVien = 'GVHAN02'; hocVi = 'Thac si'; boMon = 'CNPM'; soSinhVienToiDa = 5 }
+    }
+    Test-Case -Name 'Tao GV test sap het han' -Expected 201 -Actual $taoHan2.Status
+
+    $taoHan3 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen = 'GV Con Han'; email = 'gvtesthan3@gv.ute.udn.vn'; vaiTro = 'GiangVien'
+        hoSo  = @{ maSoGiangVien = 'GVHAN03'; hocVi = 'Thac si'; boMon = 'CNPM'; soSinhVienToiDa = 5 }
+    }
+    Test-Case -Name 'Tao GV test con han' -Expected 201 -Actual $taoHan3.Status
+
+    Invoke-SqlFile @"
+UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE - 10 WHERE email = 'gvtesthan1@gv.ute.udn.vn';
+UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE - 6  WHERE email = 'gvtesthan2@gv.ute.udn.vn';
+UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvtesthan3@gv.ute.udn.vn';
+"@
+
+    $loginQuaHan = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'gvtesthan1@gv.ute.udn.vn'; matKhau = $MkGvTest }
+    Test-Case -Name 'Qua han van dang nhap duoc (khong khoa)' -Expected 200 -Actual $loginQuaHan.Status
+    Test-Case -Name 'Qua han: co co quaHanDoiMatKhau' -Expected $true -Actual $loginQuaHan.Content.data.quaHanDoiMatKhau
+    Test-Truthy -Name 'Qua han: soNgayConLai am' -Actual ($loginQuaHan.Content.data.soNgayConLaiDoiMatKhau -lt 0)
+    $hanQuaHan = $loginQuaHan.Content.data.hanDoiMatKhau.Split('-')
+    $hanQuaHanText = "$($hanQuaHan[2])/$($hanQuaHan[1])/$($hanQuaHan[0])"
+    Test-Truthy -Name 'Qua han: canhBao chua ngay han' -Actual ($loginQuaHan.Content.data.canhBao -like "*$hanQuaHanText*")
+    $hanMongDoi = Get-SqlScalar "SELECT (ngay_cap_tai_khoan + 7)::text FROM nguoi_dung WHERE email = 'gvtesthan1@gv.ute.udn.vn';"
+    Test-Case -Name 'Qua han: hanDoiMatKhau = ngayCap + 7' -Expected $hanMongDoi -Actual $loginQuaHan.Content.data.hanDoiMatKhau
+    $trangThaiQuaHan = Get-SqlScalar "SELECT trang_thai FROM nguoi_dung WHERE email = 'gvtesthan1@gv.ute.udn.vn';"
+    Test-Case -Name 'Qua han: tai khoan van HoatDong' -Expected 'HoatDong' -Actual $trangThaiQuaHan
+
+    $tokenQuaHan = $loginQuaHan.Content.data.accessToken
+    $meQuaHan = Invoke-Api -Method GET -Path '/api/v1/auth/me' -Token $tokenQuaHan
+    Test-Case -Name 'Qua han: /me tra co quaHan' -Expected $true -Actual $meQuaHan.Content.data.quaHanDoiMatKhau
+    Test-Truthy -Name 'Qua han: /me tra canhBao' -Actual $meQuaHan.Content.data.canhBao
+
+    $loginSapHet = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'gvtesthan2@gv.ute.udn.vn'; matKhau = $MkGvTest }
+    Test-Case -Name 'Sap het han: dang nhap 200' -Expected 200 -Actual $loginSapHet.Status
+    Test-Case -Name 'Sap het han: co co sapHetHanDoiMatKhau' -Expected $true -Actual $loginSapHet.Content.data.sapHetHanDoiMatKhau
+    Test-Case -Name 'Sap het han: chua qua han' -Expected $false -Actual $loginSapHet.Content.data.quaHanDoiMatKhau
+    $hanSapHet = $loginSapHet.Content.data.hanDoiMatKhau.Split('-')
+    $hanSapHetText = "$($hanSapHet[2])/$($hanSapHet[1])/$($hanSapHet[0])"
+    Test-Truthy -Name 'Sap het han: canhBao chua ngay han' -Actual ($loginSapHet.Content.data.canhBao -like "*$hanSapHetText*")
+    Test-Truthy -Name 'Sap het han: canhBao khac qua han' -Actual ($loginSapHet.Content.data.canhBao -ne $loginQuaHan.Content.data.canhBao)
+
+    $loginConHan = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'gvtesthan3@gv.ute.udn.vn'; matKhau = $MkGvTest }
+    Test-Case -Name 'Con han: dang nhap 200' -Expected 200 -Actual $loginConHan.Status
+    Test-Case -Name 'Con han: khong qua han' -Expected $false -Actual $loginConHan.Content.data.quaHanDoiMatKhau
+    Test-Case -Name 'Con han: khong sap het han' -Expected $false -Actual $loginConHan.Content.data.sapHetHanDoiMatKhau
+    Test-Case -Name 'Con han: khong co canh bao' -Expected $null -Actual $loginConHan.Content.data.canhBao
+    Test-Truthy -Name 'Con han: soNgayConLai > 0' -Actual ($loginConHan.Content.data.soNgayConLaiDoiMatKhau -gt 0)
+
+    $doiMkSapHet = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $loginSapHet.Content.data.accessToken -Body @{
+        matKhauCu = $MkGvTest; matKhauMoi = 'GvHanMoi@2026'
+    }
+    Test-Case -Name 'Sap het han: doi mat khau thanh cong' -Expected 200 -Actual $doiMkSapHet.Status
+
+    $loginSauKhiDoi = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'gvtesthan2@gv.ute.udn.vn'; matKhau = 'GvHanMoi@2026' }
+    Test-Case -Name 'Da doi MK: khong con han' -Expected $null -Actual $loginSauKhiDoi.Content.data.hanDoiMatKhau
+    Test-Case -Name 'Da doi MK: khong con canh bao' -Expected $null -Actual $loginSauKhiDoi.Content.data.canhBao
 
     # -----------------------------------------------------------------------
     # 4. Refresh token

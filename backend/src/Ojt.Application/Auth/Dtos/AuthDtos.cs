@@ -25,6 +25,21 @@ public class LoginResponse
     public string? MaGiangVien { get; set; }
     public string? MaDoanhNghiep { get; set; }
     public bool PhaiDoiMatKhau { get; set; }
+
+    /// <summary>Ngày cuối phải đổi mật khẩu lần đầu; null nếu không áp dụng.</summary>
+    public DateOnly? HanDoiMatKhau { get; set; }
+
+    /// <summary>Số ngày còn lại để đổi mật khẩu (âm = đã quá hạn); null nếu không áp dụng.</summary>
+    public int? SoNgayConLaiDoiMatKhau { get; set; }
+
+    /// <summary>Đã quá hạn đổi mật khẩu lần đầu (chỉ cảnh báo, không khóa tài khoản).</summary>
+    public bool QuaHanDoiMatKhau { get; set; }
+
+    /// <summary>Sắp tới hạn đổi mật khẩu lần đầu.</summary>
+    public bool SapHetHanDoiMatKhau { get; set; }
+
+    /// <summary>Câu cảnh báo cho người dùng; null nếu chưa cần nhắc.</summary>
+    public string? CanhBao { get; set; }
 }
 
 public class ChangePasswordRequest
@@ -57,4 +72,19 @@ public class ThongTinNguoiDungResponse
     public string? MaSinhVien { get; set; }
     public string? MaGiangVien { get; set; }
     public string? MaDoanhNghiep { get; set; }
+
+    /// <summary>Ngày cuối phải đổi mật khẩu lần đầu; null nếu không áp dụng.</summary>
+    public DateOnly? HanDoiMatKhau { get; set; }
+
+    /// <summary>Số ngày còn lại để đổi mật khẩu (âm = đã quá hạn); null nếu không áp dụng.</summary>
+    public int? SoNgayConLaiDoiMatKhau { get; set; }
+
+    /// <summary>Đã quá hạn đổi mật khẩu lần đầu (chỉ cảnh báo, không khóa tài khoản).</summary>
+    public bool QuaHanDoiMatKhau { get; set; }
+
+    /// <summary>Sắp tới hạn đổi mật khẩu lần đầu.</summary>
+    public bool SapHetHanDoiMatKhau { get; set; }
+
+    /// <summary>Câu cảnh báo cho người dùng; null nếu chưa cần nhắc.</summary>
+    public string? CanhBao { get; set; }
 }

@@ -19,17 +19,30 @@ public class AuthService : IAuthService
     private readonly ITokenService _tokens;
     private readonly ILoginAttemptTracker _attempts;
     private readonly IConfiguration _configuration;
+    private readonly TimeProvider _timeProvider;
+    private readonly int _soNgayDoiMatKhauLanDau;
+    private readonly int _soNgayCanhBaoTruocHan;
+
+    /// <summary>
+    /// Múi giờ dùng để xác định "hôm nay" của hạn đổi mật khẩu (ngày nghiệp vụ).
+    /// Hỗ trợ cả ID IANA (Linux) và Windows, fallback UTC nếu không tìm thấy.
+    /// </summary>
+    private static readonly TimeZoneInfo MuiGioVietNam = TimMuiGioVietNam();
 
     public AuthService(
         IAppDbContext db,
         ITokenService tokens,
         ILoginAttemptTracker attempts,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        TimeProvider timeProvider)
     {
         _db = db;
         _tokens = tokens;
         _attempts = attempts;
         _configuration = configuration;
+        _timeProvider = timeProvider;
+        _soNgayDoiMatKhauLanDau = DocSoNguyen("Auth:SoNgayDoiMatKhauLanDau", HanDoiMatKhau.SoNgayMacDinh, 0, 365);
+        _soNgayCanhBaoTruocHan = DocSoNguyen("Auth:SoNgayCanhBaoTruocHan", HanDoiMatKhau.SoNgayCanhBaoMacDinh, 0, 365);
     }
 
     public async Task<LoginResponse> LoginAsync(LoginRequest request, string ipAddress, CancellationToken cancellationToken = default)
@@ -138,6 +151,8 @@ public class AuthService : IAuthService
             .FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy người dùng.");
 
+        var hanDoiMatKhau = TinhHanDoiMatKhau(nguoiDung);
+
         return new ThongTinNguoiDungResponse
         {
             MaNguoiDung = nguoiDung.Id,
@@ -150,7 +165,12 @@ public class AuthService : IAuthService
             AnhDaiDien = nguoiDung.AnhDaiDien,
             MaSinhVien = nguoiDung.SinhVien?.Id,
             MaGiangVien = nguoiDung.GiangVien?.Id,
-            MaDoanhNghiep = nguoiDung.NhanVienDn?.MaDoanhNghiep
+            MaDoanhNghiep = nguoiDung.NhanVienDn?.MaDoanhNghiep,
+            HanDoiMatKhau = hanDoiMatKhau?.HanDoiMatKhau,
+            SoNgayConLaiDoiMatKhau = hanDoiMatKhau?.SoNgayConLai,
+            QuaHanDoiMatKhau = hanDoiMatKhau?.QuaHan ?? false,
+            SapHetHanDoiMatKhau = hanDoiMatKhau?.SapHetHan ?? false,
+            CanhBao = hanDoiMatKhau?.CanhBao
         };
     }
 
@@ -173,6 +193,7 @@ public class AuthService : IAuthService
 
         var access = _tokens.TaoAccessToken(nguoiDung, maSinhVien, maGiangVien, maDoanhNghiep);
         var refresh = _tokens.TaoRefreshToken(nguoiDung);
+        var hanDoiMatKhau = TinhHanDoiMatKhau(nguoiDung);
 
         return new LoginResponse
         {
@@ -186,8 +207,68 @@ public class AuthService : IAuthService
             MaSinhVien = maSinhVien,
             MaGiangVien = maGiangVien,
             MaDoanhNghiep = maDoanhNghiep,
-            PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau
+            PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
+            HanDoiMatKhau = hanDoiMatKhau?.HanDoiMatKhau,
+            SoNgayConLaiDoiMatKhau = hanDoiMatKhau?.SoNgayConLai,
+            QuaHanDoiMatKhau = hanDoiMatKhau?.QuaHan ?? false,
+            SapHetHanDoiMatKhau = hanDoiMatKhau?.SapHetHan ?? false,
+            CanhBao = hanDoiMatKhau?.CanhBao
         };
+    }
+
+    private static TimeZoneInfo TimMuiGioVietNam()
+    {
+        foreach (var id in new[] { "Asia/Ho_Chi_Minh", "SE Asia Standard Time" })
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+            }
+            catch (InvalidTimeZoneException)
+            {
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+    /// <summary>Ngày hôm nay theo giờ Việt Nam (dùng TimeProvider để test được).</summary>
+    private DateOnly NgayHomNay()
+    {
+        var utcNow = _timeProvider.GetUtcNow().UtcDateTime;
+        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utcNow, MuiGioVietNam));
+    }
+
+    /// <summary>
+    /// Tính hạn đổi mật khẩu lần đầu. Nếu thiếu <c>ngay_cap_tai_khoan</c> thì lấy mốc
+    /// <c>ngay_tao</c> (dữ liệu seed/nhập cũ).
+    /// </summary>
+    private HanDoiMatKhauKetQua? TinhHanDoiMatKhau(NguoiDung nguoiDung)
+    {
+        var ngayCap = nguoiDung.NgayCapTaiKhoan;
+
+        if (ngayCap is null && nguoiDung.NgayTao != default)
+        {
+            var ngayTaoVietNam = TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(nguoiDung.NgayTao, DateTimeKind.Utc), MuiGioVietNam);
+            ngayCap = DateOnly.FromDateTime(ngayTaoVietNam);
+        }
+
+        return HanDoiMatKhau.Tinh(
+            nguoiDung.PhaiDoiMatKhau,
+            ngayCap,
+            _soNgayDoiMatKhauLanDau,
+            _soNgayCanhBaoTruocHan,
+            NgayHomNay());
+    }
+
+    private int DocSoNguyen(string khoa, int macDinh, int min, int max)
+    {
+        var raw = _configuration[khoa];
+        return int.TryParse(raw, out var so) ? Math.Clamp(so, min, max) : macDinh;
     }
 
     /// <summary>So khớp mật khẩu; hash hỏng/không đúng định dạng được coi là không khớp (không nổ 500).</summary>

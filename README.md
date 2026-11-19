@@ -81,9 +81,9 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy **189 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P3), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `189/189 PASS`.
+Script tự khởi động API ở cổng 5080, chạy **215 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P3), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `215/215 PASS`.
 
-Unit test: **76/76 PASS**, build `0 warning / 0 error`.
+Unit test: **92/92 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -101,7 +101,7 @@ Unit test: **76/76 PASS**, build `0 warning / 0 error`.
 | `sv001@sv.ute.udn.vn` | `SinhVien@2026` | SinhVien | Phải đổi mật khẩu lần đầu |
 | `mentor01@gmail.com` | `Mentor@2026` | NhanVienDN | Phải đổi mật khẩu lần đầu |
 
-Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: `Ojt@2026` (`Auth:DefaultPassword`).
+Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Ojt@2026` cho mọi tài khoản** (`Auth:DefaultPassword`, không sinh ngẫu nhiên từng email) — người dùng phải đổi ở lần đăng nhập đầu.
 
 ## API đã có (P1)
 
@@ -120,6 +120,13 @@ Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: `Ojt@2026` (
 | PATCH | `/api/v1/nguoi-dung/{id}/mo-khoa` | Admin, GiaoVu |
 | DELETE | `/api/v1/nguoi-dung/{id}` | Admin, GiaoVu |
 | POST | `/api/v1/nguoi-dung/import` | Admin, GiaoVu |
+
+Quy tắc nghiệp vụ P1:
+
+- **Bắt buộc đổi mật khẩu lần đầu**: tài khoản mới có `phaiDoiMatKhau = true` → mọi API bị chặn (403) trừ `/auth/doi-mat-khau`, `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`.
+- **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm trước 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): tính từ `ngayCapTaiKhoan` (thiếu thì lấy `ngayTao`). Quá hạn **chỉ cảnh báo, không khoá tài khoản**.
+- Response `login`, `refresh`, `/auth/me` có thêm: `hanDoiMatKhau` (ngày hạn `yyyy-MM-dd`), `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao` (câu nhắc cho người dùng).
+- Sai mật khẩu 5 lần → khoá tạm 15 phút (423); 10 lần → tài khoản `TamKhoa`. Mật khẩu cấp mới dùng chung `Ojt@2026`.
 
 ## API đã có (P2 — đợt, tuyển dụng, ứng tuyển)
 
@@ -222,11 +229,11 @@ Quy tắc nghiệp vụ P3:
 
 ### Test Console (UI test bằng chuột)
 
-http://localhost:5080/test — 13 mục, **101 nút**, không cần gõ lệnh:
+http://localhost:5080/test — 13 mục, **102 nút**, không cần gõ lệnh:
 
 | Mục | Nội dung |
 |-----|----------|
-| 1–2 | Đăng nhập, token, đổi mật khẩu, refresh, đăng xuất |
+| 1–2 | Đăng nhập, token, đổi mật khẩu, refresh, đăng xuất, **cảnh báo hạn đổi mật khẩu** |
 | 3 | Quản lý tài khoản (tạo GV/SV/DN, sửa, khoá, xoá, import, lấy mã hồ sơ) |
 | 4–5 | Case lỗi auth/upload, kiểm tra envelope |
 | 6–8 | Đợt OJT, bài tuyển dụng, ứng tuyển & trừ slot |
