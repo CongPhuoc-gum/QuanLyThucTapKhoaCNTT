@@ -26,6 +26,16 @@ public interface IAppDbContext
     DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus { get; }
     DbSet<HoSoUngTuyen> HoSoUngTuyens { get; }
 
+    // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
+    DbSet<PhienOjt> PhienOjts { get; }
+    DbSet<NhatKyTuan> NhatKyTuans { get; }
+    DbSet<LichBaoCao> LichBaoCaos { get; }
+    DbSet<BaiNop> BaiNops { get; }
+    DbSet<ToTrinhDoanhNghiepNgoai> ToTrinhDoanhNghiepNgoais { get; }
+    DbSet<ChungChiNgoaiNgu> ChungChiNgoaiNgus { get; }
+    DbSet<KyNang> KyNangs { get; }
+    DbSet<KinhNghiem> KinhNghiems { get; }
+
     /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
     DatabaseFacade Database { get; }
 

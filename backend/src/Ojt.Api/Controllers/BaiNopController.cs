@@ -1,0 +1,100 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Domain.Constants;
+
+namespace Ojt.Api.Controllers;
+
+/// <summary>
+/// Bài nộp theo lịch báo cáo: sinh viên nộp nhiều phiên bản, kiểm tra hạn nộp và trạng thái khóa,
+/// giảng viên hướng dẫn duyệt (P3.5).
+/// </summary>
+[ApiController]
+[Route("api/v1/bai-nop")]
+[Authorize]
+public class BaiNopController : ControllerBase
+{
+    private readonly IBaiNopService _service;
+
+    public BaiNopController(IBaiNopService service)
+    {
+        _service = service;
+    }
+
+    private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
+
+    /// <summary>Danh sách bài nộp (đã áp DataScope theo vai trò).</summary>
+    [HttpGet]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<BaiNopResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> DanhSach([FromQuery] BaiNopQuery query, CancellationToken cancellationToken)
+    {
+        var data = await _service.DanhSachAsync(query, cancellationToken);
+        return Ok(ApiResponse<PagedResult<BaiNopResponse>>.Ok(data, null, TraceId));
+    }
+
+    /// <summary>Chi tiết một bài nộp.</summary>
+    [HttpGet("{maBaiNop}")]
+    [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ChiTiet(string maBaiNop, CancellationToken cancellationToken)
+    {
+        var data = await _service.ChiTietAsync(maBaiNop, cancellationToken);
+        return Ok(ApiResponse<BaiNopResponse>.Ok(data, null, TraceId));
+    }
+
+    /// <summary>Sinh viên nộp bài; mỗi lần nộp tạo một phiên bản mới và là bản hiện tại.</summary>
+    [HttpPost]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Nop([FromBody] TaoBaiNopRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.NopAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<BaiNopResponse>.Ok(
+                data,
+                data.PhienBan > 1 ? $"Đã nộp lại (phiên bản {data.PhienBan})." : "Nộp bài thành công.",
+                TraceId));
+    }
+
+    /// <summary>Giảng viên hướng dẫn duyệt hoặc trả lại bài nộp.</summary>
+    [HttpPatch("{maBaiNop}/duyet")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Duyet(string maBaiNop, [FromBody] DuyetBaiNopRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.DuyetAsync(maBaiNop, request, cancellationToken);
+        return Ok(ApiResponse<BaiNopResponse>.Ok(
+            data,
+            request.Duyet ? "Đã duyệt bài nộp." : "Đã trả lại bài nộp.",
+            TraceId));
+    }
+
+    /// <summary>Sinh viên xoá phiên bản đang hiệu lực (hệ thống khôi phục bản trước nếu có).</summary>
+    [HttpDelete("{maBaiNop}")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Xoa(string maBaiNop, CancellationToken cancellationToken)
+    {
+        await _service.XoaAsync(maBaiNop, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã xoá bài nộp.", TraceId));
+    }
+}

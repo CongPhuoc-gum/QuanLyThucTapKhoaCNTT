@@ -187,13 +187,19 @@ function Invoke-SqlFile([string]$Sql) {
     $Sql | docker exec -i ojt_pg psql -U postgres -d ojt -v ON_ERROR_STOP=1 -q 2>&1 | Out-Null
 }
 
+function Get-SqlScalar([string]$Sql) {
+    $raw = $Sql | docker exec -i ojt_pg psql -U postgres -d ojt -t -A -v ON_ERROR_STOP=1 2>&1
+    return (($raw | Out-String).Trim() -split "`r?`n")[0]
+}
+
 # Dọn sạch dữ liệu test (chạy cả trước và sau khi test để lần chạy trước bị lỗi giữa chừng không làm hỏng lần sau)
 $CleanupSql = @"
 BEGIN;
 CREATE TEMP TABLE _test_users ON COMMIT DROP AS
 SELECT ma_nguoi_dung FROM nguoi_dung
 WHERE email LIKE 'svimp%' OR email LIKE 'gvtest%' OR email LIKE 'svlock%'
-   OR email LIKE 'dnp2%' OR email LIKE 'svp2%' OR email LIKE 'da-xoa-%';
+   OR email LIKE 'dnp2%' OR email LIKE 'svp2%' OR email LIKE 'gvp3%'
+   OR email LIKE 'da-xoa-%';
 
 CREATE TEMP TABLE _test_dots ON COMMIT DROP AS
 SELECT ma_dot FROM dot_ojt WHERE hoc_ky = 'HK9' AND nam_hoc = '2099-2100';
@@ -209,6 +215,16 @@ WHERE ma_ban_ghi IN (SELECT ma_nguoi_dung::text FROM _test_users)
 
 DELETE FROM lan_import WHERE ten_file = 'api-import';
 
+-- P3: xoá con trước cha theo đúng thứ tự khoá ngoại
+-- (bai_nop.ma_lich -> lich_bao_cao KHÔNG cascade, phien_ojt.ma_ho_so_ung_tuyen KHÔNG cascade)
+DELETE FROM bai_nop WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM nhat_ky_tuan WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
+DELETE FROM to_trinh_doanh_nghiep_ngoai WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
+DELETE FROM lich_bao_cao WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
+
 DELETE FROM ho_so_ung_tuyen WHERE ma_bai IN (SELECT ma_bai FROM _test_bais);
 DELETE FROM yeu_cau_ky_nang WHERE ma_bai IN (SELECT ma_bai FROM _test_bais);
 DELETE FROM yeu_cau_ngoai_ngu WHERE ma_bai IN (SELECT ma_bai FROM _test_bais);
@@ -219,6 +235,9 @@ DELETE FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_us
 DELETE FROM giang_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 DELETE FROM nhan_vien_dn WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 DELETE FROM nguoi_dung WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
+
+-- Doanh nghiệp tự tạo khi duyệt tờ trình P3 (mã số thuế dành riêng cho smoke test)
+DELETE FROM doanh_nghiep WHERE ma_so_thue = '0399999999';
 COMMIT;
 "@
 
@@ -735,6 +754,330 @@ try {
 
     $dsDotKhongToken = Invoke-Api -Method GET -Path '/api/v1/dot-ojt'
     Test-Case -Name 'P2: danh sach dot khong token -> 401' -Expected 401 -Actual $dsDotKhongToken.Status
+
+    # -----------------------------------------------------------------------
+    # 10. P3 — phiên thực tập, nhật ký, lịch & bài nộp, DN ngoài, hồ sơ SV
+    # -----------------------------------------------------------------------
+    Write-Section '10. P3 - phien OJT, nhat ky, lich/bai nop, DN ngoai, ho so SV'
+
+    $maSinhVienTest = Get-SqlScalar "SELECT ma_sinh_vien FROM sinh_vien WHERE ma_so_sinh_vien = 'SVP2001';"
+    $maNhanVienTest = Get-SqlScalar "SELECT ma_nhan_vien FROM nhan_vien_dn WHERE ma_nguoi_dung = '$($taoDn.Content.data.maNguoiDung)';"
+    Test-Truthy -Name 'P3: tim duoc ma sinh vien test' -Actual $maSinhVienTest
+    Test-Truthy -Name 'P3: tim duoc ma nhan vien DN test' -Actual $maNhanVienTest
+
+    # Tài khoản giảng viên riêng cho P3
+    $EmailGvP3 = 'gvp3@gv.ute.udn.vn'
+    $taoGvP3 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen  = 'Giang Vien P3'
+        email  = $EmailGvP3
+        vaiTro = 'GiangVien'
+        hoSo   = @{ maSoGiangVien = 'GVP3001'; boMon = 'CNPM'; soSinhVienToiDa = 15 }
+    }
+    Test-Case -Name 'P3: tao tai khoan giang vien P3' -Expected 201 -Actual $taoGvP3.Status
+
+    $gvP3Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP3; matKhau = 'Ojt@2026' }
+    $gvP3DoiMk = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP3Login1.Content.data.accessToken -Body @{
+        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiangVienP3@2026'
+    }
+    Test-Case -Name 'P3: GV P3 doi mat khau lan dau' -Expected 200 -Actual $gvP3DoiMk.Status
+
+    $gvP3Login2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP3; matKhau = 'GiangVienP3@2026' }
+    $gvP3Token = $gvP3Login2.Content.data.accessToken
+    $maGiangVienP3 = Get-SqlScalar "SELECT ma_giang_vien FROM giang_vien WHERE ma_so_giang_vien = 'GVP3001';"
+    Test-Truthy -Name 'P3: tim duoc ma giang vien P3' -Actual $maGiangVienP3
+
+    # --- P3.1 phiên thực tập ---
+    $phienSaiQuyen = Invoke-Api -Method POST -Path '/api/v1/phien-ojt' -Token $svP2Token -Body @{
+        maDot = $maDotTest; maSinhVien = $maSinhVienTest; maDoanhNghiep = $MaDoanhNghiepSeed
+    }
+    Test-Case -Name 'P3: SV tao phien OJT -> 403' -Expected 403 -Actual $phienSaiQuyen.Status
+
+    $taoPhien = Invoke-Api -Method POST -Path '/api/v1/phien-ojt' -Token $adminToken -Body @{
+        maDot          = $maDotTest
+        maSinhVien     = $maSinhVienTest
+        maDoanhNghiep  = $MaDoanhNghiepSeed
+        maNhanVien     = $maNhanVienTest
+        maGiangVien    = $maGiangVienP3
+        viTriThucTap   = 'Thuc tap Backend .NET'
+    }
+    Test-Case -Name 'P3: tao phien thuc tap' -Expected 201 -Actual $taoPhien.Status
+    $maPhien = $taoPhien.Content.data.maPhien
+    Test-Case -Name 'P3: phien o trang thai DangThucTap' -Expected 'DangThucTap' -Actual $taoPhien.Content.data.trangThai
+    Test-Case -Name 'P3: phien gan dung giang vien' -Expected $maGiangVienP3 -Actual $taoPhien.Content.data.maGiangVien
+
+    $phienTrung = Invoke-Api -Method POST -Path '/api/v1/phien-ojt' -Token $adminToken -Body @{
+        maDot = $maDotTest; maSinhVien = $maSinhVienTest; maDoanhNghiep = $MaDoanhNghiepSeed
+    }
+    Test-Case -Name 'P3: tao phien trung SV trong dot -> 409' -Expected 409 -Actual $phienTrung.Status
+
+    $phienSaiNhanVien = Invoke-Api -Method POST -Path '/api/v1/phien-ojt' -Token $adminToken -Body @{
+        maDot = $maDotTest; maSinhVien = $maSinhVienTest; maDoanhNghiep = $MaDoanhNghiepSeed
+        maNhanVien = '11111111-0000-0000-0000-000000000000'
+    }
+    Test-Case -Name 'P3: nhan vien khong ton tai -> 404' -Expected 404 -Actual $phienSaiNhanVien.Status
+
+    $xemPhienSv = Invoke-Api -Method GET -Path "/api/v1/phien-ojt/$maPhien" -Token $svP2Token
+    Test-Case -Name 'P3: SV xem phien cua minh' -Expected 200 -Actual $xemPhienSv.Status
+
+    $phienKhongTonTai = Invoke-Api -Method GET -Path '/api/v1/phien-ojt/11111111-0000-0000-0000-000000000000' -Token $adminToken
+    Test-Case -Name 'P3: phien khong ton tai -> 404' -Expected 404 -Actual $phienKhongTonTai.Status
+
+    # --- P3.2 / P3.3 nhật ký tuần ---
+    $nopNhatKy = Invoke-Api -Method POST -Path '/api/v1/nhat-ky-tuan' -Token $svP2Token -Body @{
+        maPhien = $maPhien; tuan = 1
+        noiDungCongViec = 'Tim hieu quy trinh du an'
+        thanhTichDuoc   = 'Doc xong tai lieu kien truc'
+        keHoachTuanSau  = 'Bat dau viet API'
+    }
+    Test-Case -Name 'P3: SV nop nhat ky tuan 1' -Expected 201 -Actual $nopNhatKy.Status
+    $maNhatKy = $nopNhatKy.Content.data.maNhatKy
+    Test-Case -Name 'P3: nhat ky cho duyet' -Expected 'ChoDuyet' -Actual $nopNhatKy.Content.data.trangThaiDuyet
+
+    $nhatKyTrung = Invoke-Api -Method POST -Path '/api/v1/nhat-ky-tuan' -Token $svP2Token -Body @{
+        maPhien = $maPhien; tuan = 1; noiDungCongViec = 'Trung tuan'
+    }
+    Test-Case -Name 'P3: nop trung tuan -> 409' -Expected 409 -Actual $nhatKyTrung.Status
+
+    $nhatKyTuan21 = Invoke-Api -Method POST -Path '/api/v1/nhat-ky-tuan' -Token $svP2Token -Body @{
+        maPhien = $maPhien; tuan = 21; noiDungCongViec = 'Tuan khong hop le'
+    }
+    Test-Case -Name 'P3: tuan 21 -> 422' -Expected 422 -Actual $nhatKyTuan21.Status
+
+    $nhatKySaiRole = Invoke-Api -Method POST -Path '/api/v1/nhat-ky-tuan' -Token $adminToken -Body @{
+        maPhien = $maPhien; tuan = 2; noiDungCongViec = 'Admin khong duoc nop'
+    }
+    Test-Case -Name 'P3: admin nop nhat ky -> 403' -Expected 403 -Actual $nhatKySaiRole.Status
+
+    $duyetThieuDiem = Invoke-Api -Method PATCH -Path "/api/v1/nhat-ky-tuan/$maNhatKy/duyet" -Token $dnToken -Body @{
+        duyet = $true
+    }
+    Test-Case -Name 'P3: mentor duyet thieu diem -> 422' -Expected 422 -Actual $duyetThieuDiem.Status
+
+    $duyetNhatKy = Invoke-Api -Method PATCH -Path "/api/v1/nhat-ky-tuan/$maNhatKy/duyet" -Token $dnToken -Body @{
+        duyet = $true; danhGia = 9; nhanXet = 'Tich cuc'
+    }
+    Test-Case -Name 'P3: mentor duyet nhat ky' -Expected 200 -Actual $duyetNhatKy.Status
+    Test-Case -Name 'P3: nhat ky DaDuyet' -Expected 'DaDuyet' -Actual $duyetNhatKy.Content.data.trangThaiDuyet
+
+    $danhGiaGv = Invoke-Api -Method PATCH -Path "/api/v1/nhat-ky-tuan/$maNhatKy/danh-gia" -Token $gvP3Token -Body @{
+        danhGia = 8; nhanXet = 'Dat yeu cau'
+    }
+    Test-Case -Name 'P3: GV danh gia nhat ky' -Expected 200 -Actual $danhGiaGv.Status
+    Test-Case -Name 'P3: diem GV = 8' -Expected 8 -Actual $danhGiaGv.Content.data.danhGiaGiangVien
+
+    $nopNhatKy2 = Invoke-Api -Method POST -Path '/api/v1/nhat-ky-tuan' -Token $svP2Token -Body @{
+        maPhien = $maPhien; tuan = 2; noiDungCongViec = 'Viet API'
+    }
+    Test-Case -Name 'P3: nop nhat ky tuan 2' -Expected 201 -Actual $nopNhatKy2.Status
+    $maNhatKy2 = $nopNhatKy2.Content.data.maNhatKy
+
+    $duyetThaySom = Invoke-Api -Method PATCH -Path "/api/v1/nhat-ky-tuan/$maNhatKy2/duyet-thay" -Token $gvP3Token -Body @{
+        danhGia = 7; lyDo = 'Mentor ban'
+    }
+    Test-Case -Name 'P3: duyet thay trong 7 ngay -> 409' -Expected 409 -Actual $duyetThaySom.Status
+
+    $suaNhatKy = Invoke-Api -Method PUT -Path "/api/v1/nhat-ky-tuan/$maNhatKy2" -Token $svP2Token -Body @{
+        noiDungCongViec = 'Viet API (bo sung)'
+    }
+    Test-Case -Name 'P3: SV sua nhat ky chua duyet' -Expected 200 -Actual $suaNhatKy.Status
+
+    # --- P3.4 lịch nộp báo cáo ---
+    $taoLich = Invoke-Api -Method POST -Path '/api/v1/lich-bao-cao' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DeCuong'; tieuDe = 'Nop de cuong'
+        hanNop = (Get-Date).AddDays(7).ToString('yyyy-MM-ddTHH:mm:ss')
+        batBuoc = $true
+    }
+    Test-Case -Name 'P3: tao lich nop de cuong' -Expected 201 -Actual $taoLich.Status
+    $maLichDeCuong = $taoLich.Content.data.maLich
+    Test-Case -Name 'P3: lich chua khoa' -Expected $false -Actual $taoLich.Content.data.daKhoa
+
+    $lichTrung = Invoke-Api -Method POST -Path '/api/v1/lich-bao-cao' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DeCuong'; tieuDe = 'Trung loai'
+        hanNop = (Get-Date).AddDays(9).ToString('yyyy-MM-ddTHH:mm:ss')
+    }
+    Test-Case -Name 'P3: trung loai lich trong dot -> 409' -Expected 409 -Actual $lichTrung.Status
+
+    $taoLichCu = Invoke-Api -Method POST -Path '/api/v1/lich-bao-cao' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'BaoCao'; tieuDe = 'Bao cao (da qua han)'
+        hanNop = (Get-Date).AddDays(-2).ToString('yyyy-MM-ddTHH:mm:ss')
+    }
+    Test-Case -Name 'P3: tao lich da qua han' -Expected 201 -Actual $taoLichCu.Status
+    $maLichCu = $taoLichCu.Content.data.maLich
+    Test-Case -Name 'P3: lich qua han co co QuaHan' -Expected $true -Actual $taoLichCu.Content.data.quaHan
+
+    $svTaoLich = Invoke-Api -Method POST -Path '/api/v1/lich-bao-cao' -Token $svP2Token -Body @{
+        maDot = $maDotTest; loai = 'NhatKy'; tieuDe = 'SV tao lich'
+        hanNop = (Get-Date).AddDays(5).ToString('yyyy-MM-ddTHH:mm:ss')
+    }
+    Test-Case -Name 'P3: SV tao lich -> 403' -Expected 403 -Actual $svTaoLich.Status
+
+    # --- P3.5 bài nộp nhiều phiên bản ---
+    $nopMuon = Invoke-Api -Method POST -Path '/api/v1/bai-nop' -Token $svP2Token -Body @{
+        maPhien = $maPhien; maLich = $maLichCu
+        tenGocFile = 'bao-cao.pdf'; urlFile = '/files/bao-cao.pdf'
+    }
+    Test-Case -Name 'P3: nop bai qua han' -Expected 201 -Actual $nopMuon.Status
+    $maBaiMuon = $nopMuon.Content.data.maBaiNop
+    Test-Case -Name 'P3: bai nop trang thai Muon' -Expected 'Muon' -Actual $nopMuon.Content.data.trangThaiNop
+
+    $khoaLichCu = Invoke-Api -Method PATCH -Path "/api/v1/lich-bao-cao/$maLichCu/khoa" -Token $adminToken -Body @{
+        daKhoa = $true; ghiChu = 'Het han nop'
+    }
+    Test-Case -Name 'P3: khoa lich nop' -Expected 200 -Actual $khoaLichCu.Status
+
+    $baiSauKhoa = Invoke-Api -Method GET -Path "/api/v1/bai-nop/$maBaiMuon" -Token $adminToken
+    Test-Case -Name 'P3: bai muon chuyen sang Khoa' -Expected 'Khoa' -Actual $baiSauKhoa.Content.data.trangThaiNop
+
+    $nopSauKhoa = Invoke-Api -Method POST -Path '/api/v1/bai-nop' -Token $svP2Token -Body @{
+        maPhien = $maPhien; maLich = $maLichCu
+        tenGocFile = 'lan-2.pdf'; urlFile = '/files/lan-2.pdf'
+    }
+    Test-Case -Name 'P3: nop khi lich da khoa -> 409' -Expected 409 -Actual $nopSauKhoa.Status
+
+    $nopLan1 = Invoke-Api -Method POST -Path '/api/v1/bai-nop' -Token $svP2Token -Body @{
+        maPhien = $maPhien; maLich = $maLichDeCuong
+        tenGocFile = 'de-cuong.pdf'; urlFile = '/files/de-cuong.pdf'
+    }
+    Test-Case -Name 'P3: nop de cuong dung han' -Expected 201 -Actual $nopLan1.Status
+    $maBai1 = $nopLan1.Content.data.maBaiNop
+    Test-Case -Name 'P3: bai nop trang thai DungHan' -Expected 'DungHan' -Actual $nopLan1.Content.data.trangThaiNop
+    Test-Case -Name 'P3: phien ban 1' -Expected 1 -Actual $nopLan1.Content.data.phienBan
+
+    $nopLan2 = Invoke-Api -Method POST -Path '/api/v1/bai-nop' -Token $svP2Token -Body @{
+        maPhien = $maPhien; maLich = $maLichDeCuong
+        tenGocFile = 'de-cuong-v2.pdf'; urlFile = '/files/de-cuong-v2.pdf'
+    }
+    Test-Case -Name 'P3: nop lai tao phien ban 2' -Expected 2 -Actual $nopLan2.Content.data.phienBan
+    $maBai2 = $nopLan2.Content.data.maBaiNop
+
+    $xoaBan2 = Invoke-Api -Method DELETE -Path "/api/v1/bai-nop/$maBai2" -Token $svP2Token
+    Test-Case -Name 'P3: xoa phien ban hien tai' -Expected 200 -Actual $xoaBan2.Status
+
+    $bai1KhoiPhuc = Invoke-Api -Method GET -Path "/api/v1/bai-nop/$maBai1" -Token $adminToken
+    Test-Case -Name 'P3: khoi phuc ban 1 lam hien tai' -Expected $true -Actual $bai1KhoiPhuc.Content.data.laPhienBanHienTai
+
+    $duyetBai = Invoke-Api -Method PATCH -Path "/api/v1/bai-nop/$maBai1/duyet" -Token $gvP3Token -Body @{
+        duyet = $true; nhanXet = 'Dat'
+    }
+    Test-Case -Name 'P3: GV duyet bai nop' -Expected 200 -Actual $duyetBai.Status
+    Test-Case -Name 'P3: bai nop DaDuyet' -Expected 'DaDuyet' -Actual $duyetBai.Content.data.trangThaiDuyet
+
+    $xoaBaiDaDuyet = Invoke-Api -Method DELETE -Path "/api/v1/bai-nop/$maBai1" -Token $svP2Token
+    Test-Case -Name 'P3: xoa bai da duyet -> 409' -Expected 409 -Actual $xoaBaiDaDuyet.Status
+
+    # --- P3.6 tờ trình doanh nghiệp ngoài ---
+    $toTrinhBody = @{
+        maDot = $maDotTest; tenDoanhNghiep = 'Cong ty Ngoai Test'
+        maSoThue = '0399999999'; diaChi = '123 Nguyen Van Linh, Da Nang'
+        linhVuc = 'Phan mem'; viTriThucTap = 'Backend Intern'
+        nguoiHuongDan = 'Tran Van A'; emailNguoiHuongDan = 'hr@congtyngoai.vn'
+        lyDoChon = 'Moi truong phu hop'
+    }
+    $taoToTrinh = Invoke-Api -Method POST -Path '/api/v1/to-trinh-dn-ngoai' -Token $svP2Token -Body $toTrinhBody
+    Test-Case -Name 'P3: SV nop to trinh DN ngoai' -Expected 201 -Actual $taoToTrinh.Status
+    $maToTrinh = $taoToTrinh.Content.data.maToTrinh
+    Test-Case -Name 'P3: to trinh cho duyet' -Expected 'ChoDuyet' -Actual $taoToTrinh.Content.data.trangThaiDuyet
+
+    $toTrinhTrung = Invoke-Api -Method POST -Path '/api/v1/to-trinh-dn-ngoai' -Token $svP2Token -Body $toTrinhBody
+    Test-Case -Name 'P3: nop to trinh trung dot -> 409' -Expected 409 -Actual $toTrinhTrung.Status
+
+    $tuChoiThieuLyDo = Invoke-Api -Method PATCH -Path "/api/v1/to-trinh-dn-ngoai/$maToTrinh/duyet" -Token $adminToken -Body @{
+        duyet = $false; ghiChuKiemTra = ''
+    }
+    Test-Case -Name 'P3: tu choi to trinh thieu ly do -> 422' -Expected 422 -Actual $tuChoiThieuLyDo.Status
+
+    $duyetToTrinh = Invoke-Api -Method PATCH -Path "/api/v1/to-trinh-dn-ngoai/$maToTrinh/duyet" -Token $adminToken -Body @{
+        duyet = $true; ghiChuKiemTra = 'Da xac minh doanh nghiep'
+    }
+    Test-Case -Name 'P3: duyet to trinh' -Expected 200 -Actual $duyetToTrinh.Status
+    Test-Case -Name 'P3: to trinh DaDuyet' -Expected 'DaDuyet' -Actual $duyetToTrinh.Content.data.trangThaiDuyet
+    Test-Truthy -Name 'P3: to trinh da gan doanh nghiep' -Actual $duyetToTrinh.Content.data.maDoanhNghiep
+
+    $loaiDnTuTao = Get-SqlScalar "SELECT loai_doanh_nghiep FROM doanh_nghiep WHERE ma_so_thue = '0399999999';"
+    Test-Case -Name 'P3: doanh nghiep tu tao la NgoaiLienKet' -Expected 'NgoaiLienKet' -Actual $loaiDnTuTao
+
+    # --- P3.7 hồ sơ sinh viên ---
+    $taoChungChi = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/chung-chi' -Token $svP2Token -Body @{
+        tenChungChi = 'IELTS'; ngonNgu = 'Tieng Anh'; soDiem = 7.5; capDo = 'B2'
+        ngayCap = '2025-06-01'; noiCap = 'BC'
+    }
+    Test-Case -Name 'P3: SV them chung chi' -Expected 201 -Actual $taoChungChi.Status
+    $maChungChi = $taoChungChi.Content.data.maChungChi
+    Test-Case -Name 'P3: chung chi ChoXacMinh' -Expected 'ChoXacMinh' -Actual $taoChungChi.Content.data.trangThaiXacMinh
+
+    $chungChiSaiDiem = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/chung-chi' -Token $svP2Token -Body @{
+        tenChungChi = 'IELTS'; soDiem = 100
+    }
+    Test-Case -Name 'P3: diem chung chi vuot 99.99 -> 422' -Expected 422 -Actual $chungChiSaiDiem.Status
+
+    $xacMinh = Invoke-Api -Method PATCH -Path "/api/v1/ho-so-sinh-vien/chung-chi/$maChungChi/xac-minh" -Token $adminToken -Body @{
+        duyet = $true; ghiChu = 'Da doi chieu ban goc'
+    }
+    Test-Case -Name 'P3: giao vu xac minh chung chi' -Expected 200 -Actual $xacMinh.Status
+    Test-Case -Name 'P3: chung chi DaXacMinh' -Expected 'DaXacMinh' -Actual $xacMinh.Content.data.trangThaiXacMinh
+
+    $suaSauXacMinh = Invoke-Api -Method PUT -Path "/api/v1/ho-so-sinh-vien/chung-chi/$maChungChi" -Token $svP2Token -Body @{
+        tenChungChi = 'IELTS'; soDiem = 8
+    }
+    Test-Case -Name 'P3: sua chung chi da xac minh -> 409' -Expected 409 -Actual $suaSauXacMinh.Status
+
+    $taoKyNang = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/ky-nang' -Token $svP2Token -Body @{
+        maDanhMucKyNang = $MaKyNangSeed; mucDo = 7; soNamKinhNghiem = 1.5
+    }
+    Test-Case -Name 'P3: SV them ky nang' -Expected 201 -Actual $taoKyNang.Status
+    $maKyNangCuaSv = $taoKyNang.Content.data.maKyNang
+    Test-Case -Name 'P3: ky nang tra kem ten danh muc' -Expected 'C# / .NET' -Actual $taoKyNang.Content.data.tenKyNang
+
+    $kyNangTrung = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/ky-nang' -Token $svP2Token -Body @{
+        maDanhMucKyNang = $MaKyNangSeed; mucDo = 8
+    }
+    Test-Case -Name 'P3: trung danh muc ky nang -> 409' -Expected 409 -Actual $kyNangTrung.Status
+
+    $xoaKyNang = Invoke-Api -Method DELETE -Path "/api/v1/ho-so-sinh-vien/ky-nang/$maKyNangCuaSv" -Token $svP2Token
+    Test-Case -Name 'P3: xoa mem ky nang' -Expected 200 -Actual $xoaKyNang.Status
+
+    $taoLaiKyNang = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/ky-nang' -Token $svP2Token -Body @{
+        maDanhMucKyNang = $MaKyNangSeed; mucDo = 9
+    }
+    Test-Case -Name 'P3: khai lai ky nang da xoa' -Expected 201 -Actual $taoLaiKyNang.Status
+    Test-Case -Name 'P3: khoi phuc dung ban ghi cu' -Expected $maKyNangCuaSv -Actual $taoLaiKyNang.Content.data.maKyNang
+
+    $taoKinhNghiem = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/kinh-nghiem' -Token $svP2Token -Body @{
+        tenCongTy = 'Cong ty ABC'; viTriLamViec = 'Thuc tap sinh'
+        tuNgay = '2025-06-01'; denNgay = '2025-08-31'
+    }
+    Test-Case -Name 'P3: SV them kinh nghiem' -Expected 201 -Actual $taoKinhNghiem.Status
+    $maKinhNghiem = $taoKinhNghiem.Content.data.maKinhNghiem
+
+    $suaKinhNghiem = Invoke-Api -Method PUT -Path "/api/v1/ho-so-sinh-vien/kinh-nghiem/$maKinhNghiem" -Token $svP2Token -Body @{
+        tenCongTy = 'Cong ty ABC'; viTriLamViec = 'Junior Developer'
+    }
+    Test-Case -Name 'P3: sua kinh nghiem' -Expected 200 -Actual $suaKinhNghiem.Status
+
+    $saiNgayKinhNghiem = Invoke-Api -Method POST -Path '/api/v1/ho-so-sinh-vien/kinh-nghiem' -Token $svP2Token -Body @{
+        tenCongTy = 'Cong ty XYZ'; tuNgay = '2026-01-01'; denNgay = '2025-01-01'
+    }
+    Test-Case -Name 'P3: ngay ket thuc truoc bat dau -> 422' -Expected 422 -Actual $saiNgayKinhNghiem.Status
+
+    $xoaKinhNghiem = Invoke-Api -Method DELETE -Path "/api/v1/ho-so-sinh-vien/kinh-nghiem/$maKinhNghiem" -Token $svP2Token
+    Test-Case -Name 'P3: xoa mem kinh nghiem' -Expected 200 -Actual $xoaKinhNghiem.Status
+
+    # --- P3.1 đổi trạng thái phiên (đặt cuối vì rút là trạng thái kết thúc) ---
+    $rutThieuLyDo = Invoke-Api -Method PATCH -Path "/api/v1/phien-ojt/$maPhien/trang-thai" -Token $adminToken -Body @{
+        trangThai = 'Rut'
+    }
+    Test-Case -Name 'P3: rut thieu ly do -> 422' -Expected 422 -Actual $rutThieuLyDo.Status
+
+    $rut = Invoke-Api -Method PATCH -Path "/api/v1/phien-ojt/$maPhien/trang-thai" -Token $adminToken -Body @{
+        trangThai = 'Rut'; lyDoNghi = 'Chuyen huong nghe nghiep'
+    }
+    Test-Case -Name 'P3: rut thuc tap' -Expected 200 -Actual $rut.Status
+    Test-Case -Name 'P3: phien trang thai Rut' -Expected 'Rut' -Actual $rut.Content.data.trangThai
+
+    $hoanThanhSauRut = Invoke-Api -Method PATCH -Path "/api/v1/phien-ojt/$maPhien/trang-thai" -Token $adminToken -Body @{
+        trangThai = 'DaHoanThanh'
+    }
+    Test-Case -Name 'P3: Rut -> DaHoanThanh -> 409' -Expected 409 -Actual $hoanThanhSauRut.Status
 }
 finally {
     # -----------------------------------------------------------------------

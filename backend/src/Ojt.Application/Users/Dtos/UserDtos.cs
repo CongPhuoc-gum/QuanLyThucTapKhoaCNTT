@@ -106,6 +106,18 @@ public class NguoiDungResponse
 
 public class HoSoResponse
 {
+    /// <summary>Khoá chính bảng sinh_vien (dùng khi tạo phiên thực tập, hồ sơ ngoại ngữ…).</summary>
+    public string? MaSinhVien { get; set; }
+
+    /// <summary>Khoá chính bảng giang_vien (dùng khi gán giảng viên hướng dẫn).</summary>
+    public string? MaGiangVien { get; set; }
+
+    /// <summary>Khoá chính bảng nhan_vien_dn (dùng khi gán mentor cho phiên thực tập).</summary>
+    public string? MaNhanVien { get; set; }
+
+    /// <summary>Khoá chính bảng giao_vu.</summary>
+    public string? MaGiaoVu { get; set; }
+
     public string? MaSoSinhVien { get; set; }
     public string? Lop { get; set; }
     public string? Khoa { get; set; }

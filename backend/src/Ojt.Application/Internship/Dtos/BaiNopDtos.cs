@@ -1,0 +1,70 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Ojt.Application.Internship.Dtos;
+
+/// <summary>Bộ lọc bài nộp.</summary>
+public class BaiNopQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public string? MaPhien { get; set; }
+    public string? MaLich { get; set; }
+    public string? TrangThaiNop { get; set; }
+    public string? TrangThaiDuyet { get; set; }
+    public bool? LaPhienBanHienTai { get; set; }
+}
+
+/// <summary>Sinh viên nộp bài theo lịch; mỗi lần nộp là một phiên bản (P3.5).</summary>
+public class TaoBaiNopRequest
+{
+    [Required(ErrorMessage = "Phiên thực tập không được để trống.")]
+    public string MaPhien { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Lịch nộp không được để trống.")]
+    public string MaLich { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Tên file không được để trống.")]
+    [MaxLength(150, ErrorMessage = "Tên file tối đa 150 ký tự.")]
+    public string TenGocFile { get; set; } = string.Empty;
+
+    /// <summary>Đường dẫn file đã tải lên kho file của hệ thống.</summary>
+    [Required(ErrorMessage = "Đường dẫn file không được để trống.")]
+    [MaxLength(255, ErrorMessage = "Đường dẫn file tối đa 255 ký tự.")]
+    public string UrlFile { get; set; } = string.Empty;
+}
+
+/// <summary>Giảng viên hướng dẫn duyệt bài nộp.</summary>
+public class DuyetBaiNopRequest
+{
+    public bool Duyet { get; set; }
+
+    [MaxLength(1000, ErrorMessage = "Nhận xét tối đa 1000 ký tự.")]
+    public string? NhanXet { get; set; }
+}
+
+public class BaiNopResponse
+{
+    public string MaBaiNop { get; set; } = string.Empty;
+    public string MaPhien { get; set; } = string.Empty;
+    public string MaLich { get; set; } = string.Empty;
+    public string? TenLich { get; set; }
+    public string? LoaiLich { get; set; }
+
+    public int PhienBan { get; set; }
+    public bool LaPhienBanHienTai { get; set; }
+    public string? TenGocFile { get; set; }
+    public string? UrlFile { get; set; }
+    public DateTime NgayNop { get; set; }
+
+    public string TrangThaiNop { get; set; } = string.Empty;
+    public string TrangThaiDuyet { get; set; } = string.Empty;
+    public string? NguoiDuyet { get; set; }
+    public DateTime? NgayDuyet { get; set; }
+    public string? NhanXet { get; set; }
+
+    public string? MaSinhVien { get; set; }
+    public string? MaSoSinhVien { get; set; }
+    public string? HoTenSinhVien { get; set; }
+
+    public DateTime NgayTao { get; set; }
+}

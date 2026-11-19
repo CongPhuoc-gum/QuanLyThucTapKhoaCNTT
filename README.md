@@ -22,7 +22,7 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   ├── src/
 │   │   ├── Ojt.Domain/          # Entity, hằng số, BaseEntity
 │   │   ├── Ojt.Application/     # DTO, interface, validator
-│   │   ├── Ojt.Infrastructure/  # EF Core, JWT, BCrypt, audit, user service
+│   │   ├── Ojt.Infrastructure/  # EF Core, JWT, BCrypt, audit, user + internship service
 │   │   └── Ojt.Api/             # Controller, middleware, Program.cs
 │   └── tests/Ojt.UnitTests/     # xUnit
 ├── database/
@@ -81,7 +81,9 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy 115 test case (happy path + 401/403/404/409/422/423), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `115/115 PASS`.
+Script tự khởi động API ở cổng 5080, chạy **189 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P3), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `189/189 PASS`.
+
+Unit test: **76/76 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -159,6 +161,82 @@ Mọi response theo envelope:
 ```json
 { "success": true, "data": {}, "message": null, "errors": null, "traceId": "..." }
 ```
+
+## API đã có (P3 — phiên OJT, nhật ký, bài nộp, DN ngoài, hồ sơ SV)
+
+| Method | Endpoint | Quyền |
+|--------|----------|-------|
+| GET | `/api/v1/phien-ojt` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/phien-ojt/{maPhien}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/phien-ojt` | Admin, GiaoVu |
+| PUT | `/api/v1/phien-ojt/{maPhien}` | Admin, GiaoVu |
+| PATCH | `/api/v1/phien-ojt/{maPhien}/trang-thai` | Admin, GiaoVu |
+| DELETE | `/api/v1/phien-ojt/{maPhien}` | Admin, GiaoVu |
+| GET | `/api/v1/nhat-ky-tuan` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/nhat-ky-tuan/{maNhatKy}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/nhat-ky-tuan` | SinhVien |
+| PUT | `/api/v1/nhat-ky-tuan/{maNhatKy}` | SinhVien |
+| PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/duyet` | NhanVienDN |
+| PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/danh-gia` | GiangVien |
+| PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/duyet-thay` | GiangVien |
+| DELETE | `/api/v1/nhat-ky-tuan/{maNhatKy}` | SinhVien |
+| GET | `/api/v1/lich-bao-cao` | Đã đăng nhập |
+| GET | `/api/v1/lich-bao-cao/{maLich}` | Đã đăng nhập |
+| POST | `/api/v1/lich-bao-cao` | Admin, GiaoVu |
+| PUT | `/api/v1/lich-bao-cao/{maLich}` | Admin, GiaoVu |
+| PATCH | `/api/v1/lich-bao-cao/{maLich}/khoa` | Admin, GiaoVu |
+| DELETE | `/api/v1/lich-bao-cao/{maLich}` | Admin, GiaoVu |
+| GET | `/api/v1/bai-nop` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/bai-nop/{maBaiNop}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/bai-nop` | SinhVien |
+| PATCH | `/api/v1/bai-nop/{maBaiNop}/duyet` | GiangVien |
+| DELETE | `/api/v1/bai-nop/{maBaiNop}` | SinhVien |
+| GET | `/api/v1/to-trinh-dn-ngoai` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/to-trinh-dn-ngoai/{maToTrinh}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/to-trinh-dn-ngoai` | SinhVien |
+| PATCH | `/api/v1/to-trinh-dn-ngoai/{maToTrinh}/duyet` | Admin, GiaoVu |
+| DELETE | `/api/v1/to-trinh-dn-ngoai/{maToTrinh}` | SinhVien |
+| GET | `/api/v1/ho-so-sinh-vien/chung-chi` | SinhVien, Admin, GiaoVu |
+| POST | `/api/v1/ho-so-sinh-vien/chung-chi` | SinhVien |
+| PUT | `/api/v1/ho-so-sinh-vien/chung-chi/{maChungChi}` | SinhVien |
+| PATCH | `/api/v1/ho-so-sinh-vien/chung-chi/{maChungChi}/xac-minh` | Admin, GiaoVu |
+| DELETE | `/api/v1/ho-so-sinh-vien/chung-chi/{maChungChi}` | SinhVien |
+| GET | `/api/v1/ho-so-sinh-vien/ky-nang` | SinhVien, Admin, GiaoVu |
+| POST | `/api/v1/ho-so-sinh-vien/ky-nang` | SinhVien |
+| PUT | `/api/v1/ho-so-sinh-vien/ky-nang/{maKyNang}` | SinhVien |
+| DELETE | `/api/v1/ho-so-sinh-vien/ky-nang/{maKyNang}` | SinhVien |
+| GET | `/api/v1/ho-so-sinh-vien/kinh-nghiem` | SinhVien, Admin, GiaoVu |
+| POST | `/api/v1/ho-so-sinh-vien/kinh-nghiem` | SinhVien |
+| PUT | `/api/v1/ho-so-sinh-vien/kinh-nghiem/{maKinhNghiem}` | SinhVien |
+| DELETE | `/api/v1/ho-so-sinh-vien/kinh-nghiem/{maKinhNghiem}` | SinhVien |
+
+Quy tắc nghiệp vụ P3:
+
+- **P3.1 phiên OJT**: `phien_ojt` sinh ra từ hồ sơ ứng tuyển đã được DN tiếp nhận; mỗi SV chỉ 1 phiên / đợt; trạng thái `DangThucTap → DaHoanThanh / Rut` (rút bắt buộc có `lyDoNghi`); phiên đã có nhật ký/bài nộp thì **không xoá được** (409).
+- **P3.2 / P3.3 nhật ký tuần**: SV nộp theo tuần 1–20 (ngoài khoảng → 422), mỗi tuần 1 bản (trùng → 409). Mentor duyệt kèm điểm 0–10; GV đánh giá tổng hợp sau khi mentor duyệt. Mentor chưa duyệt quá **7 ngày** thì GV được **duyệt thay** (`laDuyetThay = true` + `lyDoDuyetThay`, điểm ghi vào `DanhGiaGiangVien`); chưa đủ 7 ngày → 409. Nhật ký đã duyệt thì không sửa / xoá.
+- **P3.4 lịch nộp**: mỗi đợt 1 lịch / loại (`DeCuong`, `NhatKy`, `BieuMauKy`, `BaoCao`); `hanNop` phải sau `ngayBatDauNop`. **Khoá lịch** (`daKhoa = true`) chuyển bài nộp `Muon` → `Khoa`, chặn nộp tiếp (409), ghi audit `KHOA_DIEM`; mở khoá ghi `MO_HAN`.
+- **P3.5 bài nộp**: `trangThaiNop = DungHan` nếu nộp ≤ `hanNop`, ngược lại `Muon`. Mỗi lần nộp tạo **phiên bản mới** (`phienBan = max + 1`, tính cả bản đã xoá mềm); chỉ bản mới nhất là `laPhienBanHienTai`. Xoá bản hiện tại → bản trước được khôi phục. Chỉ nhận `.pdf/.png/.jpg/.jpeg` ≤ 5MB. Bài đã duyệt không xoá được (409).
+- **P3.6 doanh nghiệp ngoài**: SV nộp tờ trình (mỗi SV 1 tờ trình / đợt, trừ tờ trình bị từ chối). Giáo vụ duyệt → nếu chưa gắn `maDoanhNghiep` thì hệ thống **tự tạo `doanh_nghiep`** từ thông tin tờ trình (bắt buộc MST); MST đã tồn tại thì gắn vào DN đó; từ chối bắt buộc có `lyDoTuChoi` (thiếu → 422).
+- **P3.7 hồ sơ SV**: SV chỉ thao tác trên hồ sơ của mình; Giáo vụ/Admin chỉ **đọc** và **xác minh** chứng chỉ. Chứng chỉ đã xác minh thì không sửa/xoá (409); điểm chứng chỉ `numeric(4,2)` → 100 trả 422, mức độ kỹ năng 0–10 → 11 trả 422. Khai lại kỹ năng đã xoá mềm sẽ **khôi phục** bản ghi cũ thay vì tạo mới.
+- DataScope: SV thấy dữ liệu của mình, mentor thấy phiên mình hướng dẫn, GV thấy phiên mình phụ trách, DN thấy dữ liệu của doanh nghiệp mình; truy cập chéo trả **404**. `LanhDaoKhoa/TrungKhoa/TrungBoMon` xem toàn bộ nhưng không ghi.
+
+### Test Console (UI test bằng chuột)
+
+http://localhost:5080/test — 13 mục, **101 nút**, không cần gõ lệnh:
+
+| Mục | Nội dung |
+|-----|----------|
+| 1–2 | Đăng nhập, token, đổi mật khẩu, refresh, đăng xuất |
+| 3 | Quản lý tài khoản (tạo GV/SV/DN, sửa, khoá, xoá, import, lấy mã hồ sơ) |
+| 4–5 | Case lỗi auth/upload, kiểm tra envelope |
+| 6–8 | Đợt OJT, bài tuyển dụng, ứng tuyển & trừ slot |
+| 9 | **P3.1 phiên thực tập** — tạo / sửa / chi tiết / đổi trạng thái / rút / xoá |
+| 10 | **P3.2–P3.3 nhật ký tuần** — nộp, sửa, mentor duyệt, GV đánh giá, GV duyệt thay |
+| 11 | **P3.4–P3.5 lịch & bài nộp** — tạo lịch, khoá/mở khoá, nộp nhiều phiên bản, duyệt, xoá |
+| 12 | **P3.6 tờ trình DN ngoài** — nộp, duyệt (tự tạo DN), từ chối |
+| 13 | **P3.7 hồ sơ SV** — chứng chỉ (xác minh), kỹ năng, kinh nghiệm |
+
+Gợi ý thứ tự test P3: đăng nhập Admin (mục 1) → mục 3 tạo tài khoản SV/GV/DN mới (ghi lại email/mật khẩu) → đổi mật khẩu lần đầu → mục 9 lấy mã hồ sơ + tạo phiên → đăng nhập SV nộp nhật ký (mục 10) và bài (mục 11) → mentor duyệt → GV đánh giá/duyệt bài → mục 12 nộp + duyệt tờ trình → mục 13 hồ sơ SV.
 
 ## Nhánh Git
 

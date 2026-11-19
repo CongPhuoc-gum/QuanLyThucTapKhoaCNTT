@@ -27,6 +27,16 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus => Set<YeuCauNgoaiNgu>();
     public DbSet<HoSoUngTuyen> HoSoUngTuyens => Set<HoSoUngTuyen>();
 
+    // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
+    public DbSet<PhienOjt> PhienOjts => Set<PhienOjt>();
+    public DbSet<NhatKyTuan> NhatKyTuans => Set<NhatKyTuan>();
+    public DbSet<LichBaoCao> LichBaoCaos => Set<LichBaoCao>();
+    public DbSet<BaiNop> BaiNops => Set<BaiNop>();
+    public DbSet<ToTrinhDoanhNghiepNgoai> ToTrinhDoanhNghiepNgoais => Set<ToTrinhDoanhNghiepNgoai>();
+    public DbSet<ChungChiNgoaiNgu> ChungChiNgoaiNgus => Set<ChungChiNgoaiNgu>();
+    public DbSet<KyNang> KyNangs => Set<KyNang>();
+    public DbSet<KinhNghiem> KinhNghiems => Set<KinhNghiem>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -345,6 +355,236 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaBai);
             e.HasOne(x => x.SinhVien).WithMany()
                 .HasForeignKey(x => x.MaSinhVien);
+        });
+
+        // -------------------------------------------------------------------
+        // P3 — phiên thực tập, nhật ký tuần, lịch & bài nộp, DN ngoài, hồ sơ SV
+        // -------------------------------------------------------------------
+        b.Entity<PhienOjt>(e =>
+        {
+            e.ToTable("phien_ojt");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_phien").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaDoanhNghiep).HasColumnName("ma_doanh_nghiep").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaNhanVien).HasColumnName("ma_nhan_vien").HasColumnType("char(36)");
+            e.Property(x => x.MaGiangVien).HasColumnName("ma_giang_vien").HasColumnType("char(36)");
+            e.Property(x => x.MaHoSoUngTuyen).HasColumnName("ma_ho_so_ung_tuyen").HasColumnType("char(36)");
+            e.Property(x => x.ViTriThucTap).HasColumnName("vi_tri_thuc_tap").HasMaxLength(100);
+            e.Property(x => x.NgayBatDau).HasColumnName("ngay_bat_dau");
+            e.Property(x => x.NgayKetThuc).HasColumnName("ngay_ket_thuc");
+            e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();
+            e.Property(x => x.LyDoNghi).HasColumnName("ly_do_nghi").HasMaxLength(500);
+            e.Property(x => x.NgayNghi).HasColumnName("ngay_nghi");
+            e.Property(x => x.NguoiXacNhan).HasColumnName("nguoi_xac_nhan").HasColumnType("char(36)");
+            e.Property(x => x.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            // Ràng buộc DB là UNIQUE toàn phần (không lọc da_xoa)
+            e.HasIndex(x => new { x.MaSinhVien, x.MaDot }).IsUnique();
+
+            e.HasOne(x => x.DotOjt).WithMany()
+                .HasForeignKey(x => x.MaDot).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.DoanhNghiep).WithMany()
+                .HasForeignKey(x => x.MaDoanhNghiep).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.NhanVien).WithMany()
+                .HasForeignKey(x => x.MaNhanVien);
+            e.HasOne(x => x.GiangVien).WithMany()
+                .HasForeignKey(x => x.MaGiangVien);
+            e.HasOne<HoSoUngTuyen>().WithMany()
+                .HasForeignKey(x => x.MaHoSoUngTuyen);
+        });
+
+        b.Entity<NhatKyTuan>(e =>
+        {
+            e.ToTable("nhat_ky_tuan");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_nhat_ky").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaPhien).HasColumnName("ma_phien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.Tuan).HasColumnName("tuan").IsRequired();
+            e.Property(x => x.NgayNop).HasColumnName("ngay_nop");
+            e.Property(x => x.NoiDungCongViec).HasColumnName("noi_dung_cong_viec").HasMaxLength(2000);
+            e.Property(x => x.ThanhTichDuoc).HasColumnName("thanh_tich_duoc_duoc").HasMaxLength(1000);
+            e.Property(x => x.VanDeKhoKhan).HasColumnName("van_de_kho_khan").HasMaxLength(1000);
+            e.Property(x => x.KeHoachTuanSau).HasColumnName("ke_hoach_tuan_sau").HasMaxLength(1000);
+            e.Property(x => x.UrlFileKy).HasColumnName("url_file_ky").HasMaxLength(255);
+            e.Property(x => x.TrangThaiDuyet).HasColumnName("trang_thai_duyet").HasMaxLength(20).IsRequired();
+            e.Property(x => x.NguoiDuyet).HasColumnName("nguoi_duyet").HasColumnType("char(36)");
+            e.Property(x => x.NgayDuyet).HasColumnName("ngay_duyet");
+            e.Property(x => x.DanhGiaMentor).HasColumnName("danh_gia_mentor");
+            e.Property(x => x.NhanXetMentor).HasColumnName("nhan_xet_mentor").HasMaxLength(500);
+            e.Property(x => x.DanhGiaGiangVien).HasColumnName("danh_gia_giang_vien");
+            e.Property(x => x.NhanXetGiangVien).HasColumnName("nhan_xet_giang_vien").HasMaxLength(500);
+            e.Property(x => x.LaDuyetThay).HasColumnName("la_duyet_thay");
+            e.Property(x => x.LyDoDuyetThay).HasColumnName("ly_do_duyet_thay").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.MaPhien, x.Tuan }).IsUnique();
+
+            e.HasOne(x => x.PhienOjt).WithMany()
+                .HasForeignKey(x => x.MaPhien).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<LichBaoCao>(e =>
+        {
+            e.ToTable("lich_bao_cao");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_lich").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.Loai).HasColumnName("loai").HasMaxLength(20).IsRequired();
+            e.Property(x => x.TieuDe).HasColumnName("tieu_de").HasMaxLength(150).IsRequired();
+            e.Property(x => x.MoTa).HasColumnName("mo_ta").HasMaxLength(500);
+            e.Property(x => x.FileMauUrl).HasColumnName("file_mau_url").HasMaxLength(255);
+            e.Property(x => x.NgayBatDauNop).HasColumnName("ngay_bat_dau_nop");
+            e.Property(x => x.HanNop).HasColumnName("han_nop").IsRequired();
+            e.Property(x => x.BatBuoc).HasColumnName("bat_buoc");
+            e.Property(x => x.DaKhoa).HasColumnName("da_khoa");
+            e.Property(x => x.NguoiTao).HasColumnName("nguoi_tao").HasColumnType("char(36)");
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.MaDot, x.Loai }).IsUnique();
+
+            e.HasOne(x => x.DotOjt).WithMany()
+                .HasForeignKey(x => x.MaDot).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<BaiNop>(e =>
+        {
+            e.ToTable("bai_nop");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_bai_nop").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaPhien).HasColumnName("ma_phien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaLich).HasColumnName("ma_lich").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.PhienBan).HasColumnName("phien_ban").IsRequired();
+            e.Property(x => x.LaPhienBanHienTai).HasColumnName("la_phien_ban_hien_tai");
+            e.Property(x => x.TenGocFile).HasColumnName("ten_goc_file").HasMaxLength(150);
+            e.Property(x => x.UrlFile).HasColumnName("url_file").HasMaxLength(255);
+            e.Property(x => x.NgayNop).HasColumnName("ngay_nop").IsRequired();
+            e.Property(x => x.TrangThaiNop).HasColumnName("trang_thai_nop").HasMaxLength(20).IsRequired();
+            e.Property(x => x.TrangThaiDuyet).HasColumnName("trang_thai_duyet").HasMaxLength(20).IsRequired();
+            e.Property(x => x.NguoiDuyet).HasColumnName("nguoi_duyet").HasColumnType("char(36)");
+            e.Property(x => x.NgayDuyet).HasColumnName("ngay_duyet");
+            e.Property(x => x.NhanXet).HasColumnName("nhan_xet").HasMaxLength(1000);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.MaPhien, x.MaLich, x.PhienBan }).IsUnique();
+
+            e.HasOne(x => x.PhienOjt).WithMany()
+                .HasForeignKey(x => x.MaPhien).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.LichBaoCao).WithMany()
+                .HasForeignKey(x => x.MaLich);
+        });
+
+        b.Entity<ToTrinhDoanhNghiepNgoai>(e =>
+        {
+            e.ToTable("to_trinh_doanh_nghiep_ngoai");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_to_trinh").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.TenDoanhNghiep).HasColumnName("ten_doanh_nghiep").HasMaxLength(150).IsRequired();
+            e.Property(x => x.MaSoThue).HasColumnName("ma_so_thue").HasMaxLength(15);
+            e.Property(x => x.DiaChi).HasColumnName("dia_chi").HasMaxLength(255);
+            e.Property(x => x.LinhVuc).HasColumnName("linh_vuc").HasMaxLength(100);
+            e.Property(x => x.ViTriThucTap).HasColumnName("vi_tri_thuc_tap").HasMaxLength(100);
+            e.Property(x => x.NguoiHuongDan).HasColumnName("nguoi_huong_dan").HasMaxLength(100);
+            e.Property(x => x.ChucVuNguoiHuongDan).HasColumnName("chuc_vu_nguoi_huong_dan").HasMaxLength(100);
+            e.Property(x => x.EmailNguoiHuongDan).HasColumnName("email_nguoi_huong_dan").HasMaxLength(100);
+            e.Property(x => x.SoDienThoaiNguoiHuongDan).HasColumnName("so_dien_thoai_nguoi_huong_dan").HasMaxLength(15);
+            e.Property(x => x.LyDoChon).HasColumnName("ly_do_chon").HasMaxLength(1000);
+            e.Property(x => x.TrangThaiDuyet).HasColumnName("trang_thai_duyet").HasMaxLength(20).IsRequired();
+            e.Property(x => x.NguoiDuyet).HasColumnName("nguoi_duyet").HasColumnType("char(36)");
+            e.Property(x => x.NgayDuyet).HasColumnName("ngay_duyet");
+            e.Property(x => x.GhiChuKiemTra).HasColumnName("ghi_chu_kiem_tra").HasMaxLength(500);
+            e.Property(x => x.MaDoanhNghiep).HasColumnName("ma_doanh_nghiep").HasColumnType("char(36)");
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.DotOjt).WithMany()
+                .HasForeignKey(x => x.MaDot).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.DoanhNghiep).WithMany()
+                .HasForeignKey(x => x.MaDoanhNghiep);
+        });
+
+        b.Entity<ChungChiNgoaiNgu>(e =>
+        {
+            e.ToTable("chung_chi_ngoai_ngu");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_chung_chi").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.TenChungChi).HasColumnName("ten_chung_chi").HasMaxLength(60);
+            e.Property(x => x.NgonNgu).HasColumnName("ngon_ngu").HasMaxLength(20);
+            e.Property(x => x.SoDiem).HasColumnName("so_diem").HasPrecision(4, 2);
+            e.Property(x => x.CapDo).HasColumnName("cap_do").HasMaxLength(20);
+            e.Property(x => x.NgayCap).HasColumnName("ngay_cap");
+            e.Property(x => x.NgayHetHan).HasColumnName("ngay_het_han");
+            e.Property(x => x.NoiCap).HasColumnName("noi_cap").HasMaxLength(100);
+            e.Property(x => x.UrlFileScan).HasColumnName("url_file_scan").HasMaxLength(255);
+            e.Property(x => x.TrangThaiXacMinh).HasColumnName("trang_thai_xac_minh").HasMaxLength(20);
+            e.Property(x => x.NguoiXacMinh).HasColumnName("nguoi_xac_minh").HasColumnType("char(36)");
+            e.Property(x => x.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<KyNang>(e =>
+        {
+            e.ToTable("ky_nang");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_ky_nang").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaDanhMucKyNang).HasColumnName("ma_danh_muc_ky_nang").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MucDo).HasColumnName("muc_do");
+            e.Property(x => x.SoNamKinhNghiem).HasColumnName("so_nam_kinh_nghiem").HasPrecision(3, 1);
+            e.Property(x => x.MoTa).HasColumnName("mo_ta").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.MaSinhVien, x.MaDanhMucKyNang }).IsUnique();
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.DanhMucKyNang).WithMany()
+                .HasForeignKey(x => x.MaDanhMucKyNang);
+        });
+
+        b.Entity<KinhNghiem>(e =>
+        {
+            e.ToTable("kinh_nghiem");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_kinh_nghiem").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.TenCongTy).HasColumnName("ten_cong_ty").HasMaxLength(150);
+            e.Property(x => x.ViTriLamViec).HasColumnName("vi_tri_lam_viec").HasMaxLength(100);
+            e.Property(x => x.LinhVuc).HasColumnName("linh_vuc").HasMaxLength(100);
+            e.Property(x => x.TuNgay).HasColumnName("tu_ngay");
+            e.Property(x => x.DenNgay).HasColumnName("den_ngay");
+            e.Property(x => x.MoTaCongViec).HasColumnName("mo_ta_cong_viec").HasMaxLength(1000);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
         });
 
         ApDungSoftDelete(b);

@@ -469,6 +469,10 @@ public class UserService : IUserService
         NgayTao = n.NgayTao,
         HoSo = new HoSoResponse
         {
+            MaSinhVien = n.SinhVien?.Id,
+            MaGiangVien = n.GiangVien?.Id,
+            MaNhanVien = n.NhanVienDn?.Id,
+            MaGiaoVu = n.GiaoVu?.Id,
             MaSoSinhVien = n.SinhVien?.MaSoSinhVien,
             Lop = n.SinhVien?.Lop,
             Khoa = n.SinhVien?.Khoa,
