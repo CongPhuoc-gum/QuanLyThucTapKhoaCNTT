@@ -224,8 +224,11 @@
         <button class="primary" onclick="doiMatKhau()">Đổi mật khẩu</button>
         <button onclick="doiMatKhauYeu()">Case lỗi: mật khẩu yếu</button>
         <button onclick="doiMatKhauSaiCu()">Case lỗi: sai MK cũ</button>
+        <button onclick="huongDanQuaHan()">Hướng dẫn test quá hạn</button>
       </div>
-      <div class="note">Tài khoản tạo mới có <code>phaiDoiMatKhau = true</code> → bị chặn mọi API trừ đổi mật khẩu (P1.3).</div>
+      <div class="note">Tài khoản tạo mới có <code>phaiDoiMatKhau = true</code> → bị chặn mọi API trừ đổi mật khẩu (P1.3).<br>
+        Hạn đổi mật khẩu lần đầu: <b>7 ngày</b> kể từ <code>ngayCapTaiKhoan</code>. Quá hạn chỉ <b>cảnh báo</b>
+        (<code>quaHanDoiMatKhau</code>, <code>canhBao</code> trong login và <code>/auth/me</code>), <b>không khóa</b> tài khoản.</div>
     </section>
 
     <!-- ============ 3. QUẢN LÝ TÀI KHOẢN ============ -->
@@ -829,10 +832,18 @@ async function dangNhap() {
 
   if (kq.status === 200 && kq.body && kq.body.success) {
     luuDangNhap(kq.body.data);
+    const d = kq.body.data;
+    const thongTinHan = !d.hanDoiMatKhau
+      ? ""
+      : d.canhBao
+        ? "\n⚠ " + d.canhBao
+        : "\nHạn đổi mật khẩu lần đầu: " + d.hanDoiMatKhau +
+          " (còn " + d.soNgayConLaiDoiMatKhau + " ngày)";
     thongBao(
-      "Đăng nhập OK với " + kq.body.data.email + " (" + kq.body.data.vaiTro + ")" +
-      (kq.body.data.phaiDoiMatKhau ? "\nTài khoản này PHẢI ĐỔI MẬT KHẨU trước — mọi API khác sẽ trả 403 (xem mục 2)." : ""),
-      kq.body.data.phaiDoiMatKhau ? "warn" : "ok"
+      "Đăng nhập OK với " + d.email + " (" + d.vaiTro + ")" +
+      (d.phaiDoiMatKhau ? "\nTài khoản này PHẢI ĐỔI MẬT KHẨU trước — mọi API khác sẽ trả 403 (xem mục 2)." : "") +
+      thongTinHan,
+      d.quaHanDoiMatKhau || d.sapHetHanDoiMatKhau ? "warn" : (d.phaiDoiMatKhau ? "warn" : "ok")
     );
   } else {
     xoaToken();
@@ -882,6 +893,20 @@ async function doiMatKhauSaiCu() {
     matKhauCu: "mat-khau-sai-123",
     matKhauMoi: $("mkMoi").value || "MatKhauMoi@2026"
   });
+}
+
+function huongDanQuaHan() {
+  const email = $("email").value.trim() || "sv001@sv.ute.udn.vn";
+  thongBao(
+    "Test quá hạn đổi mật khẩu lần đầu (chỉ cảnh báo, KHÔNG khóa):\n\n" +
+    "1) Lùi ngày cấp tài khoản 10 ngày (PowerShell):\n" +
+    "docker exec -i ojt_pg psql -U postgres -d ojt -c \"UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE - 10 WHERE email = '" + email + "';\"\n\n" +
+    "2) Bấm Đăng nhập lại → xem canhBao / quaHanDoiMatKhau / soNgayConLaiDoiMatKhau.\n" +
+    "3) Bấm GET /me → các field hạn đổi mật khẩu cũng có trong response.\n\n" +
+    "Khôi phục:\n" +
+    "docker exec -i ojt_pg psql -U postgres -d ojt -c \"UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE WHERE email = '" + email + "';\"",
+    "warn"
+  );
 }
 
 /* ---------------- quản lý tài khoản ---------------- */

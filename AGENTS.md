@@ -89,7 +89,9 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 ## 7. Auth & phân quyền
 
 - Đăng nhập: email + mật khẩu (hash BCrypt), JWT access 30' + refresh 7 ngày.
-- Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau`.
+- Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau` (cho phép thêm `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`).
+- **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): quá hạn **chỉ cảnh báo, KHÔNG khoá tài khoản**. Response `login`/`refresh`/`/auth/me` trả `hanDoiMatKhau`, `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao`. Ngày hạn tính theo múi giờ Việt Nam từ `ngay_cap_tai_khoan` (thiếu thì lấy `ngay_tao`).
+- Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Ojt@2026`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
 - Sai ≥5 lần: khóa 15 phút (Redis); ≥10 lần: `trang_thai = TamKhoa`.
 - 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
 - Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
@@ -126,10 +128,15 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 - Swagger mô tả request/response + mã lỗi.
 - Không hard-code URL, màu, text nghiệp vụ trong component.
 
-## 12. Câu hỏi chưa chốt (nên hỏi cô trước khi code P4)
+## 12. Quyết định nghiệp vụ đã chốt
 
-1. Tỉ lệ điểm DN:GV (30/70 hay khác?) → ảnh hưởng `diem_tong_ket`.
-2. Mentor không duyệt nhật ký > 7 ngày → ai duyệt thay?
-3. DN ngoài duyệt xong có tạo tài khoản hệ thống không?
-4. Có cần chức năng rút/ngừng thực tập không?
-5. Gmail cá nhân vào vai trò gì?
+1. **Điểm**: doanh nghiệp chấm điểm quá trình (chỉ là **đề xuất**), **giảng viên quyết định** điểm tổng kết. Trọng số 30/70 (DN/GV trong `dot_ojt`) chỉ là giá trị **mặc định**; GV được sửa/ghi đè `diem_tong_ket` và phải ghi lý do.
+2. **Mật khẩu ban đầu**: giống nhau cho mọi tài khoản (`Ojt@2026`), không sinh ngẫu nhiên theo email.
+3. Mentor không duyệt nhật ký > 7 ngày → **giảng viên duyệt thay** (`la_duyet_thay`, `ly_do_duyet_thay`).
+4. DN ngoài: duyệt tờ trình thì **tự tạo `doanh_nghiep`** từ thông tin tờ trình (bắt buộc MST); chưa tạo tài khoản đăng nhập cho DN ngoài.
+5. Rút/ngừng thực tập: **đã có** (P3.1, trạng thái `Rut` + bắt buộc `ly_do_nghi`).
+6. Gmail cá nhân: dùng cho vai trò `NhanVienDN` (mentor doanh nghiệp), không giới hạn domain.
+7. Hạn đổi mật khẩu lần đầu **7 ngày**: quá hạn **chỉ cảnh báo, không khoá** tài khoản (đã code P1.9).
+
+### Còn treo
+- Có cần tạo tài khoản đăng nhập cho doanh nghiệp ngoài sau khi duyệt tờ trình không?
