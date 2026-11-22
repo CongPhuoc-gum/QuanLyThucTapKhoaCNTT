@@ -199,7 +199,7 @@ CREATE TEMP TABLE _test_users ON COMMIT DROP AS
 SELECT ma_nguoi_dung FROM nguoi_dung
 WHERE email LIKE 'svimp%' OR email LIKE 'gvtest%' OR email LIKE 'svlock%'
    OR email LIKE 'dnp2%' OR email LIKE 'svp2%' OR email LIKE 'gvp3%'
-   OR email LIKE 'da-xoa-%';
+   OR email LIKE 'gvp4%' OR email LIKE 'da-xoa-%';
 
 CREATE TEMP TABLE _test_dots ON COMMIT DROP AS
 SELECT ma_dot FROM dot_ojt WHERE hoc_ky = 'HK9' AND nam_hoc = '2099-2100';
@@ -224,7 +224,15 @@ UNION SELECT ma_chung_chi::text FROM chung_chi_ngoai_ngu WHERE ma_sinh_vien IN
 UNION SELECT ma_ky_nang::text FROM ky_nang WHERE ma_sinh_vien IN
     (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users))
 UNION SELECT ma_kinh_nghiem::text FROM kinh_nghiem WHERE ma_sinh_vien IN
-    (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users));
+    (SELECT ma_sinh_vien FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users))
+UNION SELECT ma_danh_gia::text FROM danh_gia_thuc_tap WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots))
+UNION SELECT ma_danh_gia::text FROM danh_gia_san_pham WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots))
+UNION SELECT ma_diem::text FROM diem_tong_ket WHERE ma_dot IN (SELECT ma_dot FROM _test_dots)
+UNION SELECT ma_bo_rubric::text FROM bo_rubric WHERE ma_dot IN (SELECT ma_dot FROM _test_dots)
+UNION SELECT ma_tieu_chi::text FROM tieu_chi_rubric WHERE ma_bo_rubric IN
+    (SELECT ma_bo_rubric FROM bo_rubric WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
 
 DELETE FROM nhat_ky_he_thong
 WHERE ma_ban_ghi IN (SELECT ma_nguoi_dung::text FROM _test_users)
@@ -237,6 +245,16 @@ DELETE FROM lan_import WHERE ten_file = 'api-import';
 
 -- P3: xoá con trước cha theo đúng thứ tự khoá ngoại
 -- (bai_nop.ma_lich -> lich_bao_cao KHÔNG cascade, phien_ojt.ma_ho_so_ung_tuyen KHÔNG cascade)
+-- P4: phiếu chấm & điểm tổng kết tham chiếu phien_ojt / dot_ojt
+DELETE FROM danh_gia_thuc_tap WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM danh_gia_san_pham WHERE ma_phien IN
+    (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM diem_tong_ket WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
+DELETE FROM tieu_chi_rubric WHERE ma_bo_rubric IN
+    (SELECT ma_bo_rubric FROM bo_rubric WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM bo_rubric WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
+
 DELETE FROM bai_nop WHERE ma_phien IN
     (SELECT ma_phien FROM phien_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
 DELETE FROM nhat_ky_tuan WHERE ma_phien IN
@@ -1155,6 +1173,418 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
 
     $xoaKinhNghiem = Invoke-Api -Method DELETE -Path "/api/v1/ho-so-sinh-vien/kinh-nghiem/$maKinhNghiem" -Token $svP2Token
     Test-Case -Name 'P3: xoa mem kinh nghiem' -Expected 200 -Actual $xoaKinhNghiem.Status
+
+    # -----------------------------------------------------------------------
+    # 11. P4 — rubric & chấm điểm
+    # -----------------------------------------------------------------------
+    Write-Section '11. P4 - rubric, cham diem, chot/khoa diem, dashboard & CSV'
+
+    # Tài khoản giảng viên thứ 2 (không phụ trách phiên) để kiểm tra DataScope
+    $EmailGvP4 = 'gvp4@gv.ute.udn.vn'
+    $taoGvP4 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen  = 'Giang Vien P4'
+        email  = $EmailGvP4
+        vaiTro = 'GiangVien'
+        hoSo   = @{ maSoGiangVien = 'GVP4001'; boMon = 'CNPM'; soSinhVienToiDa = 10 }
+    }
+    Test-Case -Name 'P4: tao tai khoan giang vien P4' -Expected 201 -Actual $taoGvP4.Status
+
+    $gvP4Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP4; matKhau = 'Ojt@2026' }
+    $gvP4DoiMk = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP4Login1.Content.data.accessToken -Body @{
+        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiangVienP4@2026'
+    }
+    Test-Case -Name 'P4: GV P4 doi mat khau lan dau' -Expected 200 -Actual $gvP4DoiMk.Status
+
+    $gvP4Login2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP4; matKhau = 'GiangVienP4@2026' }
+    $gvP4Token = $gvP4Login2.Content.data.accessToken
+    $maGiangVienP4 = Get-SqlScalar "SELECT ma_giang_vien FROM giang_vien WHERE ma_so_giang_vien = 'GVP4001';"
+    Test-Truthy -Name 'P4: tim duoc ma giang vien P4' -Actual $maGiangVienP4
+
+    # --- P4.1 bộ rubric ---
+    $dsRubric = Invoke-Api -Method GET -Path "/api/v1/rubrics?maDot=$maDotTest" -Token $adminToken
+    Test-Case -Name 'P4: danh sach rubric cua dot' -Expected 200 -Actual $dsRubric.Status
+
+    $rubricSaiTong = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DN'; tenBo = 'Rubric sai tong'
+        tieuChis = @(
+            @{ tenTieuChi = 'A'; trongSo = 50 },
+            @{ tenTieuChi = 'B'; trongSo = 40 }
+        )
+    }
+    Test-Case -Name 'P4: tong trong so 90 -> 422' -Expected 422 -Actual $rubricSaiTong.Status
+
+    $rubricSaiLoai = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'XYZ'; tenBo = 'Rubric sai loai'
+        tieuChis = @(@{ tenTieuChi = 'A'; trongSo = 100 })
+    }
+    Test-Case -Name 'P4: loai rubric khong hop le -> 422' -Expected 422 -Actual $rubricSaiLoai.Status
+
+    $rubricTrungTen = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DN'; tenBo = 'Rubric trung ten'
+        tieuChis = @(
+            @{ tenTieuChi = 'Thai do'; trongSo = 50 },
+            @{ tenTieuChi = ' thai do '; trongSo = 50 }
+        )
+    }
+    Test-Case -Name 'P4: ten tieu chi trung -> 422' -Expected 422 -Actual $rubricTrungTen.Status
+
+    $rubricBangSv = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $svP2Token -Body @{
+        maDot = $maDotTest; loai = 'DN'; tenBo = 'SV tao rubric'
+        tieuChis = @(@{ tenTieuChi = 'A'; trongSo = 100 })
+    }
+    Test-Case -Name 'P4: SV tao rubric -> 403' -Expected 403 -Actual $rubricBangSv.Status
+
+    $rubricBangGv = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $gvP3Token -Body @{
+        maDot = $maDotTest; loai = 'GV'; tenBo = 'GV tao rubric'
+        tieuChis = @(@{ tenTieuChi = 'A'; trongSo = 100 })
+    }
+    Test-Case -Name 'P4: GV tao rubric -> 403' -Expected 403 -Actual $rubricBangGv.Status
+
+    $taoRubricDn = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DN'; tenBo = 'Rubric doanh nghiep P4'
+        tieuChis = @(
+            @{ tenTieuChi = 'Thai do'; trongSo = 30 },
+            @{ tenTieuChi = 'Ky nang'; trongSo = 40 },
+            @{ tenTieuChi = 'Ket qua'; trongSo = 30 }
+        )
+    }
+    Test-Case -Name 'P4: tao rubric DN' -Expected 201 -Actual $taoRubricDn.Status
+    $maBoDn = $taoRubricDn.Content.data.maBoRubric
+    $tcDn = $taoRubricDn.Content.data.tieuChis
+    Test-Case -Name 'P4: rubric DN tong trong so 100' -Expected 100 -Actual $taoRubricDn.Content.data.tongTrongSo
+    Test-Case -Name 'P4: rubric DN co 3 tieu chi' -Expected 3 -Actual $taoRubricDn.Content.data.soTieuChi
+    Test-Case -Name 'P4: rubric DN chua duoc dung' -Expected $false -Actual $taoRubricDn.Content.data.daSuDung
+
+    $chiTietRubric = Invoke-Api -Method GET -Path "/api/v1/rubrics/$maBoDn" -Token $adminToken
+    Test-Case -Name 'P4: chi tiet rubric' -Expected 200 -Actual $chiTietRubric.Status
+    Test-Case -Name 'P4: chi tiet tra du 3 tieu chi' -Expected 3 -Actual $chiTietRubric.Content.data.tieuChis.Count
+
+    $tieuChiVuot = Invoke-Api -Method POST -Path "/api/v1/rubrics/$maBoDn/tieu-chi" -Token $adminToken -Body @{
+        tenTieuChi = 'Tieu chi vuot'; trongSo = 10
+    }
+    Test-Case -Name 'P4: them tieu chi vuot 100 -> 422' -Expected 422 -Actual $tieuChiVuot.Status
+
+    $suaTieuChi = Invoke-Api -Method PUT -Path "/api/v1/rubrics/$maBoDn/tieu-chi/$($tcDn[0].maTieuChi)" -Token $adminToken -Body @{
+        tenTieuChi = 'Thai do (sua)'; trongSo = 30; thuTu = 1
+    }
+    Test-Case -Name 'P4: sua ten tieu chi' -Expected 200 -Actual $suaTieuChi.Status
+
+    $taoRubricGv = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'GV'; tenBo = 'Rubric giang vien P4'
+        tieuChis = @(
+            @{ tenTieuChi = 'Bao cao'; trongSo = 50 },
+            @{ tenTieuChi = 'Bao ve'; trongSo = 50 }
+        )
+    }
+    Test-Case -Name 'P4: tao rubric GV' -Expected 201 -Actual $taoRubricGv.Status
+    $maBoGv = $taoRubricGv.Content.data.maBoRubric
+    $tcGv = $taoRubricGv.Content.data.tieuChis
+
+    $rubricTam = Invoke-Api -Method POST -Path '/api/v1/rubrics' -Token $adminToken -Body @{
+        maDot = $maDotTest; loai = 'DN'; tenBo = 'Rubric tam de xoa'
+        tieuChis = @(@{ tenTieuChi = 'Duy nhat'; trongSo = 100 })
+    }
+    Test-Case -Name 'P4: tao rubric tam' -Expected 201 -Actual $rubricTam.Status
+    $xoaRubricTam = Invoke-Api -Method DELETE -Path "/api/v1/rubrics/$($rubricTam.Content.data.maBoRubric)" -Token $adminToken
+    Test-Case -Name 'P4: xoa rubric chua dung' -Expected 200 -Actual $xoaRubricTam.Status
+
+    # Ngung hoat dong -> khong cham duoc; bat lai -> cham duoc
+    $ngungRubricGv = Invoke-Api -Method PATCH -Path "/api/v1/rubrics/$maBoGv/trang-thai" -Token $adminToken -Body @{ trangThai = 'NgungHoatDong' }
+    Test-Case -Name 'P4: ngung hoat dong rubric GV' -Expected 200 -Actual $ngungRubricGv.Status
+
+    $diemGv50 = @(
+        @{ maTieuChi = $tcGv[0].maTieuChi; diem = 9 },
+        @{ maTieuChi = $tcGv[1].maTieuChi; diem = 9 }
+    )
+    $chamKhiNgung = Invoke-Api -Method POST -Path '/api/v1/danh-gia-san-pham' -Token $gvP3Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50
+    }
+    Test-Case -Name 'P4: cham bang rubric da ngung -> 409' -Expected 409 -Actual $chamKhiNgung.Status
+
+    $batLaiRubricGv = Invoke-Api -Method PATCH -Path "/api/v1/rubrics/$maBoGv/trang-thai" -Token $adminToken -Body @{ trangThai = 'DangHoatDong' }
+    Test-Case -Name 'P4: bat lai rubric GV' -Expected 200 -Actual $batLaiRubricGv.Status
+
+    # --- P4.2 doanh nghiệp chấm quá trình ---
+    $diemDn79 = @(
+        @{ maTieuChi = $tcDn[0].maTieuChi; diem = 8 },
+        @{ maTieuChi = $tcDn[1].maTieuChi; diem = 7 },
+        @{ maTieuChi = $tcDn[2].maTieuChi; diem = 9 }
+    )
+    $diemDn80 = @(
+        @{ maTieuChi = $tcDn[0].maTieuChi; diem = 8 },
+        @{ maTieuChi = $tcDn[1].maTieuChi; diem = 8 },
+        @{ maTieuChi = $tcDn[2].maTieuChi; diem = 8 }
+    )
+
+    $chamThieu = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn; diemChiTiet = @(@{ maTieuChi = $tcDn[0].maTieuChi; diem = 8 })
+    }
+    Test-Case -Name 'P4: cham thieu tieu chi -> 422' -Expected 422 -Actual $chamThieu.Status
+
+    $chamVuotDiem = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn
+        diemChiTiet = @(
+            @{ maTieuChi = $tcDn[0].maTieuChi; diem = 11 },
+            @{ maTieuChi = $tcDn[1].maTieuChi; diem = 8 },
+            @{ maTieuChi = $tcDn[2].maTieuChi; diem = 8 }
+        )
+    }
+    Test-Case -Name 'P4: diem tieu chi > 10 -> 422' -Expected 422 -Actual $chamVuotDiem.Status
+
+    $chamSaiLoai = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50
+    }
+    Test-Case -Name 'P4: cham DN bang rubric GV -> 422' -Expected 422 -Actual $chamSaiLoai.Status
+
+    $chamBangGv = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $gvP3Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: GV cham phieu DN -> 403' -Expected 403 -Actual $chamBangGv.Status
+
+    $chamBangSv = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $svP2Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: SV cham phieu DN -> 403' -Expected 403 -Actual $chamBangSv.Status
+
+    $chamPhienSai = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = '11111111-0000-0000-0000-000000000000'; maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: cham phien khong ton tai -> 404' -Expected 404 -Actual $chamPhienSai.Status
+
+    $chamDn = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn; diemChiTiet = $diemDn79; nhanXet = 'Sinh vien tich cuc'
+    }
+    Test-Case -Name 'P4: DN cham diem thuc tap' -Expected 201 -Actual $chamDn.Status
+    $maDanhGiaDn = $chamDn.Content.data.maDanhGia
+    Test-Case -Name 'P4: diem DN = 79' -Expected 79 -Actual $chamDn.Content.data.diemTong
+    Test-Case -Name 'P4: phieu DN DaCham' -Expected 'DaCham' -Actual $chamDn.Content.data.trangThai
+    Test-Case -Name 'P4: phieu DN luu chi tiet 3 tieu chi' -Expected 3 -Actual $chamDn.Content.data.diemChiTiet.Count
+
+    $chamDnLan2 = Invoke-Api -Method POST -Path '/api/v1/danh-gia-thuc-tap' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: cham DN lan 2 -> 409' -Expected 409 -Actual $chamDnLan2.Status
+
+    $suaDn = Invoke-Api -Method PUT -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn" -Token $dnToken -Body @{
+        maBoRubric = $maBoDn; diemChiTiet = $diemDn80; nhanXet = 'Cap nhat diem'
+    }
+    Test-Case -Name 'P4: DN sua diem truoc xac nhan' -Expected 200 -Actual $suaDn.Status
+    Test-Case -Name 'P4: diem DN sau sua = 80' -Expected 80 -Actual $suaDn.Content.data.diemTong
+
+    $xemPhieuBangGvKhac = Invoke-Api -Method GET -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn" -Token $gvP4Token
+    Test-Case -Name 'P4: GV khac xem phieu DN -> 404' -Expected 404 -Actual $xemPhieuBangGvKhac.Status
+
+    $dsPhieuGvKhac = Invoke-Api -Method GET -Path '/api/v1/danh-gia-thuc-tap' -Token $gvP4Token
+    Test-Case -Name 'P4: DataScope GV khac thay 0 phieu' -Expected 0 -Actual $dsPhieuGvKhac.Content.data.totalItems
+
+    $xacNhanBangGv = Invoke-Api -Method PATCH -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn/xac-nhan" -Token $gvP3Token -Body @{ xacNhan = $true }
+    Test-Case -Name 'P4: GV xac nhan phieu DN -> 403' -Expected 403 -Actual $xacNhanBangGv.Status
+
+    $xacNhanDn = Invoke-Api -Method PATCH -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn/xac-nhan" -Token $adminToken -Body @{
+        xacNhan = $true; ghiChu = 'Da kiem tra'
+    }
+    Test-Case -Name 'P4: giao vu xac nhan phieu DN' -Expected 200 -Actual $xacNhanDn.Status
+    Test-Case -Name 'P4: phieu DN DaXacNhan' -Expected 'DaXacNhan' -Actual $xacNhanDn.Content.data.trangThai
+
+    $suaSauXacNhan = Invoke-Api -Method PUT -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn" -Token $dnToken -Body @{
+        maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: sua phieu da xac nhan -> 409' -Expected 409 -Actual $suaSauXacNhan.Status
+
+    $xoaPhieuDaXacNhan = Invoke-Api -Method DELETE -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn" -Token $adminToken
+    Test-Case -Name 'P4: xoa phieu da xac nhan -> 409' -Expected 409 -Actual $xoaPhieuDaXacNhan.Status
+
+    $boXacNhan = Invoke-Api -Method PATCH -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn/xac-nhan" -Token $adminToken -Body @{
+        xacNhan = $false; ghiChu = 'Cho sua lai'
+    }
+    Test-Case -Name 'P4: bo xac nhan phieu DN' -Expected 200 -Actual $boXacNhan.Status
+    Test-Case -Name 'P4: phieu DN quay lai DaCham' -Expected 'DaCham' -Actual $boXacNhan.Content.data.trangThai
+
+    $xacNhanLaiDn = Invoke-Api -Method PATCH -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn/xac-nhan" -Token $adminToken -Body @{ xacNhan = $true }
+    Test-Case -Name 'P4: xac nhan lai phieu DN' -Expected 200 -Actual $xacNhanLaiDn.Status
+
+    # --- P4.3 giảng viên chấm sản phẩm ---
+    $chamSpGvKhac = Invoke-Api -Method POST -Path '/api/v1/danh-gia-san-pham' -Token $gvP4Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50
+    }
+    Test-Case -Name 'P4: GV khong phu trach cham san pham -> 404' -Expected 404 -Actual $chamSpGvKhac.Status
+
+    $chamSpMentor = Invoke-Api -Method POST -Path '/api/v1/danh-gia-san-pham' -Token $dnToken -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50
+    }
+    Test-Case -Name 'P4: mentor cham san pham -> 403' -Expected 403 -Actual $chamSpMentor.Status
+
+    $chamSp = Invoke-Api -Method POST -Path '/api/v1/danh-gia-san-pham' -Token $gvP3Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50; nhanXet = 'San pham tot'
+    }
+    Test-Case -Name 'P4: GV cham diem san pham' -Expected 201 -Actual $chamSp.Status
+    $maDanhGiaSp = $chamSp.Content.data.maDanhGia
+    Test-Case -Name 'P4: diem san pham = 90' -Expected 90 -Actual $chamSp.Content.data.diemTong
+    Test-Case -Name 'P4: phieu GV DaCham' -Expected 'DaCham' -Actual $chamSp.Content.data.trangThai
+
+    $chamSpLan2 = Invoke-Api -Method POST -Path '/api/v1/danh-gia-san-pham' -Token $gvP3Token -Body @{
+        maPhien = $maPhien; maBoRubric = $maBoGv; diemChiTiet = $diemGv50
+    }
+    Test-Case -Name 'P4: cham san pham lan 2 -> 409' -Expected 409 -Actual $chamSpLan2.Status
+
+    $suaRubricDaDung = Invoke-Api -Method PUT -Path "/api/v1/rubrics/$maBoDn" -Token $adminToken -Body @{ tenBo = 'Doi ten rubric da dung' }
+    Test-Case -Name 'P4: sua rubric da dung -> 409' -Expected 409 -Actual $suaRubricDaDung.Status
+
+    $xoaRubricDaDung = Invoke-Api -Method DELETE -Path "/api/v1/rubrics/$maBoDn" -Token $adminToken
+    Test-Case -Name 'P4: xoa rubric da dung -> 409' -Expected 409 -Actual $xoaRubricDaDung.Status
+
+    # --- P4.4 chốt điểm tổng kết ---
+    $phienChuaCham = Invoke-Api -Method POST -Path '/api/v1/phien-ojt' -Token $adminToken -Body @{
+        maDot = $maDotTest
+        maSinhVien = 'aaaaaaaa-0000-0000-0000-000000000001'
+        maDoanhNghiep = $MaDoanhNghiepSeed
+        maGiangVien = $maGiangVienP3
+        viTriThucTap = 'Chua cham diem'
+    }
+    Test-Case -Name 'P4: tao phien thu 2 chua cham' -Expected 201 -Actual $phienChuaCham.Status
+    $maPhien2 = $phienChuaCham.Content.data.maPhien
+
+    $chotThieu = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $gvP3Token -Body @{ maPhien = $maPhien2 }
+    Test-Case -Name 'P4: chot khi thieu phieu cham -> 409' -Expected 409 -Actual $chotThieu.Status
+
+    $chotBangSv = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $svP2Token -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: SV chot diem -> 403' -Expected 403 -Actual $chotBangSv.Status
+
+    $chotBangMentor = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $dnToken -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: mentor chot diem -> 403' -Expected 403 -Actual $chotBangMentor.Status
+
+    $chotBangGvKhac = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $gvP4Token -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: GV khong phu trach chot -> 404' -Expected 404 -Actual $chotBangGvKhac.Status
+
+    $chot = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $gvP3Token -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: GV phu trach chot diem' -Expected 201 -Actual $chot.Status
+    $maDiem = $chot.Content.data.maDiem
+    Test-Case -Name 'P4: diem tu dong 30/70 = 87' -Expected 87 -Actual $chot.Content.data.diemTongTuDong
+    Test-Case -Name 'P4: diem cuoi cung = 87' -Expected 87 -Actual $chot.Content.data.diemCuoiCung
+    Test-Case -Name 'P4: xep loai A' -Expected 'A' -Actual $chot.Content.data.xepLoai
+    Test-Case -Name 'P4: diem chua khoa' -Expected 'ChuaKhoa' -Actual $chot.Content.data.trangThaiKhoa
+
+    $chotLai = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $gvP3Token -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: chot lai khi chua khoa' -Expected 201 -Actual $chotLai.Status
+    Test-Case -Name 'P4: chot lai van 87 diem' -Expected 87 -Actual $chotLai.Content.data.diemCuoiCung
+
+    # --- P4.5 giảng viên ghi đè điểm ---
+    $dieuChinhThieuLyDo = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/dieu-chinh" -Token $gvP3Token -Body @{
+        diemTongDieuChinh = 65
+    }
+    Test-Case -Name 'P4: dieu chinh thieu ly do -> 422' -Expected 422 -Actual $dieuChinhThieuLyDo.Status
+
+    $dieuChinhVuot = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/dieu-chinh" -Token $gvP3Token -Body @{
+        diemTongDieuChinh = 120; lyDoSuaDiem = 'Vuot thang'
+    }
+    Test-Case -Name 'P4: dieu chinh > 100 -> 422' -Expected 422 -Actual $dieuChinhVuot.Status
+
+    $dieuChinh = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/dieu-chinh" -Token $gvP3Token -Body @{
+        diemTongDieuChinh = 65; lyDoSuaDiem = 'Sinh vien vi pham noi quy'
+    }
+    Test-Case -Name 'P4: GV ghi de diem' -Expected 200 -Actual $dieuChinh.Status
+    Test-Case -Name 'P4: diem cuoi cung theo ghi de = 65' -Expected 65 -Actual $dieuChinh.Content.data.diemCuoiCung
+    Test-Case -Name 'P4: xep loai C sau ghi de' -Expected 'C' -Actual $dieuChinh.Content.data.xepLoai
+
+    $boDieuChinh = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/dieu-chinh" -Token $gvP3Token -Body @{}
+    Test-Case -Name 'P4: bo dieu chinh diem' -Expected 200 -Actual $boDieuChinh.Status
+    Test-Case -Name 'P4: bo dieu chinh quay ve 87' -Expected 87 -Actual $boDieuChinh.Content.data.diemCuoiCung
+
+    # --- P4.6 công bố: SV chỉ thấy điểm sau khi khóa ---
+    $svXemTruocKhoa = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/cua-toi?maDot=$maDotTest" -Token $svP2Token
+    Test-Case -Name 'P4: SV xem diem truoc khi khoa -> 404' -Expected 404 -Actual $svXemTruocKhoa.Status
+
+    $xemDiemBangGvKhac = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/$maDiem" -Token $gvP4Token
+    Test-Case -Name 'P4: GV khac xem diem -> 404' -Expected 404 -Actual $xemDiemBangGvKhac.Status
+
+    $khoaBangGv = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/khoa" -Token $gvP3Token -Body @{ ghiChu = 'GV tu khoa' }
+    Test-Case -Name 'P4: GV khoa diem -> 403' -Expected 403 -Actual $khoaBangGv.Status
+
+    $khoa = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/khoa" -Token $adminToken -Body @{ ghiChu = 'Cong bo dot test' }
+    Test-Case -Name 'P4: giao vu khoa/cong bo diem' -Expected 200 -Actual $khoa.Status
+    Test-Case -Name 'P4: diem DaKhoa' -Expected 'DaKhoa' -Actual $khoa.Content.data.trangThaiKhoa
+    Test-Truthy -Name 'P4: co ngay khoa' -Actual $khoa.Content.data.ngayKhoa
+
+    $khoaLan2 = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/khoa" -Token $adminToken -Body @{}
+    Test-Case -Name 'P4: khoa lan 2 -> 409' -Expected 409 -Actual $khoaLan2.Status
+
+    $svXemSauKhoa = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/cua-toi?maDot=$maDotTest" -Token $svP2Token
+    Test-Case -Name 'P4: SV xem diem sau khi khoa' -Expected 200 -Actual $svXemSauKhoa.Status
+    Test-Case -Name 'P4: SV thay diem 87' -Expected 87 -Actual $svXemSauKhoa.Content.data.diemCuoiCung
+    Test-Case -Name 'P4: SV thay xep loai A' -Expected 'A' -Actual $svXemSauKhoa.Content.data.xepLoai
+
+    $svDsDiem = Invoke-Api -Method GET -Path '/api/v1/diem-tong-ket' -Token $svP2Token
+    Test-Case -Name 'P4: SV chi thay 1 diem da khoa' -Expected 1 -Actual $svDsDiem.Content.data.totalItems
+
+    $suaDnSauKhoa = Invoke-Api -Method PUT -Path "/api/v1/danh-gia-thuc-tap/$maDanhGiaDn" -Token $dnToken -Body @{
+        maBoRubric = $maBoDn; diemChiTiet = $diemDn79
+    }
+    Test-Case -Name 'P4: sua phieu DN sau khi khoa -> 409' -Expected 409 -Actual $suaDnSauKhoa.Status
+
+    $dieuChinhSauKhoa = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/dieu-chinh" -Token $gvP3Token -Body @{
+        diemTongDieuChinh = 70; lyDoSuaDiem = 'Sau khoa'
+    }
+    Test-Case -Name 'P4: dieu chinh sau khi khoa -> 409' -Expected 409 -Actual $dieuChinhSauKhoa.Status
+
+    $chotLaiSauKhoa = Invoke-Api -Method POST -Path '/api/v1/diem-tong-ket/chot' -Token $gvP3Token -Body @{ maPhien = $maPhien }
+    Test-Case -Name 'P4: chot lai sau khi khoa -> 409' -Expected 409 -Actual $chotLaiSauKhoa.Status
+
+    $moKhoaBangGv = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/mo-khoa" -Token $gvP3Token -Body @{ ghiChu = 'GV mo khoa' }
+    Test-Case -Name 'P4: GV mo khoa -> 403' -Expected 403 -Actual $moKhoaBangGv.Status
+
+    $moKhoa = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/mo-khoa" -Token $adminToken -Body @{ ghiChu = 'Mo khoa de sua' }
+    Test-Case -Name 'P4: giao vu mo khoa diem' -Expected 200 -Actual $moKhoa.Status
+    Test-Case -Name 'P4: diem quay lai ChuaKhoa' -Expected 'ChuaKhoa' -Actual $moKhoa.Content.data.trangThaiKhoa
+
+    $svXemSauMoKhoa = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/cua-toi?maDot=$maDotTest" -Token $svP2Token
+    Test-Case -Name 'P4: SV khong thay diem sau khi mo khoa -> 404' -Expected 404 -Actual $svXemSauMoKhoa.Status
+
+    $khoaLai = Invoke-Api -Method PATCH -Path "/api/v1/diem-tong-ket/$maDiem/khoa" -Token $adminToken -Body @{ ghiChu = 'Cong bo lai' }
+    Test-Case -Name 'P4: khoa lai diem' -Expected 200 -Actual $khoaLai.Status
+
+    # --- P4.7 dashboard & xuất CSV ---
+    $dashboardKhongToken = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/dashboard?maDot=$maDotTest"
+    Test-Case -Name 'P4: dashboard khong token -> 401' -Expected 401 -Actual $dashboardKhongToken.Status
+
+    $dashboardSv = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/dashboard?maDot=$maDotTest" -Token $svP2Token
+    Test-Case -Name 'P4: SV xem dashboard -> 403' -Expected 403 -Actual $dashboardSv.Status
+
+    $dashboard = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/dashboard?maDot=$maDotTest" -Token $adminToken
+    Test-Case -Name 'P4: dashboard dot' -Expected 200 -Actual $dashboard.Status
+    Test-Case -Name 'P4: dashboard tong SV = 2' -Expected 2 -Actual $dashboard.Content.data.tongSinhVien
+    Test-Case -Name 'P4: dashboard da chot = 1' -Expected 1 -Actual $dashboard.Content.data.daChot
+    Test-Case -Name 'P4: dashboard chua chot = 1' -Expected 1 -Actual $dashboard.Content.data.chuaChot
+    Test-Case -Name 'P4: dashboard diem TB = 87' -Expected 87 -Actual $dashboard.Content.data.diemTrungBinh
+    Test-Case -Name 'P4: dashboard so dat = 1' -Expected 1 -Actual $dashboard.Content.data.soDat
+    Test-Case -Name 'P4: dashboard ty le dat = 100' -Expected 100 -Actual $dashboard.Content.data.tyLeDat
+    Test-Case -Name 'P4: dashboard da khoa = 1' -Expected 1 -Actual $dashboard.Content.data.daKhoa
+
+    $dashboardDotSai = Invoke-Api -Method GET -Path '/api/v1/diem-tong-ket/dashboard?maDot=11111111-0000-0000-0000-000000000000' -Token $adminToken
+    Test-Case -Name 'P4: dashboard dot khong ton tai -> 404' -Expected 404 -Actual $dashboardDotSai.Status
+
+    $csvGv = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/xuat-csv?maDot=$maDotTest" -Token $gvP3Token
+    Test-Case -Name 'P4: GV xuat CSV -> 403' -Expected 403 -Actual $csvGv.Status
+
+    $csvSv = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/xuat-csv?maDot=$maDotTest" -Token $svP2Token
+    Test-Case -Name 'P4: SV xuat CSV -> 403' -Expected 403 -Actual $csvSv.Status
+
+    $csvDotSai = Invoke-Api -Method GET -Path '/api/v1/diem-tong-ket/xuat-csv?maDot=11111111-0000-0000-0000-000000000000' -Token $adminToken
+    Test-Case -Name 'P4: CSV dot khong ton tai -> 404' -Expected 404 -Actual $csvDotSai.Status
+
+    $csvResp = Invoke-WebRequest -Uri "$BaseUrl/api/v1/diem-tong-ket/xuat-csv?maDot=$maDotTest" `
+        -Headers @{ Authorization = "Bearer $adminToken" } -UseBasicParsing -TimeoutSec 30
+    Test-Case -Name 'P4: xuat CSV bang giao vu' -Expected 200 -Actual ([int]$csvResp.StatusCode)
+    Test-Truthy -Name 'P4: CSV dung content-type' -Actual ($csvResp.Headers['Content-Type'] -match 'text/csv')
+    Test-Truthy -Name 'P4: CSV co BOM UTF-8' -Actual ($csvResp.Content[0] -eq [char]0xFEFF)
+    Test-Truthy -Name 'P4: CSV co dong tieu de' -Actual ($csvResp.Content -match 'Ma sinh vien')
+    Test-Truthy -Name 'P4: CSV co diem 87.00' -Actual ($csvResp.Content -match '87\.00')
+
+    $dsDiemAdmin = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket?maDot=$maDotTest&xepLoai=A" -Token $adminToken
+    Test-Case -Name 'P4: loc diem theo xep loai A' -Expected 1 -Actual $dsDiemAdmin.Content.data.totalItems
+
+    $chiTietDiem = Invoke-Api -Method GET -Path "/api/v1/diem-tong-ket/$maDiem" -Token $adminToken
+    Test-Case -Name 'P4: chi tiet diem tong ket' -Expected 200 -Actual $chiTietDiem.Status
+    Test-Case -Name 'P4: chi tiet co ten giang vien' -Expected 'Giang Vien P3' -Actual $chiTietDiem.Content.data.tenGiangVien
 
     # --- P3.1 đổi trạng thái phiên (đặt cuối vì rút là trạng thái kết thúc) ---
     $rutThieuLyDo = Invoke-Api -Method PATCH -Path "/api/v1/phien-ojt/$maPhien/trang-thai" -Token $adminToken -Body @{

@@ -20,6 +20,9 @@ using Ojt.Application.Internship.Validators;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Application.Recruitment.Validators;
+using Ojt.Application.Scoring;
+using Ojt.Application.Scoring.Dtos;
+using Ojt.Application.Scoring.Validators;
 using Ojt.Application.Security;
 using Ojt.Application.Users;
 using Ojt.Application.Users.Dtos;
@@ -31,6 +34,7 @@ using Ojt.Infrastructure.Data;
 using Ojt.Infrastructure.Internship;
 using Ojt.Infrastructure.Notifications;
 using Ojt.Infrastructure.Recruitment;
+using Ojt.Infrastructure.Scoring;
 using Ojt.Infrastructure.Security;
 using Ojt.Infrastructure.Users;
 
@@ -144,6 +148,12 @@ builder.Services.AddScoped<IBaiNopService, BaiNopService>();
 builder.Services.AddScoped<IToTrinhDnNgoaiService, ToTrinhDnNgoaiService>();
 builder.Services.AddScoped<IHoSoSinhVienService, HoSoSinhVienService>();
 
+// P4 — rubric & chấm điểm
+builder.Services.AddScoped<IRubricService, RubricService>();
+builder.Services.AddScoped<IDanhGiaThucTapService, DanhGiaThucTapService>();
+builder.Services.AddScoped<IDanhGiaSanPhamService, DanhGiaSanPhamService>();
+builder.Services.AddScoped<IDiemTongKetService, DiemTongKetService>();
+
 // FluentValidation (đăng ký tường minh, không cần package auto-validation)
 builder.Services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
 builder.Services.AddScoped<IValidator<ChangePasswordRequest>, ChangePasswordRequestValidator>();
@@ -185,6 +195,20 @@ builder.Services.AddScoped<IValidator<TaoKyNangRequest>, TaoKyNangRequestValidat
 builder.Services.AddScoped<IValidator<SuaKyNangRequest>, SuaKyNangRequestValidator>();
 builder.Services.AddScoped<IValidator<TaoKinhNghiemRequest>, TaoKinhNghiemRequestValidator>();
 builder.Services.AddScoped<IValidator<SuaKinhNghiemRequest>, SuaKinhNghiemRequestValidator>();
+
+// P4 — validators
+builder.Services.AddScoped<IValidator<TaoBoRubricRequest>, TaoBoRubricRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaBoRubricRequest>, SuaBoRubricRequestValidator>();
+builder.Services.AddScoped<IValidator<DoiTrangThaiBoRubricRequest>, DoiTrangThaiBoRubricRequestValidator>();
+builder.Services.AddScoped<IValidator<TieuChiRubricRequest>, TieuChiRubricRequestValidator>();
+builder.Services.AddScoped<IValidator<ChamDiemRequest>, ChamDiemRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaDiemRequest>, SuaDiemRequestValidator>();
+builder.Services.AddScoped<IValidator<XacNhanDanhGiaRequest>, XacNhanDanhGiaRequestValidator>();
+builder.Services.AddScoped<IValidator<ChotDiemRequest>, ChotDiemRequestValidator>();
+builder.Services.AddScoped<IValidator<DieuChinhDiemRequest>, DieuChinhDiemRequestValidator>();
+builder.Services.AddScoped<IValidator<KhoaDiemRequest>, KhoaDiemRequestValidator>();
+builder.Services.AddScoped<IValidator<DiemTongKetQuery>, DiemTongKetQueryValidator>();
+builder.Services.AddScoped<IValidator<DashboardDiemQuery>, DashboardDiemQueryValidator>();
 
 // ---------------------------------------------------------------------------
 // Authentication / Authorization
