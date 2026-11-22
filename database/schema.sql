@@ -450,6 +450,8 @@ CREATE TABLE diem_tong_ket (
     diem_tong NUMERIC(5,2) GENERATED ALWAYS AS (
         COALESCE(diem_thuc_tap * trong_so_doanh_nghiep / 100.0 + diem_san_pham * trong_so_giang_vien / 100.0, 0)
     ) STORED,
+    -- P4.4: giảng viên quyết định/ghi đè điểm tổng kết (NULL = dùng diem_tong tự động)
+    diem_tong_dieu_chinh NUMERIC(5,2) CHECK (diem_tong_dieu_chinh BETWEEN 0 AND 100),
     xep_loai VARCHAR(2) CHECK (xep_loai IN ('A','B','C','D','F','W','I')),
     trang_thai_khoa VARCHAR(20) NOT NULL DEFAULT 'ChuaKhoa' CHECK (trang_thai_khoa IN ('ChuaKhoa','DaKhoa')),
     nguoi_khoa CHAR(36),

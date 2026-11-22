@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OJT — Test Console (P1 + P2 + P3)</title>
+<title>OJT — Test Console (P1 + P2 + P3 + P4)</title>
 <style>
   :root {
     --bg: #f0f2f5;
@@ -161,7 +161,7 @@
 <div id="toastArea"></div>
 
 <div class="topbar">
-  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2 + P3</span></div>
+  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2 + P3 + P4</span></div>
   <div class="right">
     <span id="baseUrlLabel"></span>
     <span class="api-status"><span class="dot" id="healthDot"></span><span id="healthText">đang kiểm tra…</span></span>
@@ -573,6 +573,172 @@
       </div>
     </section>
 
+    <!-- ============ 14. BỘ RUBRIC ============ -->
+    <section class="card">
+      <h2>14. Bộ rubric chấm điểm (P4.1)</h2>
+
+      <div class="field">
+        <label>Mã bộ rubric</label>
+        <input id="maBoRubric" placeholder="tự điền khi tạo / chọn ở danh sách">
+      </div>
+      <div class="field">
+        <label>Mã tiêu chí</label>
+        <input id="maTieuChiRubric" placeholder="tự điền khi bấm Chi tiết">
+      </div>
+      <div class="field">
+        <label>Loại rubric</label>
+        <select id="p4LoaiRubric">
+          <option value="DN">DN — doanh nghiệp chấm quá trình</option>
+          <option value="GV">GV — giảng viên chấm sản phẩm</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Tên bộ rubric</label>
+        <input id="p4TenBo" value="Rubric P4">
+      </div>
+      <div class="field">
+        <label>Tên tiêu chí / trọng số (%)</label>
+        <input id="p4TenTieuChi" value="Tieu chi moi">
+        <input id="p4TrongSoTieuChi" type="number" min="1" max="100" value="10">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p4RubricTao()">Tạo bộ rubric</button>
+        <button onclick="p4RubricDanhSach()">Danh sách rubric</button>
+        <button onclick="p4RubricChiTiet()">Chi tiết (nạp tiêu chí)</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4RubricSua()">Sửa tên bộ</button>
+        <button onclick="p4RubricDoiTrangThai()">Bật / ngưng bộ</button>
+        <button class="danger" onclick="p4RubricXoa()">Xoá bộ rubric</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4TieuChiThem()">Thêm tiêu chí</button>
+        <button onclick="p4TieuChiSua()">Sửa tiêu chí</button>
+        <button class="danger" onclick="p4TieuChiXoa()">Xoá tiêu chí</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4RubricTongSai()">Case lỗi: tổng trọng số 90 → 422</button>
+        <button onclick="p4RubricLoaiSai()">Case lỗi: loại XYZ → 422</button>
+        <button onclick="p4RubricTrungTieuChi()">Case lỗi: trùng tên tiêu chí → 422</button>
+      </div>
+
+      <div class="note">
+        Tổng trọng số tiêu chí phải đúng <b>100</b>, mỗi tiêu chí 1–100. Bộ rubric
+        <b>đã có phiếu chấm</b> thì không sửa / xoá cấu trúc được nữa (<code>409</code>), chỉ đổi được
+        trạng thái hoạt động / ngưng. Chỉ <b>Giáo vụ / Admin</b> được quản lý rubric.
+        Rubric lấy theo <b>mã đợt ở mục 6</b>.
+      </div>
+    </section>
+
+    <!-- ============ 15. CHẤM ĐIỂM ============ -->
+    <section class="card">
+      <h2>15. Chấm điểm DN / GV (P4.2 / P4.3)</h2>
+
+      <div class="field">
+        <label>Mã phiên (bỏ trống = dùng mã phiên ở mục 9)</label>
+        <input id="maPhienP4" placeholder="dán maPhien nếu muốn chấm phiên khác">
+      </div>
+      <div class="field">
+        <label>Bộ rubric đang chấm (nạp từ mục 14)</label>
+        <input id="p4RubricDangChon" readonly placeholder="bấm Chi tiết (nạp tiêu chí) ở mục 14">
+      </div>
+
+      <div id="p4BangCham" class="note">Chưa nạp tiêu chí — bấm “Chi tiết (nạp tiêu chí)” ở mục 14.</div>
+
+      <div class="btns">
+        <button class="primary" onclick="p4ChamDn()">Chấm DN (mentor)</button>
+        <button class="primary" onclick="p4ChamGv()">Chấm GV (sản phẩm)</button>
+      </div>
+
+      <div class="field">
+        <label>Mã phiếu DN / mã phiếu GV</label>
+        <input id="maDanhGiaDn" placeholder="tự điền sau khi chấm DN">
+        <input id="maDanhGiaGv" placeholder="tự điền sau khi chấm GV">
+      </div>
+      <div class="btns">
+        <button onclick="p4PhieuDnDanhSach()">Danh sách phiếu DN</button>
+        <button onclick="p4PhieuGvDanhSach()">Danh sách phiếu GV</button>
+        <button onclick="p4PhieuDnChiTiet()">Chi tiết phiếu DN</button>
+        <button onclick="p4PhieuGvChiTiet()">Chi tiết phiếu GV</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4PhieuDnSua()">Sửa phiếu DN</button>
+        <button onclick="p4PhieuGvSua()">Sửa phiếu GV</button>
+        <button class="danger" onclick="p4PhieuDnXoa()">Xoá phiếu DN</button>
+        <button class="danger" onclick="p4PhieuGvXoa()">Xoá phiếu GV</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4PhieuDnXacNhan()">Xác nhận phiếu DN</button>
+        <button onclick="p4PhieuDnBoXacNhan()">Bỏ xác nhận phiếu DN</button>
+        <button onclick="p4PhieuGvXacNhan()">Xác nhận phiếu GV</button>
+        <button onclick="p4PhieuGvBoXacNhan()">Bỏ xác nhận phiếu GV</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4ChamThieuTieuChi()">Case lỗi: chấm thiếu tiêu chí → 422</button>
+        <button onclick="p4ChamVuotDiem()">Case lỗi: điểm tiêu chí 11 → 422</button>
+        <button onclick="p4ChamLan2()">Case lỗi: chấm lần 2 → 409</button>
+      </div>
+
+      <div class="note">
+        Mỗi phiên chỉ có <b>1 phiếu DN</b> và <b>1 phiếu GV</b>. Điểm tiêu chí thang 0–10, điểm tổng
+        quy đổi 0–100 theo trọng số. Phiếu đã xác nhận / điểm đã khoá thì không sửa được (<code>409</code>).
+        Mentor chỉ chấm được phiên của doanh nghiệp mình; giảng viên chỉ chấm phiên mình phụ trách
+        (truy cập chéo trả <code>404</code>).
+      </div>
+    </section>
+
+    <!-- ============ 16. ĐIỂM TỔNG KẾT ============ -->
+    <section class="card">
+      <h2>16. Điểm tổng kết &amp; công bố (P4.4 - P4.7)</h2>
+
+      <div class="field">
+        <label>Mã điểm tổng kết</label>
+        <input id="maDiem" placeholder="tự điền sau khi chốt / chọn ở danh sách">
+      </div>
+      <div class="field">
+        <label>Lý do sửa điểm (bắt buộc khi ghi đè)</label>
+        <input id="p4LyDoSuaDiem" value="Sinh vien vi pham noi quy">
+      </div>
+      <div class="field">
+        <label>Điểm ghi đè (0–100)</label>
+        <input id="p4DiemDieuChinh" type="number" min="0" max="100" step="0.25" value="65">
+      </div>
+      <div class="field">
+        <label>Mã đợt (bỏ trống = dùng mã đợt ở mục 6)</label>
+        <input id="maDotDiem" placeholder="bỏ trống = dùng mã đợt ở mục 6">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p4ChotDiem()">Chốt điểm (GV/Admin)</button>
+        <button onclick="p4DieuChinh()">Ghi đè điểm</button>
+        <button onclick="p4BoDieuChinh()">Bỏ ghi đè</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4KhoaDiem()">Khoá / công bố</button>
+        <button onclick="p4MoKhoaDiem()">Mở khoá</button>
+        <button onclick="p4DiemDanhSach()">Danh sách điểm</button>
+        <button onclick="p4XemDiemChiTiet()">Chi tiết điểm</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4SvXemDiem()">SV xem điểm của tôi</button>
+        <button onclick="p4Dashboard()">Dashboard đợt</button>
+        <button onclick="p4XuatCsv()">Xuất CSV (tải file)</button>
+      </div>
+      <div class="btns">
+        <button onclick="p4DieuChinhThieuLyDo()">Case lỗi: ghi đè thiếu lý do → 422</button>
+        <button onclick="p4KhoaLan2()">Case lỗi: khoá lần 2 → 409</button>
+        <button onclick="p4ChotPhienSai()">Case lỗi: chốt phiên không tồn tại → 404</button>
+      </div>
+
+      <div class="note">
+        Điểm tổng tự động = <b>điểm DN × trọng số DN + điểm GV × trọng số GV</b> (mặc định 30/70);
+        giảng viên được <b>ghi đè</b> điểm tổng kết nhưng phải ghi lý do. Sinh viên chỉ thấy điểm khi
+        giáo vụ <b>khoá (công bố)</b>. Xếp loại: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F &lt; 40,
+        W = rút/ngừng, I = chưa đủ điểm.
+      </div>
+    </section>
+
   </aside>
 
   <main>
@@ -609,7 +775,8 @@ const state = {
   vaiTro: null,
   maNguoiDung: null,
   taiKhoanMoi: null,
-  pending: 0
+  pending: 0,
+  p4: { maBo: null, loai: null, trangThai: null, tieuChi: [] }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -1978,6 +2145,578 @@ async function p3KinhNghiemXoa() {
   const ma = batBuoc(giaTri("maKinhNghiem"), "mã kinh nghiệm");
   if (!ma) return;
   await goiApi("DELETE", "/api/v1/ho-so-sinh-vien/kinh-nghiem/" + encodeURIComponent(ma));
+}
+
+/* ------------------------------------------------------------------ */
+/* P4 — rubric, chấm điểm, điểm tổng kết                               */
+/* ------------------------------------------------------------------ */
+function p4MaPhien() {
+  return giaTri("maPhienP4") || giaTri("maPhien");
+}
+
+function p4MaDot() {
+  return giaTri("maDotDiem") || giaTri("maDot");
+}
+
+/** Bộ tiêu chí mẫu để bấm 1 nút là có rubric dùng được ngay. */
+function p4TieuChiMacDinh(loai) {
+  if (loai === "GV") {
+    return [
+      { tenTieuChi: "Bao cao thuc tap", trongSo: 50 },
+      { tenTieuChi: "Bao ve truoc hoi dong", trongSo: 50 }
+    ];
+  }
+  return [
+    { tenTieuChi: "Thai do va ky luat", trongSo: 30 },
+    { tenTieuChi: "Ky nang chuyen mon", trongSo: 40 },
+    { tenTieuChi: "Ket qua cong viec", trongSo: 30 }
+  ];
+}
+
+/** Nạp một bộ rubric vào state + đổ bảng chấm điểm. */
+function p4NapRubric(bo) {
+  state.p4.maBo = bo.maBoRubric;
+  state.p4.loai = bo.loai;
+  state.p4.trangThai = bo.trangThai;
+  state.p4.tieuChi = bo.tieuChis || [];
+
+  $("maBoRubric").value = bo.maBoRubric;
+  $("p4LoaiRubric").value = bo.loai;
+  $("p4TenBo").value = bo.tenBo;
+  $("p4RubricDangChon").value =
+    bo.tenBo + " · " + bo.loai + " · " + state.p4.tieuChi.length + " tiêu chí · " + bo.trangThai;
+
+  if (state.p4.tieuChi.length) {
+    $("maTieuChiRubric").value = state.p4.tieuChi[0].maTieuChi;
+    $("p4TenTieuChi").value = state.p4.tieuChi[0].tenTieuChi;
+    $("p4TrongSoTieuChi").value = state.p4.tieuChi[0].trongSo;
+  }
+
+  p4VeBangCham();
+}
+
+function p4VeBangCham() {
+  const khu = $("p4BangCham");
+  khu.innerHTML = "";
+
+  if (!state.p4.tieuChi || !state.p4.tieuChi.length) {
+    khu.textContent = "Chưa nạp tiêu chí — bấm “Chi tiết (nạp tiêu chí)” ở mục 14.";
+    return;
+  }
+
+  state.p4.tieuChi.forEach((tc) => {
+    const dong = document.createElement("div");
+    dong.className = "field";
+    dong.style.display = "flex";
+    dong.style.alignItems = "center";
+    dong.style.gap = "8px";
+
+    const nhan = document.createElement("label");
+    nhan.style.flex = "1";
+    nhan.style.marginBottom = "0";
+    nhan.textContent = tc.tenTieuChi + " (" + tc.trongSo + "%)";
+
+    const o = document.createElement("input");
+    o.type = "number";
+    o.min = "0";
+    o.max = "10";
+    o.step = "0.5";
+    o.value = "8";
+    o.style.width = "86px";
+    o.className = "p4-diem";
+    o.dataset.maTieuChi = tc.maTieuChi;
+
+    dong.appendChild(nhan);
+    dong.appendChild(o);
+    khu.appendChild(dong);
+  });
+}
+
+function p4DiemChiTiet() {
+  return Array.prototype.map.call(
+    document.querySelectorAll("#p4BangCham .p4-diem"),
+    (o) => ({ maTieuChi: o.dataset.maTieuChi, diem: Number(o.value) })
+  );
+}
+
+/* ------------- P4.1 — bộ rubric ------------- */
+async function p4RubricTao() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt (mục 6)");
+  if (!maDot) return;
+
+  const loai = giaTri("p4LoaiRubric") || "DN";
+  const kq = await goiApi("POST", "/api/v1/rubrics", {
+    maDot: maDot,
+    loai: loai,
+    tenBo: giaTri("p4TenBo") || ("Rubric " + loai),
+    tieuChis: p4TieuChiMacDinh(loai)
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    p4NapRubric(kq.body.data);
+    thongBao("Đã tạo bộ rubric " + loai + " (" + kq.body.data.tongTrongSo + "%).", "ok");
+  }
+}
+
+async function p4RubricDanhSach() {
+  const maDot = giaTri("maDot");
+  let path = "/api/v1/rubrics?page=1&pageSize=50";
+  if (maDot) path += "&maDot=" + encodeURIComponent(maDot);
+
+  const kq = await goiApi("GET", path);
+  if (kq.status !== 200 || !kq.body || !kq.body.success) return;
+
+  const items = kq.body.data.items || [];
+  if (!items.length) {
+    thongBao("Đợt này chưa có bộ rubric nào.", "warn");
+    return;
+  }
+
+  const mongMuon = giaTri("p4LoaiRubric") === "GV" ? "GV" : "DN";
+  const chon = items.find((x) => x.loai === mongMuon) || items[0];
+  $("maBoRubric").value = chon.maBoRubric;
+  thongBao("Có " + items.length + " bộ rubric — bấm “Chi tiết” để nạp tiêu chí.", "ok");
+}
+
+async function p4RubricChiTiet() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+
+  const kq = await goiApi("GET", "/api/v1/rubrics/" + encodeURIComponent(ma));
+  if (kq.status === 200 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4RubricSua() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+
+  const kq = await goiApi("PUT", "/api/v1/rubrics/" + encodeURIComponent(ma), {
+    tenBo: giaTri("p4TenBo") || "Rubric P4",
+    moTa: "Cap nhat tu test console"
+  });
+
+  if (kq.status === 200 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4RubricDoiTrangThai() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+
+  const moi = (state.p4.maBo === ma && state.p4.trangThai === "DangHoatDong")
+    ? "NgungHoatDong"
+    : "DangHoatDong";
+
+  const kq = await goiApi("PATCH", "/api/v1/rubrics/" + encodeURIComponent(ma) + "/trang-thai", {
+    trangThai: moi
+  });
+
+  if (kq.status === 200 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4RubricXoa() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+
+  const kq = await goiApi("DELETE", "/api/v1/rubrics/" + encodeURIComponent(ma));
+  if (kq.status === 200) {
+    state.p4 = { maBo: null, loai: null, trangThai: null, tieuChi: [] };
+    $("p4RubricDangChon").value = "";
+    p4VeBangCham();
+  }
+}
+
+async function p4TieuChiThem() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+
+  const kq = await goiApi("POST", "/api/v1/rubrics/" + encodeURIComponent(ma) + "/tieu-chi", {
+    tenTieuChi: giaTri("p4TenTieuChi") || "Tieu chi moi",
+    trongSo: Number(giaTri("p4TrongSoTieuChi") || 10)
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4TieuChiSua() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+  const maTc = batBuoc(giaTri("maTieuChiRubric"), "mã tiêu chí");
+  if (!maTc) return;
+
+  const kq = await goiApi("PUT",
+    "/api/v1/rubrics/" + encodeURIComponent(ma) + "/tieu-chi/" + encodeURIComponent(maTc),
+    {
+      tenTieuChi: giaTri("p4TenTieuChi") || "Tieu chi moi",
+      trongSo: Number(giaTri("p4TrongSoTieuChi") || 10)
+    });
+
+  if (kq.status === 200 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4TieuChiXoa() {
+  const ma = batBuoc(giaTri("maBoRubric"), "mã bộ rubric");
+  if (!ma) return;
+  const maTc = batBuoc(giaTri("maTieuChiRubric"), "mã tiêu chí");
+  if (!maTc) return;
+
+  const kq = await goiApi("DELETE",
+    "/api/v1/rubrics/" + encodeURIComponent(ma) + "/tieu-chi/" + encodeURIComponent(maTc));
+
+  if (kq.status === 200 && kq.body && kq.body.success) p4NapRubric(kq.body.data);
+}
+
+async function p4RubricTongSai() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt (mục 6)");
+  if (!maDot) return;
+
+  await goiApi("POST", "/api/v1/rubrics", {
+    maDot: maDot,
+    loai: "DN",
+    tenBo: "Rubric tong trong so sai",
+    tieuChis: [
+      { tenTieuChi: "Tieu chi A", trongSo: 50 },
+      { tenTieuChi: "Tieu chi B", trongSo: 40 }
+    ]
+  });
+}
+
+async function p4RubricLoaiSai() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt (mục 6)");
+  if (!maDot) return;
+
+  await goiApi("POST", "/api/v1/rubrics", {
+    maDot: maDot,
+    loai: "XYZ",
+    tenBo: "Rubric loai sai",
+    tieuChis: [{ tenTieuChi: "Tieu chi A", trongSo: 100 }]
+  });
+}
+
+async function p4RubricTrungTieuChi() {
+  const maDot = batBuoc(giaTri("maDot"), "mã đợt (mục 6)");
+  if (!maDot) return;
+
+  await goiApi("POST", "/api/v1/rubrics", {
+    maDot: maDot,
+    loai: "DN",
+    tenBo: "Rubric trung ten tieu chi",
+    tieuChis: [
+      { tenTieuChi: "Thai do", trongSo: 50 },
+      { tenTieuChi: " thai do ", trongSo: 50 }
+    ]
+  });
+}
+
+/* ------------- P4.2 / P4.3 — phiếu chấm ------------- */
+async function p4ChamDn() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  const kq = await goiApi("POST", "/api/v1/danh-gia-thuc-tap", {
+    maPhien: maPhien,
+    maBoRubric: maBoRubric,
+    diemChiTiet: p4DiemChiTiet(),
+    nhanXet: "Danh gia tu test console"
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maDanhGiaDn").value = kq.body.data.maDanhGia;
+    thongBao("Phiếu DN: " + kq.body.data.diemTong + " điểm (" + kq.body.data.trangThai + ").", "ok");
+  }
+}
+
+async function p4ChamGv() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  const kq = await goiApi("POST", "/api/v1/danh-gia-san-pham", {
+    maPhien: maPhien,
+    maBoRubric: maBoRubric,
+    diemChiTiet: p4DiemChiTiet(),
+    nhanXet: "Danh gia san pham tu test console"
+  });
+
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maDanhGiaGv").value = kq.body.data.maDanhGia;
+    thongBao("Phiếu GV: " + kq.body.data.diemTong + " điểm (" + kq.body.data.trangThai + ").", "ok");
+  }
+}
+
+async function p4PhieuDnDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/danh-gia-thuc-tap?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maDanhGiaDn").value = kq.body.data.items[0].maDanhGia;
+  }
+}
+
+async function p4PhieuGvDanhSach() {
+  const kq = await goiApi("GET", "/api/v1/danh-gia-san-pham?page=1&pageSize=20");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maDanhGiaGv").value = kq.body.data.items[0].maDanhGia;
+  }
+}
+
+async function p4PhieuDnChiTiet() {
+  const ma = batBuoc(giaTri("maDanhGiaDn"), "mã phiếu DN");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/danh-gia-thuc-tap/" + encodeURIComponent(ma));
+}
+
+async function p4PhieuGvChiTiet() {
+  const ma = batBuoc(giaTri("maDanhGiaGv"), "mã phiếu GV");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/danh-gia-san-pham/" + encodeURIComponent(ma));
+}
+
+async function p4PhieuDnSua() {
+  const ma = batBuoc(giaTri("maDanhGiaDn"), "mã phiếu DN");
+  if (!ma) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  await goiApi("PUT", "/api/v1/danh-gia-thuc-tap/" + encodeURIComponent(ma), {
+    maBoRubric: maBoRubric,
+    diemChiTiet: p4DiemChiTiet(),
+    nhanXet: "Sua phieu DN tu test console"
+  });
+}
+
+async function p4PhieuGvSua() {
+  const ma = batBuoc(giaTri("maDanhGiaGv"), "mã phiếu GV");
+  if (!ma) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  await goiApi("PUT", "/api/v1/danh-gia-san-pham/" + encodeURIComponent(ma), {
+    maBoRubric: maBoRubric,
+    diemChiTiet: p4DiemChiTiet(),
+    nhanXet: "Sua phieu GV tu test console"
+  });
+}
+
+async function p4PhieuDnXoa() {
+  const ma = batBuoc(giaTri("maDanhGiaDn"), "mã phiếu DN");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/danh-gia-thuc-tap/" + encodeURIComponent(ma));
+}
+
+async function p4PhieuGvXoa() {
+  const ma = batBuoc(giaTri("maDanhGiaGv"), "mã phiếu GV");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/danh-gia-san-pham/" + encodeURIComponent(ma));
+}
+
+async function p4PhieuDnXacNhan(xacNhan) {
+  if (xacNhan === undefined) xacNhan = true;
+  const ma = batBuoc(giaTri("maDanhGiaDn"), "mã phiếu DN");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/danh-gia-thuc-tap/" + encodeURIComponent(ma) + "/xac-nhan", {
+    xacNhan: xacNhan,
+    ghiChu: xacNhan ? "Da kiem tra" : "Cho sua lai"
+  });
+}
+
+function p4PhieuDnBoXacNhan() { return p4PhieuDnXacNhan(false); }
+
+async function p4PhieuGvXacNhan(xacNhan) {
+  if (xacNhan === undefined) xacNhan = true;
+  const ma = batBuoc(giaTri("maDanhGiaGv"), "mã phiếu GV");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/danh-gia-san-pham/" + encodeURIComponent(ma) + "/xac-nhan", {
+    xacNhan: xacNhan,
+    ghiChu: xacNhan ? "Da kiem tra" : "Cho sua lai"
+  });
+}
+
+function p4PhieuGvBoXacNhan() { return p4PhieuGvXacNhan(false); }
+
+async function p4ChamThieuTieuChi() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  const ds = p4DiemChiTiet();
+  await goiApi("POST", "/api/v1/danh-gia-thuc-tap", {
+    maPhien: maPhien,
+    maBoRubric: maBoRubric,
+    diemChiTiet: ds.slice(0, 1)
+  });
+}
+
+async function p4ChamVuotDiem() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  const ds = p4DiemChiTiet();
+  if (!ds.length) {
+    thongBao("Chưa nạp tiêu chí — bấm “Chi tiết” ở mục 14 trước.", "warn");
+    return;
+  }
+  ds[0].diem = 11;
+
+  await goiApi("POST", "/api/v1/danh-gia-thuc-tap", {
+    maPhien: maPhien,
+    maBoRubric: maBoRubric,
+    diemChiTiet: ds
+  });
+}
+
+async function p4ChamLan2() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+  const maBoRubric = batBuoc(giaTri("maBoRubric"), "mã bộ rubric (mục 14)");
+  if (!maBoRubric) return;
+
+  await goiApi("POST", "/api/v1/danh-gia-thuc-tap", {
+    maPhien: maPhien,
+    maBoRubric: maBoRubric,
+    diemChiTiet: p4DiemChiTiet()
+  });
+}
+
+/* ------------- P4.4 - P4.7 — điểm tổng kết ------------- */
+async function p4ChotDiem() {
+  const maPhien = batBuoc(p4MaPhien(), "mã phiên (mục 9)");
+  if (!maPhien) return;
+
+  const kq = await goiApi("POST", "/api/v1/diem-tong-ket/chot", { maPhien: maPhien });
+  if ((kq.status === 201 || kq.status === 200) && kq.body && kq.body.success) {
+    $("maDiem").value = kq.body.data.maDiem;
+    thongBao("Đã chốt điểm: " + kq.body.data.diemCuoiCung + " (" + kq.body.data.xepLoai + ").", "ok");
+  }
+}
+
+async function p4DieuChinh() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/dieu-chinh", {
+    diemTongDieuChinh: Number(giaTri("p4DiemDieuChinh") || 0),
+    lyDoSuaDiem: giaTri("p4LyDoSuaDiem")
+  });
+}
+
+async function p4BoDieuChinh() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/dieu-chinh", {});
+}
+
+async function p4KhoaDiem() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/khoa", {
+    ghiChu: "Cong bo tu test console"
+  });
+}
+
+async function p4MoKhoaDiem() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/mo-khoa", {
+    ghiChu: "Mo khoa tu test console"
+  });
+}
+
+async function p4DiemDanhSach() {
+  const maDot = p4MaDot();
+  let path = "/api/v1/diem-tong-ket?page=1&pageSize=20";
+  if (maDot) path += "&maDot=" + encodeURIComponent(maDot);
+
+  const kq = await goiApi("GET", path);
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maDiem").value = kq.body.data.items[0].maDiem;
+  }
+}
+
+async function p4XemDiemChiTiet() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma));
+}
+
+async function p4SvXemDiem() {
+  const maDot = p4MaDot();
+  let path = "/api/v1/diem-tong-ket/cua-toi";
+  if (maDot) path += "?maDot=" + encodeURIComponent(maDot);
+  await goiApi("GET", path);
+}
+
+async function p4Dashboard() {
+  const maDot = batBuoc(p4MaDot(), "mã đợt (mục 6)");
+  if (!maDot) return;
+  await goiApi("GET", "/api/v1/diem-tong-ket/dashboard?maDot=" + encodeURIComponent(maDot));
+}
+
+async function p4XuatCsv() {
+  const maDot = batBuoc(p4MaDot(), "mã đợt (mục 6)");
+  if (!maDot) return;
+
+  const path = "/api/v1/diem-tong-ket/xuat-csv?maDot=" + encodeURIComponent(maDot);
+  const batDau = performance.now();
+  state.pending++;
+  capNhatTrangThaiCho();
+
+  try {
+    const res = await fetch(path, {
+      headers: { Authorization: "Bearer " + state.token }
+    });
+    const blob = await res.blob();
+
+    hienKetQua("GET", path, res.status, performance.now() - batDau, {
+      success: res.ok,
+      message: res.ok ? "Đã tải file CSV (UTF-8 BOM)." : "Xuất CSV thất bại.",
+      data: {
+        contentType: res.headers.get("Content-Type"),
+        soByte: blob.size
+      }
+    });
+
+    if (res.ok) {
+      const ten = "diem-tong-ket-" + maDot.slice(0, 8) + ".csv";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = ten;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      thongBao("Đã tải " + ten, "ok");
+    }
+  } catch (e) {
+    hienKetQua("GET", path, 0, performance.now() - batDau, "Lỗi kết nối: " + e);
+  } finally {
+    state.pending--;
+    capNhatTrangThaiCho();
+  }
+}
+
+async function p4DieuChinhThieuLyDo() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/dieu-chinh", {
+    diemTongDieuChinh: 70
+  });
+}
+
+async function p4KhoaLan2() {
+  const ma = batBuoc(giaTri("maDiem"), "mã điểm tổng kết");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/diem-tong-ket/" + encodeURIComponent(ma) + "/khoa", {});
+}
+
+async function p4ChotPhienSai() {
+  await goiApi("POST", "/api/v1/diem-tong-ket/chot", {
+    maPhien: "11111111-0000-0000-0000-000000000000"
+  });
 }
 
 /* ------------------------------------------------------------------ */

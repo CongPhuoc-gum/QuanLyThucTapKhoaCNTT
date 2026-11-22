@@ -155,6 +155,80 @@ public static class TrangThaiXacMinhChungChi
     public static readonly string[] TatCa = { ChoXacMinh, DaXacMinh, TuChoi };
 }
 
+/// <summary>Loại bộ rubric (CHECK constraint bảng bo_rubric): DN chấm quá trình, GV chấm sản phẩm.</summary>
+public static class LoaiRubric
+{
+    public const string DoanhNghiep = "DN";
+    public const string GiangVien = "GV";
+
+    public static readonly string[] TatCa = { DoanhNghiep, GiangVien };
+}
+
+/// <summary>Trạng thái bộ rubric (cột không có CHECK constraint nên dùng hằng số nội bộ).</summary>
+public static class TrangThaiBoRubric
+{
+    public const string DangHoatDong = "DangHoatDong";
+    public const string NgungHoatDong = "NgungHoatDong";
+
+    public static readonly string[] TatCa = { DangHoatDong, NgungHoatDong };
+}
+
+/// <summary>Trạng thái phiếu đánh giá (CHECK constraint bảng danh_gia_thuc_tap / danh_gia_san_pham).</summary>
+public static class TrangThaiDanhGia
+{
+    public const string ChuaCham = "ChuaCham";
+    public const string DaCham = "DaCham";
+    public const string DaXacNhan = "DaXacNhan";
+
+    public static readonly string[] TatCa = { ChuaCham, DaCham, DaXacNhan };
+}
+
+/// <summary>Trạng thái khóa điểm tổng kết (CHECK constraint bảng diem_tong_ket).</summary>
+public static class TrangThaiKhoaDiem
+{
+    public const string ChuaKhoa = "ChuaKhoa";
+    public const string DaKhoa = "DaKhoa";
+
+    public static readonly string[] TatCa = { ChuaKhoa, DaKhoa };
+}
+
+/// <summary>
+/// Xếp loại điểm tổng kết (CHECK constraint bảng diem_tong_ket) theo ngưỡng đã chốt P4:
+/// A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F &lt; 40; W = rút/ngừng, I = chưa đủ điểm.
+/// </summary>
+public static class XepLoai
+{
+    public const string A = "A";
+    public const string B = "B";
+    public const string C = "C";
+    public const string D = "D";
+    public const string F = "F";
+    public const string W = "W";
+    public const string I = "I";
+
+    public const decimal NguongA = 85m;
+    public const decimal NguongB = 70m;
+    public const decimal NguongC = 55m;
+    public const decimal NguongD = 40m;
+
+    public static readonly string[] TatCa = { A, B, C, D, F, W, I };
+}
+
+/// <summary>Giới hạn nghiệp vụ P4 (tránh hard-code rải rác trong service).</summary>
+public static class GioiHanP4
+{
+    /// <summary>Điểm mỗi tiêu chí rubric dùng thang 0–10.</summary>
+    public const decimal DiemTieuChiNhoNhat = 0m;
+    public const decimal DiemTieuChiLonNhat = 10m;
+
+    /// <summary>Tổng trọng số các tiêu chí trong một bộ rubric phải bằng 100.</summary>
+    public const int TongTrongSo = 100;
+
+    /// <summary>Trọng số tối thiểu của một tiêu chí (0 nghĩa là tiêu chí vô nghĩa).</summary>
+    public const int TrongSoTieuChiNhoNhat = 1;
+    public const int TrongSoTieuChiLonNhat = 100;
+}
+
 /// <summary>Trạng thái doanh nghiệp (CHECK constraint bảng doanh_nghiep).</summary>
 public static class TrangThaiDoanhNghiep
 {
@@ -231,4 +305,11 @@ public static class TenBang
     public const string ChungChiNgoaiNgu = "chung_chi_ngoai_ngu";
     public const string KyNang = "ky_nang";
     public const string KinhNghiem = "kinh_nghiem";
+
+    // P4 — rubric & chấm điểm
+    public const string BoRubric = "bo_rubric";
+    public const string TieuChiRubric = "tieu_chi_rubric";
+    public const string DanhGiaThucTap = "danh_gia_thuc_tap";
+    public const string DanhGiaSanPham = "danh_gia_san_pham";
+    public const string DiemTongKet = "diem_tong_ket";
 }

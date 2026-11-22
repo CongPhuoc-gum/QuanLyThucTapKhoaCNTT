@@ -81,9 +81,9 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy **215 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P3), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `215/215 PASS`.
+Script tự khởi động API ở cổng 5080, chạy **329 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P4), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `329/329 PASS`.
 
-Unit test: **92/92 PASS**, build `0 warning / 0 error`.
+Unit test: **138/138 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -227,9 +227,54 @@ Quy tắc nghiệp vụ P3:
 - **P3.7 hồ sơ SV**: SV chỉ thao tác trên hồ sơ của mình; Giáo vụ/Admin chỉ **đọc** và **xác minh** chứng chỉ. Chứng chỉ đã xác minh thì không sửa/xoá (409); điểm chứng chỉ `numeric(4,2)` → 100 trả 422, mức độ kỹ năng 0–10 → 11 trả 422. Khai lại kỹ năng đã xoá mềm sẽ **khôi phục** bản ghi cũ thay vì tạo mới.
 - DataScope: SV thấy dữ liệu của mình, mentor thấy phiên mình hướng dẫn, GV thấy phiên mình phụ trách, DN thấy dữ liệu của doanh nghiệp mình; truy cập chéo trả **404**. `LanhDaoKhoa/TrungKhoa/TrungBoMon` xem toàn bộ nhưng không ghi.
 
+## API đã có (P4 — rubric & chấm điểm)
+
+| Method | Endpoint | Quyền |
+|--------|----------|-------|
+| GET | `/api/v1/rubrics` | Đã đăng nhập |
+| GET | `/api/v1/rubrics/{maBoRubric}` | Đã đăng nhập |
+| POST | `/api/v1/rubrics` | Admin, GiaoVu |
+| PUT | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu |
+| PATCH | `/api/v1/rubrics/{maBoRubric}/trang-thai` | Admin, GiaoVu |
+| DELETE | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu |
+| POST | `/api/v1/rubrics/{maBoRubric}/tieu-chi` | Admin, GiaoVu |
+| PUT | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
+| DELETE | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
+| GET | `/api/v1/danh-gia-thuc-tap` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/danh-gia-thuc-tap` | NhanVienDN |
+| PUT | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | NhanVienDN |
+| PATCH | `/api/v1/danh-gia-thuc-tap/{maDanhGia}/xac-nhan` | Admin, GiaoVu |
+| DELETE | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Admin, GiaoVu |
+| GET | `/api/v1/danh-gia-san-pham` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/danh-gia-san-pham/{maDanhGia}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/danh-gia-san-pham` | GiangVien |
+| PUT | `/api/v1/danh-gia-san-pham/{maDanhGia}` | GiangVien |
+| PATCH | `/api/v1/danh-gia-san-pham/{maDanhGia}/xac-nhan` | Admin, GiaoVu |
+| DELETE | `/api/v1/danh-gia-san-pham/{maDanhGia}` | Admin, GiaoVu |
+| GET | `/api/v1/diem-tong-ket` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/diem-tong-ket/cua-toi` | SinhVien (chỉ điểm đã khoá) |
+| GET | `/api/v1/diem-tong-ket/dashboard` | Admin, GiaoVu, LanhDaoKhoa, TrungKhoa, TrungBoMon |
+| GET | `/api/v1/diem-tong-ket/xuat-csv` | Admin, GiaoVu |
+| GET | `/api/v1/diem-tong-ket/{maDiem}` | Đã đăng nhập (DataScope) |
+| POST | `/api/v1/diem-tong-ket/chot` | GiangVien (phiên mình phụ trách), Admin |
+| PATCH | `/api/v1/diem-tong-ket/{maDiem}/dieu-chinh` | GiangVien (phiên mình phụ trách), Admin |
+| PATCH | `/api/v1/diem-tong-ket/{maDiem}/khoa` | Admin, GiaoVu |
+| PATCH | `/api/v1/diem-tong-ket/{maDiem}/mo-khoa` | Admin, GiaoVu |
+
+Quy tắc nghiệp vụ P4:
+
+- **P4.1 rubric**: mỗi bộ thuộc 1 đợt và 1 loại (`DN` — doanh nghiệp chấm quá trình, `GV` — giảng viên chấm sản phẩm). Tổng trọng số tiêu chí phải đúng **100** (thêm/sửa không được vượt 100 → 422); tên tiêu chí trùng trong cùng bộ → 422. Bộ **đã có phiếu chấm** thì không sửa/xoá cấu trúc (409), chỉ đổi được trạng thái `DangHoatDong` / `NgungHoatDong` (bộ ngưng không chấm được → 409).
+- **P4.2 phiếu DN**: mỗi phiên tối đa 1 phiếu, chỉ mentor thuộc đúng doanh nghiệp của phiên được chấm (chéo → 404). Điểm tiêu chí thang **0–10**, phải chấm đủ tất cả tiêu chí; điểm tổng quy đổi **0–100** theo trọng số (`Σ điểm × trọng số / 10`). Phiếu `DaCham` mới sửa/xoá được; Giáo vụ/Admin **xác nhận** (`DaXacNhan`) hoặc bỏ xác nhận.
+- **P4.3 phiếu GV**: chỉ giảng viên phụ trách phiên được chấm sản phẩm; cùng quy tắc điểm và xác nhận như phiếu DN.
+- **P4.4 điểm tổng kết**: `diem_tong` do PostgreSQL sinh = `diem_thuc_tap × trọng số DN / 100 + diem_san_pham × trọng số GV / 100` (mặc định 30/70, lấy từ `dot_ojt`). Giảng viên **chốt** khi đã có đủ 2 phiếu (thiếu → 409). Mỗi SV 1 bản ghi / đợt.
+- **P4.5 ghi đè**: giảng viên được sửa `diem_tong_dieu_chinh` (0–100) và **bắt buộc ghi lý do** (thiếu → 422); bỏ ghi đè quay về điểm tự động. Sau khi khoá không ghi đè được (409).
+- **P4.6 công bố**: Giáo vụ/Admin **khoá** điểm (audit `KHOA_DIEM`, khoá lần 2 → 409) và **mở khoá** (audit `MO_HAN`). SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa` (trước đó `cua-toi` trả 404).
+- **P4.7 xếp loại & báo cáo**: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F < 40; `W` khi phiên rút/ngừng, `I` khi chưa đủ điểm. Dashboard trả tiến độ chốt/khoá, điểm trung bình, tỉ lệ đạt, phân bố xếp loại và thống kê theo doanh nghiệp. CSV xuất **UTF-8 BOM**, có tiêu đề tiếng Việt và tự mở đúng trong Excel.
+
 ### Test Console (UI test bằng chuột)
 
-http://localhost:5080/test — 13 mục, **102 nút**, không cần gõ lệnh:
+http://localhost:5080/test — 16 mục, **144 nút**, không cần gõ lệnh:
 
 | Mục | Nội dung |
 |-----|----------|
@@ -242,8 +287,13 @@ http://localhost:5080/test — 13 mục, **102 nút**, không cần gõ lệnh:
 | 11 | **P3.4–P3.5 lịch & bài nộp** — tạo lịch, khoá/mở khoá, nộp nhiều phiên bản, duyệt, xoá |
 | 12 | **P3.6 tờ trình DN ngoài** — nộp, duyệt (tự tạo DN), từ chối |
 | 13 | **P3.7 hồ sơ SV** — chứng chỉ (xác minh), kỹ năng, kinh nghiệm |
+| 14 | **P4.1 bộ rubric** — tạo/sửa/xoá, thêm/sửa/xoá tiêu chí, bật/ngưng, case lỗi trọng số |
+| 15 | **P4.2–P4.3 chấm điểm** — bảng điểm tiêu chí, chấm DN/GV, sửa phiếu, xác nhận, case lỗi |
+| 16 | **P4.4–P4.7 điểm tổng kết** — chốt, ghi đè/bỏ ghi đè, khoá/mở khoá, dashboard, xuất CSV, SV xem điểm |
 
 Gợi ý thứ tự test P3: đăng nhập Admin (mục 1) → mục 3 tạo tài khoản SV/GV/DN mới (ghi lại email/mật khẩu) → đổi mật khẩu lần đầu → mục 9 lấy mã hồ sơ + tạo phiên → đăng nhập SV nộp nhật ký (mục 10) và bài (mục 11) → mentor duyệt → GV đánh giá/duyệt bài → mục 12 nộp + duyệt tờ trình → mục 13 hồ sơ SV.
+
+Gợi ý thứ tự test P4: Admin tạo 2 bộ rubric DN/GV ở **mục 14** (chọn loại rồi bấm *Tạo bộ rubric*) → tạo phiên ở **mục 9** → đăng nhập mentor, mục 14 nạp rubric DN rồi **mục 15** bấm *Chấm DN* → đăng nhập GV, nạp rubric GV, *Chấm GV* → **mục 16** *Chốt điểm* (GV) → Admin *Khoá / công bố*, xem *Dashboard*, *Xuất CSV* → đăng nhập SV, *SV xem điểm của tôi*.
 
 ## Nhánh Git
 

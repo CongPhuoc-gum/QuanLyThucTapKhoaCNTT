@@ -36,6 +36,13 @@ public interface IAppDbContext
     DbSet<KyNang> KyNangs { get; }
     DbSet<KinhNghiem> KinhNghiems { get; }
 
+    // P4 — rubric & chấm điểm
+    DbSet<BoRubric> BoRubrics { get; }
+    DbSet<TieuChiRubric> TieuChiRubrics { get; }
+    DbSet<DanhGiaThucTap> DanhGiaThucTaps { get; }
+    DbSet<DanhGiaSanPham> DanhGiaSanPhams { get; }
+    DbSet<DiemTongKet> DiemTongKets { get; }
+
     /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
     DatabaseFacade Database { get; }
 
