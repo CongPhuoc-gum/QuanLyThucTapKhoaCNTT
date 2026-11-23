@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OJT — Test Console (P1 + P2 + P3 + P4)</title>
+<title>OJT - Test Console (P1 + P2 + P3 + P4 + P5)</title>
 <style>
   :root {
     --bg: #f0f2f5;
@@ -161,7 +161,7 @@
 <div id="toastArea"></div>
 
 <div class="topbar">
-  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2 + P3 + P4</span></div>
+  <div class="brand">🧪 OJT Test Console <span class="ver">P1 + P2 + P3 + P4 + P5</span></div>
   <div class="right">
     <span id="baseUrlLabel"></span>
     <span class="api-status"><span class="dot" id="healthDot"></span><span id="healthText">đang kiểm tra…</span></span>
@@ -736,6 +736,139 @@
         giảng viên được <b>ghi đè</b> điểm tổng kết nhưng phải ghi lý do. Sinh viên chỉ thấy điểm khi
         giáo vụ <b>khoá (công bố)</b>. Xếp loại: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F &lt; 40,
         W = rút/ngừng, I = chưa đủ điểm.
+      </div>
+    </section>
+
+    <!-- ============ 17. THÔNG BÁO ============ -->
+    <section class="card">
+      <h2>17. Thông báo trong ứng dụng (P5.1)</h2>
+
+      <div class="field">
+        <label>Mã thông báo</label>
+        <input id="maThongBao" placeholder="tự điền sau khi gửi / chọn ở danh sách">
+      </div>
+      <div class="field">
+        <label>Tiêu đề / nội dung / URL đi đến</label>
+        <input id="p5TieuDe" value="Thong bao tu test console">
+        <input id="p5NoiDung" value="Noi dung thong bao tu test console">
+        <input id="p5UrlDiDen" value="/test">
+      </div>
+      <div class="field">
+        <label>Người nhận: mã người dùng hoặc vai trò (chỉ chọn 1)</label>
+        <input id="p5MaNguoiDung" placeholder="dán maNguoiDung — bỏ trống nếu gửi theo vai trò">
+        <select id="p5VaiTro">
+          <option value="">-- không gửi theo vai trò --</option>
+          <option value="SinhVien">SinhVien</option>
+          <option value="GiangVien">GiangVien</option>
+          <option value="GiaoVu">GiaoVu</option>
+          <option value="NhanVienDN">NhanVienDN</option>
+          <option value="LanhDaoKhoa">LanhDaoKhoa</option>
+          <option value="TrungKhoa">TrungKhoa</option>
+          <option value="TrungBoMon">TrungBoMon</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Gửi kèm email (dev: MailHog — http://localhost:8025)</label>
+        <select id="p5GuiMail">
+          <option value="true">Có</option>
+          <option value="false">Không</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Lọc danh sách: loại sự kiện / trạng thái đọc</label>
+        <select id="p5LocLoaiSuKien">
+          <option value="">-- tất cả loại --</option>
+          <option value="MoiPhongVan">MoiPhongVan</option>
+          <option value="KetQuaPhongVan">KetQuaPhongVan</option>
+          <option value="BaiTuyenDungDuyet">BaiTuyenDungDuyet</option>
+          <option value="BaiTuyenDungTraVe">BaiTuyenDungTraVe</option>
+          <option value="NhatKyDuyet">NhatKyDuyet</option>
+          <option value="NhatKyKhongDuyet">NhatKyKhongDuyet</option>
+          <option value="NhatKyDuyetThay">NhatKyDuyetThay</option>
+          <option value="NhacHanNop">NhacHanNop</option>
+          <option value="CongBoDiem">CongBoDiem</option>
+          <option value="HeThong">HeThong</option>
+        </select>
+        <select id="p5LocDaDoc">
+          <option value="">-- tất cả --</option>
+          <option value="false">Chưa đọc</option>
+          <option value="true">Đã đọc</option>
+        </select>
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p5ThongBaoDanhSach()">Danh sách thông báo của tôi</button>
+        <button onclick="p5ThongBaoDemChuaDoc()">Đếm chưa đọc</button>
+        <button onclick="p5ThongBaoChiTiet()">Chi tiết</button>
+      </div>
+      <div class="btns">
+        <button onclick="p5ThongBaoDaDoc()">Đánh dấu đã đọc</button>
+        <button onclick="p5ThongBaoDaDocTatCa()">Đánh dấu tất cả đã đọc</button>
+        <button class="danger" onclick="p5ThongBaoXoa()">Xoá thông báo</button>
+      </div>
+      <div class="btns">
+        <button onclick="p5ThongBaoGui()">Gửi thông báo (GV/Admin)</button>
+        <button onclick="p5ThongBaoGuiTheoVaiTro()">Gửi theo vai trò</button>
+        <button onclick="p5NhacHanNop()">Chạy job nhắc hạn nộp</button>
+      </div>
+      <div class="btns">
+        <button onclick="p5GuiThieuNguoiNhan()">Case lỗi: thiếu người nhận → 422</button>
+        <button onclick="p5GuiNguoiKhongTonTai()">Case lỗi: người nhận không tồn tại → 404</button>
+        <button onclick="p5LocLoaiSuKienSai()">Case lỗi: loại sự kiện sai → 422</button>
+        <button onclick="p5ThongBaoKhongToken()">Case lỗi: không token → 401</button>
+      </div>
+
+      <div class="note">
+        Mỗi người chỉ thấy thông báo của mình; xem/sửa/xoá thông báo của người khác trả <code>404</code>.
+        Gửi thủ công chỉ <b>Giáo vụ/Admin</b>, truyền đúng một trong <code>maNguoiDung</code> hoặc
+        <code>vaiTro</code>. Job nhắc hạn nộp chạy cho lịch còn <b>≤ 3 ngày</b> và chống gửi trùng.
+        Email thật cấu hình ở <code>Smtp:*</code>; khi dev dùng MailHog (<code>localhost:1025</code>).
+      </div>
+    </section>
+
+    <!-- ============ 18. NHẬT KÝ HỆ THỐNG ============ -->
+    <section class="card">
+      <h2>18. Nhật ký hệ thống / audit log (P5.2)</h2>
+
+      <div class="field">
+        <label>Mã nhật ký</label>
+        <input id="maNhatKy" placeholder="tự điền khi chọn ở danh sách">
+      </div>
+      <div class="field">
+        <label>Lọc: tên bảng / hành động</label>
+        <input id="p5LocTenBang" placeholder="vd. diem_tong_ket, phien_ojt">
+        <select id="p5LocHanhDong">
+          <option value="">-- tất cả hành động --</option>
+          <option value="THEM">THEM</option>
+          <option value="SUA">SUA</option>
+          <option value="XOA">XOA</option>
+          <option value="GHI_DE">GHI_DE</option>
+          <option value="MO_HAN">MO_HAN</option>
+          <option value="KHOA_DIEM">KHOA_DIEM</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Lọc: từ khoá / mã người dùng</label>
+        <input id="p5LocTuKhoa" placeholder="tìm trong mô tả / mã bản ghi">
+        <input id="p5LocMaNguoiDung" placeholder="mã người dùng thực hiện">
+      </div>
+
+      <div class="btns">
+        <button class="primary" onclick="p5AuditDanhSach()">Danh sách nhật ký</button>
+        <button onclick="p5AuditNapMa()">Chọn bản ghi mới nhất</button>
+        <button onclick="p5AuditChiTiet()">Chi tiết (giá trị cũ/mới)</button>
+      </div>
+      <div class="btns">
+        <button onclick="p5AuditHanhDongSai()">Case lỗi: hành động sai → 422</button>
+        <button onclick="p5AuditKhongQuyen()">Case lỗi: SV tra cứu → 403</button>
+        <button onclick="p5AuditChiTietSai()">Case lỗi: mã không tồn tại → 404</button>
+      </div>
+
+      <div class="note">
+        Chỉ <b>Admin / Giáo vụ</b> tra cứu được nhật ký. Hành động hợp lệ:
+        <code>THEM</code>, <code>SUA</code>, <code>XOA</code>, <code>GHI_DE</code>, <code>MO_HAN</code>,
+        <code>KHOA_DIEM</code>. Bảng <code>nhat_ky_he_thong</code> và <code>thong_bao</code> không ghi audit.
       </div>
     </section>
 
@@ -2717,6 +2850,171 @@ async function p4ChotPhienSai() {
   await goiApi("POST", "/api/v1/diem-tong-ket/chot", {
     maPhien: "11111111-0000-0000-0000-000000000000"
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* P5 — thông báo trong ứng dụng                                       */
+/* ------------------------------------------------------------------ */
+function p5MaNguoiDungNhan() {
+  return giaTri("p5MaNguoiDung") || state.maNguoiDung || "";
+}
+
+async function p5ThongBaoDanhSach() {
+  const q = ["page=1", "pageSize=50"];
+  const loai = giaTri("p5LocLoaiSuKien");
+  if (loai) q.push("loaiSuKien=" + encodeURIComponent(loai));
+  const daDoc = giaTri("p5LocDaDoc");
+  if (daDoc) q.push("daDoc=" + encodeURIComponent(daDoc));
+
+  const kq = await goiApi("GET", "/api/v1/thong-bao?" + q.join("&"));
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maThongBao").value = kq.body.data.items[0].maThongBao;
+    thongBao("Có " + kq.body.data.totalItems + " thông báo.", "ok");
+  }
+}
+
+async function p5ThongBaoDemChuaDoc() {
+  const kq = await goiApi("GET", "/api/v1/thong-bao/so-chua-doc");
+  if (kq.status === 200 && kq.body && kq.body.data) {
+    thongBao("Số thông báo chưa đọc: " + kq.body.data.soChuaDoc, "ok");
+  }
+}
+
+async function p5ThongBaoChiTiet() {
+  const ma = batBuoc(giaTri("maThongBao"), "mã thông báo");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/thong-bao/" + encodeURIComponent(ma));
+}
+
+async function p5ThongBaoDaDoc() {
+  const ma = batBuoc(giaTri("maThongBao"), "mã thông báo");
+  if (!ma) return;
+  await goiApi("PATCH", "/api/v1/thong-bao/" + encodeURIComponent(ma) + "/da-doc");
+}
+
+async function p5ThongBaoDaDocTatCa() {
+  await goiApi("PATCH", "/api/v1/thong-bao/da-doc-tat-ca");
+}
+
+async function p5ThongBaoXoa() {
+  const ma = batBuoc(giaTri("maThongBao"), "mã thông báo");
+  if (!ma) return;
+  await goiApi("DELETE", "/api/v1/thong-bao/" + encodeURIComponent(ma));
+}
+
+async function p5ThongBaoGui() {
+  const body = gon({
+    maNguoiDung: p5MaNguoiDungNhan(),
+    tieuDe: giaTri("p5TieuDe"),
+    noiDung: giaTri("p5NoiDung"),
+    urlDiDen: giaTri("p5UrlDiDen"),
+    guiMail: giaTri("p5GuiMail") === "false" ? false : true
+  });
+
+  const kq = await goiApi("POST", "/api/v1/thong-bao", body);
+  if (kq.status === 201 && kq.body && kq.body.data && kq.body.data.thongBaos.length) {
+    $("maThongBao").value = kq.body.data.thongBaos[0].maThongBao;
+    thongBao("Đã gửi cho " + kq.body.data.soNguoiNhan + " người.", "ok");
+  }
+}
+
+async function p5ThongBaoGuiTheoVaiTro() {
+  const vaiTro = batBuoc(giaTri("p5VaiTro"), "vai trò nhận");
+  if (!vaiTro) return;
+
+  const body = gon({
+    vaiTro: vaiTro,
+    tieuDe: giaTri("p5TieuDe"),
+    noiDung: giaTri("p5NoiDung"),
+    urlDiDen: giaTri("p5UrlDiDen"),
+    guiMail: giaTri("p5GuiMail") === "false" ? false : true
+  });
+
+  const kq = await goiApi("POST", "/api/v1/thong-bao", body);
+  if (kq.status === 201 && kq.body && kq.body.data) {
+    thongBao("Đã gửi cho " + kq.body.data.soNguoiNhan + " người (" + vaiTro + ").", "ok");
+  }
+}
+
+async function p5NhacHanNop() {
+  const kq = await goiApi("POST", "/api/v1/thong-bao/nhac-han-nop");
+  if (kq.status === 200 && kq.body && kq.body.data) {
+    thongBao(
+      "Lịch sắp hết hạn: " + kq.body.data.soLichSapHetHan +
+      " · đã gửi: " + kq.body.data.soThongBaoDaGui +
+      " · bỏ qua (đã gửi trước đó): " + kq.body.data.soThongBaoBoQua,
+      "ok");
+  }
+}
+
+async function p5GuiThieuNguoiNhan() {
+  await goiApi("POST", "/api/v1/thong-bao", {
+    tieuDe: giaTri("p5TieuDe") || "Thieu nguoi nhan",
+    noiDung: giaTri("p5NoiDung") || "Noi dung"
+  });
+}
+
+async function p5GuiNguoiKhongTonTai() {
+  await goiApi("POST", "/api/v1/thong-bao", {
+    maNguoiDung: "99999999-9999-9999-9999-999999999999",
+    tieuDe: "Nguoi nhan khong ton tai",
+    noiDung: "Noi dung"
+  });
+}
+
+async function p5LocLoaiSuKienSai() {
+  await goiApi("GET", "/api/v1/thong-bao?page=1&pageSize=10&loaiSuKien=KHONG_TON_TAI");
+}
+
+async function p5ThongBaoKhongToken() {
+  await goiApi("GET", "/api/v1/thong-bao", undefined, { token: "" });
+}
+
+/* ------------------------------------------------------------------ */
+/* P5 — nhật ký hệ thống                                               */
+/* ------------------------------------------------------------------ */
+async function p5AuditDanhSach() {
+  const q = ["page=1", "pageSize=20"];
+  const tenBang = giaTri("p5LocTenBang");
+  if (tenBang) q.push("tenBang=" + encodeURIComponent(tenBang));
+  const hanhDong = giaTri("p5LocHanhDong");
+  if (hanhDong) q.push("hanhDong=" + encodeURIComponent(hanhDong));
+  const tuKhoa = giaTri("p5LocTuKhoa");
+  if (tuKhoa) q.push("tuKhoa=" + encodeURIComponent(tuKhoa));
+  const maNguoiDung = giaTri("p5LocMaNguoiDung");
+  if (maNguoiDung) q.push("maNguoiDung=" + encodeURIComponent(maNguoiDung));
+
+  const kq = await goiApi("GET", "/api/v1/nhat-ky-he-thong?" + q.join("&"));
+  if (kq.status === 200 && kq.body && kq.body.data) {
+    thongBao("Có " + kq.body.data.totalItems + " bản ghi nhật ký.", "ok");
+    if (kq.body.data.items.length) $("maNhatKy").value = kq.body.data.items[0].maNhatKy;
+  }
+}
+
+async function p5AuditNapMa() {
+  const kq = await goiApi("GET", "/api/v1/nhat-ky-he-thong?page=1&pageSize=1");
+  if (kq.status === 200 && kq.body && kq.body.data && kq.body.data.items.length) {
+    $("maNhatKy").value = kq.body.data.items[0].maNhatKy;
+    thongBao("Đã nạp mã nhật ký mới nhất.", "ok");
+  }
+}
+
+async function p5AuditChiTiet() {
+  const ma = batBuoc(giaTri("maNhatKy"), "mã nhật ký");
+  if (!ma) return;
+  await goiApi("GET", "/api/v1/nhat-ky-he-thong/" + encodeURIComponent(ma));
+}
+
+async function p5AuditHanhDongSai() {
+  await goiApi("GET", "/api/v1/nhat-ky-he-thong?page=1&pageSize=10&hanhDong=IN");
+}
+
+async function p5AuditKhongQuyen() {
+  await goiApi("GET", "/api/v1/nhat-ky-he-thong?page=1&pageSize=10");
+}
+
+async function p5AuditChiTietSai() {
+  await goiApi("GET", "/api/v1/nhat-ky-he-thong/11111111-0000-0000-0000-000000000000");
 }
 
 /* ------------------------------------------------------------------ */

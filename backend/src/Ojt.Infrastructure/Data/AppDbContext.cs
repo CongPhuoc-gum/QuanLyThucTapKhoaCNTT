@@ -44,6 +44,9 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<DanhGiaSanPham> DanhGiaSanPhams => Set<DanhGiaSanPham>();
     public DbSet<DiemTongKet> DiemTongKets => Set<DiemTongKet>();
 
+    // P5 - thong bao
+    public DbSet<ThongBao> ThongBaos => Set<ThongBao>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
@@ -726,6 +729,32 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.NguoiKhoaNavigation).WithMany()
                 .HasForeignKey(x => x.NguoiKhoa);
+        });
+
+        // -------------------------------------------------------------------
+        // P5 — thông báo trong ứng dụng
+        // -------------------------------------------------------------------
+        b.Entity<ThongBao>(e =>
+        {
+            e.ToTable("thong_bao");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_thong_bao").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaNguoiDung).HasColumnName("ma_nguoi_dung").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.LoaiSuKien).HasColumnName("loai_su_kien").HasMaxLength(40).IsRequired();
+            e.Property(x => x.TieuDe).HasColumnName("tieu_de").HasMaxLength(150).IsRequired();
+            e.Property(x => x.NoiDung).HasColumnName("noi_dung").HasMaxLength(1000).IsRequired();
+            e.Property(x => x.UrlDiDen).HasColumnName("url_di_den").HasMaxLength(255);
+            e.Property(x => x.DaDoc).HasColumnName("da_doc");
+            e.Property(x => x.DaGuiMail).HasColumnName("da_gui_mail");
+            e.Property(x => x.NgayDoc).HasColumnName("ngay_doc");
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.MaNguoiDung, x.DaDoc });
+            e.HasIndex(x => x.NgayTao);
+
+            e.HasOne(x => x.NguoiDung).WithMany()
+                .HasForeignKey(x => x.MaNguoiDung).OnDelete(DeleteBehavior.Cascade);
         });
 
         ApDungSoftDelete(b);

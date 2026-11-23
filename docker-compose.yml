@@ -10,7 +10,59 @@
       - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./init_v1.1.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ojt"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: ojt_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: ojt_mailhog
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ojt_api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=postgres;Port=5432;Database=ojt;Username=postgres;Password=postgres"
+      Redis__Enabled: "true"
+      Redis__ConnectionString: "redis:6379"
+      Smtp__Enabled: "true"
+      Smtp__Host: "mailhog"
+      Smtp__Port: "1025"
+      Smtp__UseSsl: "false"
+      Smtp__FromEmail: "no-reply@ojt.local"
+      Smtp__FromName: "Hệ thống OJT"
+    ports:
+      - "5080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      mailhog:
+        condition: service_started
+    restart: unless-stopped
+
   pgadmin:
     image: dpage/pgadmin4:8
     environment:
@@ -20,5 +72,6 @@
       - "5050:80"
     depends_on:
       - postgres
+
 volumes:
   pgdata:

@@ -10,6 +10,8 @@ using Ojt.Api.Common;
 using Ojt.Api.Filters;
 using Ojt.Api.Middleware;
 using Ojt.Application.Audit;
+using Ojt.Application.Audit.Dtos;
+using Ojt.Application.Audit.Validators;
 using Ojt.Application.Auth;
 using Ojt.Application.Auth.Dtos;
 using Ojt.Application.Auth.Validators;
@@ -17,6 +19,9 @@ using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
 using Ojt.Application.Internship.Validators;
+using Ojt.Application.Notifications;
+using Ojt.Application.Notifications.Dtos;
+using Ojt.Application.Notifications.Validators;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Application.Recruitment.Validators;
@@ -132,13 +137,14 @@ builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
-builder.Services.AddSingleton<ILoginAttemptTracker, InMemoryLoginAttemptTracker>();
+builder.Services.AddSingleton<ILoginAttemptTracker, RedisLoginAttemptTracker>();
 
 // P2 — đợt thực tập, tuyển dụng, ứng tuyển
 builder.Services.AddScoped<IDotOjtService, DotOjtService>();
 builder.Services.AddScoped<IBaiTuyenDungService, BaiTuyenDungService>();
 builder.Services.AddScoped<IUngTuyenService, UngTuyenService>();
-builder.Services.AddScoped<IEmailSender, LoggingEmailSender>();
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
 // P3 — phiên thực tập, nhật ký tuần, lịch & bài nộp, doanh nghiệp ngoài, hồ sơ sinh viên
 builder.Services.AddScoped<IPhienOjtService, PhienOjtService>();
@@ -153,6 +159,13 @@ builder.Services.AddScoped<IRubricService, RubricService>();
 builder.Services.AddScoped<IDanhGiaThucTapService, DanhGiaThucTapService>();
 builder.Services.AddScoped<IDanhGiaSanPhamService, DanhGiaSanPhamService>();
 builder.Services.AddScoped<IDiemTongKetService, DiemTongKetService>();
+
+// P5 — thông báo, nhật ký hệ thống, job nhắc hạn nộp
+builder.Services.AddScoped<IThongBaoNotifier, ThongBaoNotifier>();
+builder.Services.AddScoped<IThongBaoService, ThongBaoService>();
+builder.Services.AddScoped<INhacHanNopService, NhacHanNopService>();
+builder.Services.AddScoped<INhatKyHeThongService, NhatKyHeThongService>();
+builder.Services.AddHostedService<NhacHanNopHostedService>();
 
 // FluentValidation (đăng ký tường minh, không cần package auto-validation)
 builder.Services.AddScoped<IValidator<LoginRequest>, LoginRequestValidator>();
@@ -209,6 +222,11 @@ builder.Services.AddScoped<IValidator<DieuChinhDiemRequest>, DieuChinhDiemReques
 builder.Services.AddScoped<IValidator<KhoaDiemRequest>, KhoaDiemRequestValidator>();
 builder.Services.AddScoped<IValidator<DiemTongKetQuery>, DiemTongKetQueryValidator>();
 builder.Services.AddScoped<IValidator<DashboardDiemQuery>, DashboardDiemQueryValidator>();
+
+// P5 — validators
+builder.Services.AddScoped<IValidator<ThongBaoQuery>, ThongBaoQueryValidator>();
+builder.Services.AddScoped<IValidator<GuiThongBaoRequest>, GuiThongBaoRequestValidator>();
+builder.Services.AddScoped<IValidator<NhatKyHeThongQuery>, NhatKyHeThongQueryValidator>();
 
 // ---------------------------------------------------------------------------
 // Authentication / Authorization

@@ -312,4 +312,35 @@ public static class TenBang
     public const string DanhGiaThucTap = "danh_gia_thuc_tap";
     public const string DanhGiaSanPham = "danh_gia_san_pham";
     public const string DiemTongKet = "diem_tong_ket";
+
+    // P5 — thông báo
+    public const string ThongBao = "thong_bao";
+}
+
+/// <summary>Loại sự kiện của thông báo trong ứng dụng (P5.1).</summary>
+public static class LoaiSuKienThongBao
+{
+    public const string MoiPhongVan = "MoiPhongVan";
+    public const string KetQuaPhongVan = "KetQuaPhongVan";
+    public const string BaiTuyenDungDuyet = "BaiTuyenDungDuyet";
+    public const string BaiTuyenDungTraVe = "BaiTuyenDungTraVe";
+    public const string NhatKyDuyet = "NhatKyDuyet";
+    public const string NhatKyKhongDuyet = "NhatKyKhongDuyet";
+    public const string NhatKyDuyetThay = "NhatKyDuyetThay";
+    public const string NhacHanNop = "NhacHanNop";
+    public const string CongBoDiem = "CongBoDiem";
+    public const string HeThong = "HeThong";
+
+    public static readonly string[] TatCa =
+    {
+        MoiPhongVan, KetQuaPhongVan, BaiTuyenDungDuyet, BaiTuyenDungTraVe,
+        NhatKyDuyet, NhatKyKhongDuyet, NhatKyDuyetThay, NhacHanNop, CongBoDiem, HeThong
+    };
+}
+
+/// <summary>Giới hạn nghiệp vụ P5.</summary>
+public static class GioiHanP5
+{
+    /// <summary>Nhắc hạn nộp trước số ngày (P5.1).</summary>
+    public const int SoNgayNhacHanNop = 3;
 }

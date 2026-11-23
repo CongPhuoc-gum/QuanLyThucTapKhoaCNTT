@@ -203,7 +203,7 @@ public class InternshipServiceTests
         => new(c.Db, nguoiDung, new FakeAuditLogger());
 
     private static NhatKyTuanService TaoNhatKyService(BoiCanh c, ICurrentUser nguoiDung)
-        => new(c.Db, nguoiDung, new FakeAuditLogger());
+        => new(c.Db, nguoiDung, new FakeAuditLogger(), new FakeThongBaoNotifier());
 
     private static LichBaoCaoService TaoLichService(BoiCanh c, ICurrentUser nguoiDung)
         => new(c.Db, nguoiDung, new FakeAuditLogger());

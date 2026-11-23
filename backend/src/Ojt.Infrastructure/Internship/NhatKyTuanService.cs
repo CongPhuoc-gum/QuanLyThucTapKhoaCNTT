@@ -3,6 +3,7 @@ using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Notifications;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
@@ -17,12 +18,37 @@ public class NhatKyTuanService : INhatKyTuanService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IThongBaoNotifier _notifier;
 
-    public NhatKyTuanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public NhatKyTuanService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _notifier = notifier;
+    }
+
+    private async Task ThongBaoChoSinhVienAsync(
+        string maSinhVien,
+        string loaiSuKien,
+        string tieuDe,
+        string noiDung,
+        string? urlDiDen,
+        CancellationToken cancellationToken)
+    {
+        var maNguoiDung = await _db.SinhViens.AsNoTracking()
+            .Where(x => x.Id == maSinhVien)
+            .Select(x => x.MaNguoiDung)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(maNguoiDung)) return;
+
+        await _notifier.GuiAsync(
+            maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail: true, cancellationToken);
     }
 
     private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
@@ -283,6 +309,16 @@ public class NhatKyTuanService : INhatKyTuanService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
+        await ThongBaoChoSinhVienAsync(
+            nhatKy.PhienOjt!.MaSinhVien,
+            request.Duyet ? LoaiSuKienThongBao.NhatKyDuyet : LoaiSuKienThongBao.NhatKyKhongDuyet,
+            request.Duyet ? "Nhật ký tuần đã được duyệt" : "Nhật ký tuần bị trả về",
+            request.Duyet
+                ? $"Nhật ký tuần {nhatKy.Tuan} đã được mentor duyệt."
+                : $"Nhật ký tuần {nhatKy.Tuan} bị trả về. Nhận xét: {nhatKy.NhanXetMentor}",
+            $"/nhat-ky-tuan/{nhatKy.Id}",
+            cancellationToken);
+
         return await ChiTietAsync(nhatKy.Id, cancellationToken);
     }
 
@@ -338,6 +374,14 @@ public class NhatKyTuanService : INhatKyTuanService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        await ThongBaoChoSinhVienAsync(
+            nhatKy.PhienOjt!.MaSinhVien,
+            LoaiSuKienThongBao.NhatKyDuyetThay,
+            "Nhật ký tuần đã được duyệt thay",
+            $"Nhật ký tuần {nhatKy.Tuan} đã được giảng viên duyệt thay mentor. Lý do: {nhatKy.LyDoDuyetThay}",
+            $"/nhat-ky-tuan/{nhatKy.Id}",
+            cancellationToken);
 
         return await ChiTietAsync(nhatKy.Id, cancellationToken);
     }

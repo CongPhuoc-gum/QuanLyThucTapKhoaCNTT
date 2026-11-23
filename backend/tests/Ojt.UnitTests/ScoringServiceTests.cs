@@ -809,7 +809,7 @@ public class ScoringServiceTests
         => new(c.Db, user, c.Audit);
 
     private static DiemTongKetService TaoDiemTongKetService(BoiCanh c, FakeCurrentUser user)
-        => new(c.Db, user, c.Audit);
+        => new(c.Db, user, c.Audit, new FakeThongBaoNotifier());
 
     private static FakeCurrentUser QuanLy() => new()
     {

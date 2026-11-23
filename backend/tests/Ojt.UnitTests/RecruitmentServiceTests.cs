@@ -134,10 +134,10 @@ public class RecruitmentServiceTests
         => new(c.Db, nguoiDung, new FakeAuditLogger());
 
     private static BaiTuyenDungService TaoBaiService(BoiCanh c, ICurrentUser nguoiDung)
-        => new(c.Db, nguoiDung, new FakeAuditLogger());
+        => new(c.Db, nguoiDung, new FakeAuditLogger(), new FakeThongBaoNotifier());
 
     private static UngTuyenService TaoUngTuyenService(BoiCanh c, ICurrentUser nguoiDung, FakeEmailSender? email = null)
-        => new(c.Db, nguoiDung, new FakeAuditLogger(), email ?? new FakeEmailSender());
+        => new(c.Db, nguoiDung, new FakeAuditLogger(), email ?? new FakeEmailSender(), new FakeThongBaoNotifier());
 
     private static TaoBaiTuyenDungRequest BaiRequest(BoiCanh c, int soLuong = 2) => new()
     {

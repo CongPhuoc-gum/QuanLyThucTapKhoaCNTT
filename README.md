@@ -11,6 +11,10 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 | Database | PostgreSQL 15 (Docker) |
 | Auth | JWT (access 30' / refresh 7 ngày) + BCrypt |
 | Validation | FluentValidation 11 |
+| Cache / khoá đăng nhập | Redis 7 (tự fallback in-memory khi Redis tắt) |
+| Email | SMTP — MailHog khi dev, Gmail khi chạy thật (cấu hình `Smtp:*`) |
+| Job nền | `BackgroundService` nhắc hạn nộp (chu kỳ 12 giờ) |
+| Đóng gói | Dockerfile + docker-compose (postgres, redis, mailhog, api, pgadmin) |
 | Frontend | React 18 + TypeScript + Vite + Ant Design 5 (chưa làm) |
 
 ## Cấu trúc repository
@@ -19,16 +23,17 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 .
 ├── backend/
 │   ├── Ojt.sln
+│   ├── Dockerfile               # đóng gói API (.NET 8)
 │   ├── src/
 │   │   ├── Ojt.Domain/          # Entity, hằng số, BaseEntity
 │   │   ├── Ojt.Application/     # DTO, interface, validator
-│   │   ├── Ojt.Infrastructure/  # EF Core, JWT, BCrypt, audit, user + internship service
-│   │   └── Ojt.Api/             # Controller, middleware, Program.cs
+│   │   ├── Ojt.Infrastructure/  # EF Core, JWT, BCrypt, audit, nghiệp vụ P2–P5
+│   │   └── Ojt.Api/             # Controller, middleware, Program.cs, Test Console
 │   └── tests/Ojt.UnitTests/     # xUnit
 ├── database/
 │   ├── schema.sql               # DDL 33 bảng PostgreSQL
 │   └── seed.sql                 # Dữ liệu mẫu (5 tài khoản, đợt OJT, rubric...)
-├── docker-compose.yml           # postgres + pgadmin
+├── docker-compose.yml           # postgres + redis + mailhog + api + pgadmin
 └── OJT_v4_ERD.mdj               # Nguồn ERD (StarUML)
 ```
 
@@ -36,16 +41,34 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 
 ### 1. Hạ tầng
 
+Chạy **toàn bộ stack** bằng Docker (PostgreSQL + Redis + MailHog + API + pgAdmin):
+
 ```powershell
-docker compose up -d
+docker compose up -d --build
 docker compose ps
 ```
 
-PostgreSQL: `localhost:5433`, db `ojt`, user/pass `postgres`/`postgres`
-pgAdmin: http://localhost:5050 (`admin@ute.udn.vn` / `admin`)
+Hoặc chỉ chạy hạ tầng để code API ở máy (khuyên dùng khi dev):
+
+```powershell
+docker compose up -d postgres redis mailhog
+docker compose ps
+```
+
+| Dịch vụ | Địa chỉ | Ghi chú |
+|---------|---------|---------|
+| PostgreSQL | `localhost:5433` | db `ojt`, user/pass `postgres`/`postgres` |
+| Redis | `localhost:6379` | đếm số lần sai mật khẩu, khoá 15 phút |
+| MailHog SMTP | `localhost:1025` | API dev nhận mail |
+| MailHog UI | http://localhost:8025 | xem thư đã gửi |
+| pgAdmin | http://localhost:5050 | `admin@ute.udn.vn` / `admin` |
+| API (khi chạy bằng compose) | http://localhost:5080 | Swagger `/swagger`, Test Console `/test` |
+
+> Lần đầu tạo volume, PostgreSQL tự nạp `database/schema.sql` + `database/seed.sql` (mount vào
+> `/docker-entrypoint-initdb.d`). Volume đã có dữ liệu thì **không nạp lại** — muốn nạp lại phải xoá volume
+> (mất dữ liệu) hoặc chạy tay lệnh ở mục 2.
 
 ### 2. Nạp schema + dữ liệu mẫu
-
 ```powershell
 Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
 Get-Content database\seed.sql   | docker exec -i ojt_pg psql -U postgres -d ojt
@@ -58,8 +81,16 @@ Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='
 ```powershell
 cd backend
 dotnet build
+
+# Lần đầu: tạo cấu hình dev (MailHog + Redis) từ file mẫu
+Copy-Item src\Ojt.Api\appsettings.Development.sample.json src\Ojt.Api\appsettings.Development.json
+
 dotnet run --project src\Ojt.Api --urls "http://localhost:5080"
 ```
+
+> `appsettings.Development.json` bị `.gitignore` (tránh lộ secrets); file mẫu dùng MailHog `localhost:1025`
+> và Redis `localhost:6379`, không chứa mật khẩu thật. Khi chạy bằng `docker compose` thì cấu hình đã
+> truyền qua biến môi trường, không cần file này.
 
 - Swagger: http://localhost:5080/swagger
 - Health: http://localhost:5080/health
@@ -81,9 +112,9 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy **329 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P4), dọn dữ liệu test rồi tắt API. Kết quả mong đợi: `329/329 PASS`.
+Script tự khởi động API ở cổng 5080, chạy **368 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `368/368 PASS`.
 
-Unit test: **138/138 PASS**, build `0 warning / 0 error`.
+Unit test: **162/162 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -161,7 +192,7 @@ Quy tắc nghiệp vụ P2:
 - Phỏng vấn: MVP chỉ hỗ trợ `ONLINE` (`TRUC_TIEP` → 422).
 - **Trừ slot**: DN tiếp nhận SV → `so_luong_con_lai - 1` trong transaction có `SELECT … FOR UPDATE`, `phien_ban + 1`; hết slot thì bài tự `DaDong`; hết slot mà vẫn tiếp nhận → 409 và rollback.
 - DataScope: SV chỉ thấy hồ sơ của mình, DN chỉ thấy hồ sơ nộp vào bài của mình; truy cập chéo trả **404**.
-- Email: chưa cấu hình SMTP nên dùng `LoggingEmailSender` (chỉ ghi log) → response có `daGuiEmail = false`.
+- Email: cấu hình `Smtp:*`. Khi dev dùng **MailHog** (`localhost:1025`, UI http://localhost:8025); khi chạy thật đổi sang Gmail (`smtp.gmail.com:587`, bật App Password) mà **không cần sửa code**. `Smtp:Enabled = false` thì chỉ ghi log và response trả `daGuiMail = false`.
 
 Mọi response theo envelope:
 
@@ -272,9 +303,31 @@ Quy tắc nghiệp vụ P4:
 - **P4.6 công bố**: Giáo vụ/Admin **khoá** điểm (audit `KHOA_DIEM`, khoá lần 2 → 409) và **mở khoá** (audit `MO_HAN`). SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa` (trước đó `cua-toi` trả 404).
 - **P4.7 xếp loại & báo cáo**: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F < 40; `W` khi phiên rút/ngừng, `I` khi chưa đủ điểm. Dashboard trả tiến độ chốt/khoá, điểm trung bình, tỉ lệ đạt, phân bố xếp loại và thống kê theo doanh nghiệp. CSV xuất **UTF-8 BOM**, có tiêu đề tiếng Việt và tự mở đúng trong Excel.
 
+## API đã có (P5 — thông báo, audit log, bảo mật & Docker)
+
+| Method | Endpoint | Quyền |
+|--------|----------|-------|
+| GET | `/api/v1/thong-bao` | Đã đăng nhập (chỉ thông báo của mình) |
+| GET | `/api/v1/thong-bao/so-chua-doc` | Đã đăng nhập |
+| GET | `/api/v1/thong-bao/{maThongBao}` | Chủ thông báo (chéo → 404) |
+| PATCH | `/api/v1/thong-bao/{maThongBao}/da-doc` | Chủ thông báo |
+| PATCH | `/api/v1/thong-bao/da-doc-tat-ca` | Đã đăng nhập |
+| DELETE | `/api/v1/thong-bao/{maThongBao}` | Chủ thông báo (xoá mềm) |
+| POST | `/api/v1/thong-bao` | Admin, GiaoVu |
+| POST | `/api/v1/thong-bao/nhac-han-nop` | Admin, GiaoVu |
+| GET | `/api/v1/nhat-ky-he-thong` | Admin, GiaoVu |
+| GET | `/api/v1/nhat-ky-he-thong/{maNhatKy}` | Admin, GiaoVu |
+
+Quy tắc nghiệp vụ P5:
+
+- **P5.1 thông báo**: mọi thao tác nghiệp vụ chính tự phát thông báo trong ứng dụng + email: mời/kết quả phỏng vấn, bài tuyển dụng được duyệt/trả về (→ mentor DN), nhật ký được duyệt / không duyệt / duyệt thay (→ SV), nhắc hạn nộp trước **3 ngày** (`GioiHanP5.SoNgayNhacHanNop`), điểm được công bố khi khoá (→ SV). Gửi thủ công truyền **đúng một** trong `maNguoiDung` hoặc `vaiTro` (cả hai/rỗng → 422). Job nhắc hạn nộp chống gửi trùng theo `(người dùng, loại sự kiện, URL)`; lỗi gửi mail **không** làm hỏng nghiệp vụ (`daGuiMail = false`, thông báo vẫn lưu).
+- **P5.2 audit log**: `nhat_ky_he_thong` ghi THEM/SUA/XOA/GHI_DE/MO_HAN/KHOA_DIEM; tra cứu lọc theo `tenBang`, `hanhDong`, `maNguoiDung`, `tuNgay`/`denNgay`, `tuKhoa`. Hành động sai → 422. Không audit chính bảng `nhat_ky_he_thong` và `thong_bao`; không log mật khẩu/token/nội dung file.
+- **P5.3 bảo mật**: sai mật khẩu **5 lần → khoá 15 phút** lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s) — không ghi bộ đếm vào DB; Redis tắt thì tự dùng bộ đếm in-memory.
+- **P5.4 Docker**: `backend/Dockerfile` (multi-stage, cổng 8080) + `docker-compose.yml` chạy full stack; API đọc cấu hình qua biến môi trường (`ConnectionStrings__Default`, `Redis__*`, `Smtp__*`).
+
 ### Test Console (UI test bằng chuột)
 
-http://localhost:5080/test — 16 mục, **144 nút**, không cần gõ lệnh:
+http://localhost:5080/test — 18 mục, **163 nút**, không cần gõ lệnh:
 
 | Mục | Nội dung |
 |-----|----------|
@@ -290,10 +343,14 @@ http://localhost:5080/test — 16 mục, **144 nút**, không cần gõ lệnh:
 | 14 | **P4.1 bộ rubric** — tạo/sửa/xoá, thêm/sửa/xoá tiêu chí, bật/ngưng, case lỗi trọng số |
 | 15 | **P4.2–P4.3 chấm điểm** — bảng điểm tiêu chí, chấm DN/GV, sửa phiếu, xác nhận, case lỗi |
 | 16 | **P4.4–P4.7 điểm tổng kết** — chốt, ghi đè/bỏ ghi đè, khoá/mở khoá, dashboard, xuất CSV, SV xem điểm |
+| 17 | **P5.1 thông báo** — danh sách/đếm chưa đọc/chi tiết, đánh dấu đã đọc, gửi thủ công hoặc theo vai trò, job nhắc hạn nộp, xoá, case lỗi 401/403/404/422 |
+| 18 | **P5.2 audit log** — tra cứu/lọc theo bảng + hành động + từ khoá, chi tiết giá trị cũ/mới, case lỗi 403/404/422 |
 
 Gợi ý thứ tự test P3: đăng nhập Admin (mục 1) → mục 3 tạo tài khoản SV/GV/DN mới (ghi lại email/mật khẩu) → đổi mật khẩu lần đầu → mục 9 lấy mã hồ sơ + tạo phiên → đăng nhập SV nộp nhật ký (mục 10) và bài (mục 11) → mentor duyệt → GV đánh giá/duyệt bài → mục 12 nộp + duyệt tờ trình → mục 13 hồ sơ SV.
 
 Gợi ý thứ tự test P4: Admin tạo 2 bộ rubric DN/GV ở **mục 14** (chọn loại rồi bấm *Tạo bộ rubric*) → tạo phiên ở **mục 9** → đăng nhập mentor, mục 14 nạp rubric DN rồi **mục 15** bấm *Chấm DN* → đăng nhập GV, nạp rubric GV, *Chấm GV* → **mục 16** *Chốt điểm* (GV) → Admin *Khoá / công bố*, xem *Dashboard*, *Xuất CSV* → đăng nhập SV, *SV xem điểm của tôi*.
+
+Gợi ý thứ tự test P5: đăng nhập Admin → **mục 17** dán mã người dùng (hoặc chọn vai trò) rồi *Gửi thông báo* → mở http://localhost:8025 xem mail → đăng nhập người nhận, *Danh sách thông báo của tôi*, *Đánh dấu đã đọc*, *Xoá* → quay lại Admin, *Chạy job nhắc hạn nộp* (tạo trước 1 lịch nộp còn ≤ 3 ngày ở mục 11) → **mục 18** *Danh sách nhật ký*, lọc theo bảng/hành động, *Chi tiết*. Thử luôn các nút case lỗi 401/403/404/422.
 
 ## Nhánh Git
 

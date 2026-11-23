@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
+using Ojt.Application.Notifications.Dtos;
 using Ojt.Application.Security;
 using Ojt.Domain.Entities;
 using Ojt.Infrastructure.Auth;
@@ -70,6 +72,60 @@ internal static class TestSupport
         await db.SaveChangesAsync();
         return nguoiDung;
     }
+}
+
+/// <summary>Notifier giả để kiểm tra service có phát thông báo hay không.</summary>
+internal sealed class FakeThongBaoNotifier : IThongBaoNotifier
+{
+    public List<(string MaNguoiDung, string LoaiSuKien, string TieuDe, string? UrlDiDen)> DaGui { get; } = new();
+
+    public Task<ThongBaoResponse?> GuiAsync(
+        string maNguoiDung,
+        string loaiSuKien,
+        string tieuDe,
+        string noiDung,
+        string? urlDiDen = null,
+        bool guiMail = true,
+        CancellationToken cancellationToken = default)
+    {
+        DaGui.Add((maNguoiDung, loaiSuKien, tieuDe, urlDiDen));
+        return Task.FromResult<ThongBaoResponse?>(new ThongBaoResponse
+        {
+            MaThongBao = Guid.NewGuid().ToString(),
+            MaNguoiDung = maNguoiDung,
+            LoaiSuKien = loaiSuKien,
+            TieuDe = tieuDe,
+            NoiDung = noiDung,
+            UrlDiDen = urlDiDen,
+            DaGuiMail = guiMail
+        });
+    }
+
+    public async Task<int> GuiNhieuAsync(
+        IEnumerable<string> maNguoiDungs,
+        string loaiSuKien,
+        string tieuDe,
+        string noiDung,
+        string? urlDiDen = null,
+        bool guiMail = true,
+        CancellationToken cancellationToken = default)
+    {
+        var soGui = 0;
+        foreach (var maNguoiDung in maNguoiDungs.Distinct())
+        {
+            await GuiAsync(maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail, cancellationToken);
+            soGui++;
+        }
+
+        return soGui;
+    }
+
+    public Task<bool> DaGuiTruocDoAsync(
+        string maNguoiDung,
+        string loaiSuKien,
+        string? urlDiDen,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
 }
 
 /// <summary>Tracker giả để kiểm tra ngưỡng khóa tài khoản.</summary>
