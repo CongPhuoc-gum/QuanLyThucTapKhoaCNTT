@@ -199,7 +199,7 @@ CREATE TEMP TABLE _test_users ON COMMIT DROP AS
 SELECT ma_nguoi_dung FROM nguoi_dung
 WHERE email LIKE 'svimp%' OR email LIKE 'gvtest%' OR email LIKE 'svlock%'
    OR email LIKE 'dnp2%' OR email LIKE 'svp2%' OR email LIKE 'gvp3%'
-   OR email LIKE 'gvp4%' OR email LIKE 'da-xoa-%';
+   OR email LIKE 'gvp4%' OR email LIKE 'giaovup5%' OR email LIKE 'da-xoa-%';
 
 CREATE TEMP TABLE _test_dots ON COMMIT DROP AS
 SELECT ma_dot FROM dot_ojt WHERE hoc_ky = 'HK9' AND nam_hoc = '2099-2100';
@@ -272,6 +272,12 @@ DELETE FROM dot_ojt WHERE ma_dot IN (SELECT ma_dot FROM _test_dots);
 DELETE FROM sinh_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 DELETE FROM giang_vien WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 DELETE FROM nhan_vien_dn WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
+DELETE FROM thong_bao WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
+DELETE FROM thong_bao WHERE tieu_de LIKE 'Thong bao chung P5%';
+DELETE FROM thong_bao WHERE url_di_den IN
+    (SELECT '/lich-bao-cao/' || ma_lich::text FROM lich_bao_cao WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
+DELETE FROM thong_bao WHERE url_di_den IN
+    (SELECT '/bai-tuyen-dung/' || ma_bai::text FROM bai_tuyen_dung WHERE ma_dot IN (SELECT ma_dot FROM _test_dots));
 DELETE FROM nguoi_dung WHERE ma_nguoi_dung IN (SELECT ma_nguoi_dung FROM _test_users);
 
 -- Doanh nghiệp tự tạo khi duyệt tờ trình P3 (mã số thuế dành riêng cho smoke test)
@@ -305,6 +311,18 @@ if (-not $SkipStartApi) {
 
     Write-Host '  Dang khoi dong API...' -ForegroundColor Yellow
     $logFile = Join-Path $env:TEMP 'ojt-smoke-api.log'
+
+    # Cau hinh dev cho API con (khong phu thuoc appsettings.Development.json dang bi gitignore)
+    $env:ASPNETCORE_ENVIRONMENT = 'Development'
+    $env:Smtp__Enabled = 'true'
+    $env:Smtp__Host = 'localhost'
+    $env:Smtp__Port = '1025'
+    $env:Smtp__UseSsl = 'false'
+    $env:Smtp__FromEmail = 'no-reply@ojt.local'
+    $env:Smtp__FromName = 'He thong OJT (MailHog)'
+    $env:Redis__Enabled = 'true'
+    $env:Redis__ConnectionString = 'localhost:6379'
+
     $script:ApiProcess = Start-Process -FilePath 'dotnet' `
         -ArgumentList @('run', '--project', $ApiProject, '--urls', $BaseUrl) `
         -PassThru -WindowStyle Hidden `
@@ -1586,7 +1604,157 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     Test-Case -Name 'P4: chi tiet diem tong ket' -Expected 200 -Actual $chiTietDiem.Status
     Test-Case -Name 'P4: chi tiet co ten giang vien' -Expected 'Giang Vien P3' -Actual $chiTietDiem.Content.data.tenGiangVien
 
-    # --- P3.1 đổi trạng thái phiên (đặt cuối vì rút là trạng thái kết thúc) ---
+    # -------------------------------------------------------------------
+    # P5.1 - thong bao trong ung dung + email MailHog
+    # -------------------------------------------------------------------
+    Write-Section '12. P5 - thong bao, audit log, Redis'
+
+    $svIdP5 = $svLogin2.Content.data.maNguoiDung
+
+    $guiTb = Invoke-Api -Method POST -Path '/api/v1/thong-bao' -Token $adminToken -Body @{
+        maNguoiDung = $svIdP5
+        tieuDe      = 'Thong bao P5'
+        noiDung     = 'Noi dung thong bao P5'
+        urlDiDen    = '/test'
+    }
+    Test-Case -Name 'P5: admin gui thong bao' -Expected 201 -Actual $guiTb.Status
+    $maTbP5 = $guiTb.Content.data.thongBaos[0].maThongBao
+    Test-Truthy -Name 'P5: thong bao co ma' -Actual $maTbP5
+
+    $tbCuaSv = Invoke-Api -Method GET -Path '/api/v1/thong-bao?page=1&pageSize=100' -Token $svP2Token
+    Test-Case -Name 'P5: SV xem danh sach thong bao' -Expected 200 -Actual $tbCuaSv.Status
+    $tbTimThay = @($tbCuaSv.Content.data.items | Where-Object { $_.maThongBao -eq $maTbP5 }).Count
+    Test-Case -Name 'P5: SV thay thong bao vua gui' -Expected 1 -Actual $tbTimThay
+
+    $tbCongBo = @($tbCuaSv.Content.data.items | Where-Object { $_.loaiSuKien -eq 'CongBoDiem' }).Count
+    Test-Truthy -Name 'P5: co thong bao cong bo diem tu dong' -Actual ($tbCongBo -ge 1)
+
+    $tbGuiMail = $guiTb.Content.data.thongBaos[0].daGuiMail
+    Test-Case -Name 'P5: thong bao da gui mail qua MailHog' -Expected $true -Actual $tbGuiMail
+
+    $tbChiTiet = Invoke-Api -Method GET -Path "/api/v1/thong-bao/$maTbP5" -Token $svP2Token
+    Test-Case -Name 'P5: SV xem chi tiet thong bao' -Expected 200 -Actual $tbChiTiet.Status
+
+    $tbNguoiKhac = Invoke-Api -Method GET -Path "/api/v1/thong-bao/$maTbP5" -Token $gvP3Token
+    Test-Case -Name 'P5: nguoi khac xem thong bao -> 404' -Expected 404 -Actual $tbNguoiKhac.Status
+
+    $soChuaDoc = Invoke-Api -Method GET -Path '/api/v1/thong-bao/so-chua-doc' -Token $svP2Token
+    Test-Case -Name 'P5: dem thong bao chua doc' -Expected 200 -Actual $soChuaDoc.Status
+    Test-Truthy -Name 'P5: so chua doc > 0' -Actual ($soChuaDoc.Content.data.soChuaDoc -gt 0)
+
+    $danhDau = Invoke-Api -Method PATCH -Path "/api/v1/thong-bao/$maTbP5/da-doc" -Token $svP2Token
+    Test-Case -Name 'P5: danh dau da doc' -Expected 200 -Actual $danhDau.Status
+    Test-Case -Name 'P5: da doc = true' -Expected $true -Actual $danhDau.Content.data.daDoc
+
+    $danhDauTatCa = Invoke-Api -Method PATCH -Path '/api/v1/thong-bao/da-doc-tat-ca' -Token $svP2Token
+    Test-Case -Name 'P5: danh dau tat ca da doc' -Expected 200 -Actual $danhDauTatCa.Status
+    $demSau = Invoke-Api -Method GET -Path '/api/v1/thong-bao/so-chua-doc' -Token $svP2Token
+    Test-Case -Name 'P5: chua doc = 0 sau khi danh dau tat ca' -Expected 0 -Actual $demSau.Content.data.soChuaDoc
+
+    $svGuiTb = Invoke-Api -Method POST -Path '/api/v1/thong-bao' -Token $svP2Token -Body @{
+        maNguoiDung = $svIdP5; tieuDe = 'A'; noiDung = 'B'
+    }
+    Test-Case -Name 'P5: SV gui thong bao -> 403' -Expected 403 -Actual $svGuiTb.Status
+
+    $guiVaiTro = Invoke-Api -Method POST -Path '/api/v1/thong-bao' -Token $adminToken -Body @{
+        vaiTro = 'SinhVien'; tieuDe = 'Thong bao chung P5'; noiDung = 'Noi dung chung'
+    }
+    Test-Case -Name 'P5: gui thong bao theo vai tro' -Expected 201 -Actual $guiVaiTro.Status
+    Test-Truthy -Name 'P5: gui theo vai tro co nguoi nhan' -Actual ($guiVaiTro.Content.data.soNguoiNhan -ge 1)
+
+    $guiNguoiLa = Invoke-Api -Method POST -Path '/api/v1/thong-bao' -Token $adminToken -Body @{
+        maNguoiDung = '99999999-9999-9999-9999-999999999999'; tieuDe = 'A'; noiDung = 'B'
+    }
+    Test-Case -Name 'P5: gui nguoi khong ton tai -> 404' -Expected 404 -Actual $guiNguoiLa.Status
+
+    $guiThieuNguoiNhan = Invoke-Api -Method POST -Path '/api/v1/thong-bao' -Token $adminToken -Body @{
+        tieuDe = 'A'; noiDung = 'B'
+    }
+    Test-Case -Name 'P5: thieu nguoi nhan -> 422' -Expected 422 -Actual $guiThieuNguoiNhan.Status
+
+    $tbKhongToken = Invoke-Api -Method GET -Path '/api/v1/thong-bao'
+    Test-Case -Name 'P5: thong bao khong token -> 401' -Expected 401 -Actual $tbKhongToken.Status
+
+    $xoaTb = Invoke-Api -Method DELETE -Path "/api/v1/thong-bao/$maTbP5" -Token $svP2Token
+    Test-Case -Name 'P5: SV xoa mem thong bao' -Expected 200 -Actual $xoaTb.Status
+    $tbSauXoa = Invoke-Api -Method GET -Path "/api/v1/thong-bao/$maTbP5" -Token $svP2Token
+    Test-Case -Name 'P5: thong bao da xoa -> 404' -Expected 404 -Actual $tbSauXoa.Status
+
+    # --- Nhac han nop truoc 3 ngay ---
+    $hanNopP5 = (Get-Date).ToUniversalTime().AddDays(2).ToString('o')
+    $taoLichP5 = Invoke-Api -Method POST -Path '/api/v1/lich-bao-cao' -Token $adminToken -Body @{
+        maDot  = $maDotTest
+        loai   = 'BieuMauKy'
+        tieuDe = 'Nop bieu mau P5'
+        hanNop = $hanNopP5
+    }
+    Test-Case -Name 'P5: tao lich sap het han' -Expected 201 -Actual $taoLichP5.Status
+
+    $nhac1 = Invoke-Api -Method POST -Path '/api/v1/thong-bao/nhac-han-nop' -Token $adminToken
+    Test-Case -Name 'P5: chay job nhac han nop' -Expected 200 -Actual $nhac1.Status
+    Test-Truthy -Name 'P5: job tim thay lich sap het han' -Actual ($nhac1.Content.data.soLichSapHetHan -ge 1)
+    Test-Truthy -Name 'P5: job da gui thong bao nhac han' -Actual ($nhac1.Content.data.soThongBaoDaGui -ge 1)
+
+    $nhac2 = Invoke-Api -Method POST -Path '/api/v1/thong-bao/nhac-han-nop' -Token $adminToken
+    Test-Case -Name 'P5: chay lai job khong gui trung' -Expected 0 -Actual $nhac2.Content.data.soThongBaoDaGui
+
+    $nhacBangSv = Invoke-Api -Method POST -Path '/api/v1/thong-bao/nhac-han-nop' -Token $svP2Token
+    Test-Case -Name 'P5: SV chay job nhac han -> 403' -Expected 403 -Actual $nhacBangSv.Status
+
+    # -------------------------------------------------------------------
+    # P5.2 - audit log
+    # -------------------------------------------------------------------
+    # Tạo tài khoản Giáo vụ riêng (tài khoản seed đang bắt buộc đổi mật khẩu)
+    $taoGvP5 = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen  = 'Giao Vu P5'
+        email  = 'giaovup5@ute.udn.vn'
+        vaiTro = 'GiaoVu'
+        hoSo   = @{ maSoCanBo = 'GVUP5001'; boPhan = 'Phong Dao tao'; chucVu = 'Chuyen vien' }
+    }
+    Test-Case -Name 'P5: tao tai khoan giao vu' -Expected 201 -Actual $taoGvP5.Status
+
+    $gvP5Login = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{
+        email = 'giaovup5@ute.udn.vn'; matKhau = 'Ojt@2026'
+    }
+    $doiMkGvP5 = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP5Login.Content.data.accessToken -Body @{
+        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiaoVuP5@2026'
+    }
+    Test-Case -Name 'P5: giao vu doi mat khau lan dau' -Expected 200 -Actual $doiMkGvP5.Status
+
+    $gvP5Login2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{
+        email = 'giaovup5@ute.udn.vn'; matKhau = 'GiaoVuP5@2026'
+    }
+    Test-Case -Name 'P5: giao vu dang nhap lai' -Expected 200 -Actual $gvP5Login2.Status
+    $gvP5Token = $gvP5Login2.Content.data.accessToken
+
+    $auditP5 = Invoke-Api -Method GET -Path '/api/v1/nhat-ky-he-thong?page=1&pageSize=5&tenBang=diem_tong_ket&hanhDong=KHOA_DIEM' -Token $adminToken
+    Test-Case -Name 'P5: admin tra cuu audit' -Expected 200 -Actual $auditP5.Status
+    Test-Truthy -Name 'P5: audit loc theo bang + hanh dong' -Actual ($auditP5.Content.data.totalItems -ge 1)
+
+    $maAuditP5 = $auditP5.Content.data.items[0].maNhatKy
+    $auditChiTiet = Invoke-Api -Method GET -Path "/api/v1/nhat-ky-he-thong/$maAuditP5" -Token $adminToken
+    Test-Case -Name 'P5: chi tiet audit' -Expected 200 -Actual $auditChiTiet.Status
+    Test-Truthy -Name 'P5: audit co email nguoi thuc hien' -Actual $auditChiTiet.Content.data.emailNguoiDung
+
+    $auditGvP5 = Invoke-Api -Method GET -Path '/api/v1/nhat-ky-he-thong' -Token $gvP5Token
+    Test-Case -Name 'P5: giao vu tra cuu audit' -Expected 200 -Actual $auditGvP5.Status
+
+    $auditSvP5 = Invoke-Api -Method GET -Path '/api/v1/nhat-ky-he-thong' -Token $svP2Token
+    Test-Case -Name 'P5: SV tra cuu audit -> 403' -Expected 403 -Actual $auditSvP5.Status
+
+    $auditSaiHanhDong = Invoke-Api -Method GET -Path '/api/v1/nhat-ky-he-thong?hanhDong=IN' -Token $adminToken
+    Test-Case -Name 'P5: audit hanh dong sai -> 422' -Expected 422 -Actual $auditSaiHanhDong.Status
+
+    # P5.3 - khoa dang nhap luu trong Redis (khong luu DB)
+    $emailKhoaP5 = 'lockp5-' + (Get-Random -Maximum 99999) + '@sv.ute.udn.vn'
+    for ($i = 1; $i -le 5; $i++) {
+        Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $emailKhoaP5; matKhau = 'SaiMatKhau@1' } | Out-Null
+    }
+    $loginLan6 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $emailKhoaP5; matKhau = 'SaiMatKhau@1' }
+    Test-Case -Name 'P5: sai 5 lan -> lan 6 bi khoa 423' -Expected 423 -Actual $loginLan6.Status
+
+    # -------------------------------------------------------------------
+    # P3.1 đổi trạng thái phiên (đặt cuối vì rút là trạng thái kết thúc) ---
     $rutThieuLyDo = Invoke-Api -Method PATCH -Path "/api/v1/phien-ojt/$maPhien/trang-thai" -Token $adminToken -Body @{
         trangThai = 'Rut'
     }
@@ -1616,6 +1784,17 @@ finally {
         }
         catch {
             Write-Host "  [CANH BAO] Khong don duoc du lieu test: $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+
+        try {
+            $redisKeys = docker exec -i ojt_redis redis-cli --scan --pattern 'ojt:*' 2>$null
+            if ($redisKeys) {
+                $redisKeys | ForEach-Object { docker exec -i ojt_redis redis-cli DEL $_ 2>&1 | Out-Null }
+            }
+            Write-Host '  [OK] Da don khoa Redis' -ForegroundColor Green
+        }
+        catch {
+            Write-Host "  [CANH BAO] Khong don duoc Redis: $($_.Exception.Message)" -ForegroundColor Yellow
         }
     }
     else {

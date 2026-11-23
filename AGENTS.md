@@ -2,12 +2,12 @@
 
 ## 1. Trạng thái repository (quan trọng)
 
-- Đã có backend P1–P4 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm) trong `backend/` (solution `Ojt.sln`, 4 project + test).
+- Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - `database/schema.sql` (33 bảng) và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
-- Chưa có frontend (chỉ có Test Console `/test` phục vụ kiểm thử API).
+- Chưa có frontend (chỉ có Test Console `/test` 18 mục phục vụ kiểm thử API).
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
-- Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P4 xong).
-- Nhánh làm việc: `feature/p4-cham-diem` → merge vào `develop` → `main`.
+- Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
+- Nhánh làm việc: `feature/p5-thong-bao-audit` → merge vào `develop` → `main`.
 
 ## 2. Stack kỹ thuật (chốt, không thay đổi)
 
@@ -18,7 +18,10 @@
 | Database | PostgreSQL 15 | Docker `postgres:15-alpine` |
 | Auth | JWT + BCrypt (không SSO ở MVP) | — |
 | Validation | FluentValidation | 11.x |
-| Job nền | Hangfire + Redis | 1.8 / 7 |
+| Job nền | `BackgroundService` nhắc hạn nộp (Hangfire để dành khi mở rộng) | — |
+| Cache | Redis (khoá đăng nhập, fallback in-memory) | 7 |
+| Email | SMTP (MailHog khi dev / Gmail khi thật) | — |
+| Đóng gói | Dockerfile multi-stage + docker-compose | .NET 8 / postgres 15 |
 | File | MinIO (S3 compatible) | latest |
 | Frontend | React 18 + TypeScript + Vite | — |
 | UI | Ant Design 5 | — |
@@ -28,14 +31,18 @@
 ## 3. Cách chạy hạ tầng (PowerShell)
 
 ```powershell
-# 1. Khởi động PostgreSQL + pgAdmin (chỉ có 2 service trong compose tại root)
-docker compose up -d
+# 1a. Chạy full stack (PostgreSQL + Redis + MailHog + API + pgAdmin)
+docker compose up -d --build
+
+# 1b. Hoặc chỉ hạ tầng để code API ở máy
+docker compose up -d postgres redis mailhog
 
 # 2. Kiểm tra container
 docker compose ps
 
 # 3. Xem database (pgAdmin: http://localhost:5050, admin@ute.udn.vn / admin)
 #    PostgreSQL host port: 5433 (container 5432), user: postgres, pass: postgres, db: ojt
+#    Redis 6379 · MailHog SMTP 1025, UI http://localhost:8025 · API compose http://localhost:5080
 
 # 4. Áp schema (PowerShell KHÔNG hỗ trợ '<' redirect — dùng Get-Content)
 Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
@@ -44,7 +51,10 @@ Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 
-**Gotcha:** Không dùng `docker compose down -v` khi đã có dữ liệu demo — sẽ mất volume.
+**Gotcha:**
+- Không dùng `docker compose down -v` khi đã có dữ liệu demo — sẽ mất volume.
+- Volume mới: PostgreSQL tự nạp `schema.sql` + `seed.sql` qua `/docker-entrypoint-initdb.d`. Volume đã có dữ liệu thì **không nạp lại** (phải chạy tay lệnh 4).
+- Chạy API ở máy: copy `src/Ojt.Api/appsettings.Development.sample.json` → `appsettings.Development.json` (file thật bị `.gitignore`). Smoke test tự set biến môi trường SMTP/Redis nên không cần file này.
 
 ## 4. Quy ước đặt tên (bắt buộc)
 
@@ -64,13 +74,13 @@ docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM informati
 Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 ```
 - `Ojt.Domain`: entity, enum/hằng số (`Constants.cs`), `BaseEntity` (Id, NgayTao, NgaySua, DaXoa). Không reference package ngoài.
-- `Ojt.Application`: DTO, validator (FluentValidation), interface (`IAppDbContext`, `ICurrentUser`, `IAuthService`, `IUserService`, `IAuditLogger`, `ILoginAttemptTracker`, `ITokenService`).
-- `Ojt.Infrastructure`: `AppDbContext` (map snake_case thủ công), `AuthService`, `UserService`, `JwtTokenService`, `AuditLogger`, `InMemoryLoginAttemptTracker`; P2–P3 services (đợt, tuyển dụng, ứng tuyển, phiên OJT, nhật ký, bài nộp, tờ trình, hồ sơ SV); P4 `Scoring/`: `RubricService`, `DanhGiaThucTapService`, `DanhGiaSanPhamService`, `DiemTongKetService`, `DanhGiaHelper`.
+- `Ojt.Application`: DTO, validator (FluentValidation), interface (`IAppDbContext`, `ICurrentUser`, `IAuthService`, `IUserService`, `IAuditLogger`, `ILoginAttemptTracker`, `ITokenService`, `IThongBaoService`, `IThongBaoNotifier`, `INhacHanNopService`, `INhatKyHeThongService`).
+- `Ojt.Infrastructure`: `AppDbContext` (map snake_case thủ công), `AuthService`, `UserService`, `JwtTokenService`, `AuditLogger`; P2–P3 services (đợt, tuyển dụng, ứng tuyển, phiên OJT, nhật ký, bài nộp, tờ trình, hồ sơ SV); P4 `Scoring/`: `RubricService`, `DanhGiaThucTapService`, `DanhGiaSanPhamService`, `DiemTongKetService`, `DanhGiaHelper`; P5 `Notifications/`: `ThongBaoService`, `ThongBaoNotifier`, `SmtpEmailSender`, `NhacHanNopService` + `NhacHanNopHostedService`, `Audit/NhatKyHeThongService`, `Security/RedisLoginAttemptTracker`.
 - `Ojt.Api`: chỉ controller + middleware + DI, **không viết LINQ trực tiếp**.
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**138 test** phủ auth/tài khoản, P2–P3, rubric/chấm điểm/xếp loại P4).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**162 test** phủ auth/tài khoản, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ## 6. Quy tắc database (PostgreSQL)
@@ -93,7 +103,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 - Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau` (cho phép thêm `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`).
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): quá hạn **chỉ cảnh báo, KHÔNG khoá tài khoản**. Response `login`/`refresh`/`/auth/me` trả `hanDoiMatKhau`, `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao`. Ngày hạn tính theo múi giờ Việt Nam từ `ngay_cap_tai_khoan` (thiếu thì lấy `ngay_tao`).
 - Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Ojt@2026`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
-- Sai ≥5 lần: khóa 15 phút (Redis); ≥10 lần: `trang_thai = TamKhoa`.
+- Sai ≥5 lần: khóa 15 phút lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s; Redis tắt → in-memory); ≥10 lần: `trang_thai = TamKhoa`.
 - 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
 - Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
 - DataScope (kiểm tra trong handler, không chỉ controller):
@@ -102,6 +112,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `SV` chỉ thấy dữ liệu của `ma_sinh_vien` của mình.
 - Trả **404** thay vì 403 khi truy cập chéo (trừ admin).
 - P4: chấm phiếu DN = `NhanVienDN` đúng doanh nghiệp của phiên; chấm phiếu GV = `GiangVien` phụ trách phiên; chốt/ghi đè điểm = GV phụ trách hoặc Admin; xác nhận phiếu, khoá/mở khoá điểm, xuất CSV = GiaoVu/Admin; dashboard = `VaiTro.DuocXemToanBo`; SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa`.
+- P5: mỗi người chỉ xem/đọc/xoá thông báo của mình (chéo → 404); gửi thông báo thủ công + chạy job nhắc hạn = GiaoVu/Admin; tra cứu nhật ký hệ thống = Admin/GiaoVu (SV/GV → 403).
 
 ## 8. Response envelope (mọi API)
 
@@ -112,6 +123,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 ## 9. Audit log
 
 - Mọi thao tác THEM/SUA/XOA/GHI_DE/MO_HAN/KHOA_DIEM ghi vào `nhat_ky_he_thong` (giá trị cũ/mới JSONB).
+- Tra cứu qua `GET /api/v1/nhat-ky-he-thong` (Admin/GiaoVu), lọc theo bảng, hành động, người dùng, thời gian, từ khoá; chi tiết trả `giaTriCu`/`giaTriMoi` dạng JSON string.
 - Không audit bảng `nhat_ky_he_thong`, `thong_bao`.
 - Không log mật khẩu, token, nội dung file, CCCD đầy đủ (mask `****1234`).
 
@@ -139,6 +151,19 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 5. Rút/ngừng thực tập: **đã có** (P3.1, trạng thái `Rut` + bắt buộc `ly_do_nghi`).
 6. Gmail cá nhân: dùng cho vai trò `NhanVienDN` (mentor doanh nghiệp), không giới hạn domain.
 7. Hạn đổi mật khẩu lần đầu **7 ngày**: quá hạn **chỉ cảnh báo, không khoá** tài khoản (đã code P1.9).
+8. **Thông báo (P5.1)**: tự động cho mọi sự kiện chính (mời/kết quả phỏng vấn, bài tuyển dụng duyệt/trả về, nhật ký duyệt/không duyệt/duyệt thay, nhắc hạn nộp trước 3 ngày, công bố điểm). Sự kiện đã gửi email trực tiếp (mời/kết quả PV) dùng `guiMail: false` để không gửi trùng. Lỗi gửi mail **không** làm hỏng nghiệp vụ.
+9. **Email**: dev dùng **MailHog** trong compose; chạy thật chỉ đổi cấu hình `Smtp:*` sang Gmail, không sửa code.
+10. **Redis**: khoá đăng nhập lưu Redis, không ghi bộ đếm vào DB; Redis tắt thì fallback in-memory để dev vẫn chạy được.
+
+## 13. P5 — thông báo, audit log, Redis & Docker
+
+- Loại sự kiện (`LoaiSuKienThongBao`): `MoiPhongVan`, `KetQuaPhongVan`, `BaiTuyenDungDuyet`, `BaiTuyenDungTraVe`, `NhatKyDuyet`, `NhatKyKhongDuyet`, `NhatKyDuyetThay`, `NhacHanNop`, `CongBoDiem`, `HeThong`.
+- Gắn nghiệp vụ: `UngTuyenService` (mời/kết quả PV → SV), `BaiTuyenDungService` (duyệt/trả → toàn bộ `nhan_vien_dn` của DN), `NhatKyTuanService` (duyệt/không duyệt/duyệt thay → SV), `DiemTongKetService.KhoaAsync` (công bố điểm → SV).
+- `IThongBaoNotifier`: lưu `thong_bao` + gửi mail; người dùng không tồn tại → `null`; tiêu đề cắt 150, nội dung 1.000, URL 255 ký tự. `DaGuiTruocDoAsync` dùng cho chống trùng nhắc hạn theo `(maNguoiDung, loaiSuKien, urlDiDen)`.
+- Nhắc hạn nộp: `GioiHanP5.SoNgayNhacHanNop = 3`; job nền `NhacHanNopHostedService` (cấu hình `Notifications:NhacHanNop` — `InitialDelayMinutes` 30, `IntervalHours` 12) + endpoint thủ công `POST /api/v1/thong-bao/nhac-han-nop`.
+- SMTP: `Smtp:Enabled/Host/Port/UseSsl/UserName/Password/FromEmail/FromName`; `Enabled=false` → chỉ log, `daGuiMail=false`.
+- Docker: `backend/Dockerfile` multi-stage (SDK build → aspnet runtime, cổng 8080); compose service `api` nhận `ConnectionStrings__Default`, `Redis__*`, `Smtp__*` qua biến môi trường; `depends_on` chờ postgres healthy.
+- `thong_bao` và `nhat_ky_he_thong` **không có `ngay_sua`** → entity không kế thừa `BaseEntity`; `thong_bao` xoá mềm (`da_xoa`).
 
 ### Còn treo
 - Có cần tạo tài khoản đăng nhập cho doanh nghiệp ngoài sau khi duyệt tờ trình không?

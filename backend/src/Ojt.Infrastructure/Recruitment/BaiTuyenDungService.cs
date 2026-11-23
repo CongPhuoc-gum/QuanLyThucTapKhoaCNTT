@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
@@ -14,12 +15,35 @@ public class BaiTuyenDungService : IBaiTuyenDungService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IThongBaoNotifier _notifier;
 
-    public BaiTuyenDungService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public BaiTuyenDungService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _notifier = notifier;
+    }
+
+    private async Task ThongBaoChoDoanhNghiepAsync(
+        string maDoanhNghiep,
+        string loaiSuKien,
+        string tieuDe,
+        string noiDung,
+        string? urlDiDen,
+        CancellationToken cancellationToken)
+    {
+        var maNguoiDungs = await _db.NhanVienDns.AsNoTracking()
+            .Where(x => x.MaDoanhNghiep == maDoanhNghiep && x.MaNguoiDung != null)
+            .Select(x => x.MaNguoiDung!)
+            .ToListAsync(cancellationToken);
+
+        await _notifier.GuiNhieuAsync(
+            maNguoiDungs, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail: true, cancellationToken);
     }
 
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
@@ -291,6 +315,14 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
+        await ThongBaoChoDoanhNghiepAsync(
+            bai.MaDoanhNghiep,
+            LoaiSuKienThongBao.BaiTuyenDungDuyet,
+            "Bài tuyển dụng đã được duyệt",
+            $"Bài tuyển dụng \"{bai.TenViTri}\" đã được duyệt và hiển thị cho sinh viên.",
+            $"/bai-tuyen-dung/{bai.Id}",
+            cancellationToken);
+
         return await ChiTietAsync(bai.Id, cancellationToken);
     }
 
@@ -316,6 +348,14 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        await ThongBaoChoDoanhNghiepAsync(
+            bai.MaDoanhNghiep,
+            LoaiSuKienThongBao.BaiTuyenDungTraVe,
+            "Bài tuyển dụng bị trả về",
+            $"Bài tuyển dụng \"{bai.TenViTri}\" bị trả về. Lý do: {bai.LyDoTraVe}",
+            $"/bai-tuyen-dung/{bai.Id}",
+            cancellationToken);
 
         return await ChiTietAsync(bai.Id, cancellationToken);
     }

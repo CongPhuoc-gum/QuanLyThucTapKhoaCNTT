@@ -43,6 +43,9 @@ public interface IAppDbContext
     DbSet<DanhGiaSanPham> DanhGiaSanPhams { get; }
     DbSet<DiemTongKet> DiemTongKets { get; }
 
+    // P5 — thông báo
+    DbSet<ThongBao> ThongBaos { get; }
+
     /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
     DatabaseFacade Database { get; }
 

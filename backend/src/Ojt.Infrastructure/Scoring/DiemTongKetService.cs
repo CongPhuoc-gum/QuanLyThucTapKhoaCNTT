@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
 using Ojt.Application.Scoring;
 using Ojt.Application.Scoring.Dtos;
 using Ojt.Domain.Constants;
@@ -19,12 +20,18 @@ public class DiemTongKetService : IDiemTongKetService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IThongBaoNotifier _notifier;
 
-    public DiemTongKetService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public DiemTongKetService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _notifier = notifier;
     }
 
     private sealed record PhienThongTin(string MaPhien, string? TenGiangVien, string? TenDoanhNghiep);
@@ -311,6 +318,24 @@ public class DiemTongKetService : IDiemTongKetService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        var maNguoiDungSv = await _db.SinhViens.AsNoTracking()
+            .Where(x => x.Id == ban.MaSinhVien)
+            .Select(x => x.MaNguoiDung)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(maNguoiDungSv))
+        {
+            var diem = XepLoaiDiem.TinhDiemCuoiCung(ban.DiemTong, ban.DiemTongDieuChinh);
+            await _notifier.GuiAsync(
+                maNguoiDungSv,
+                LoaiSuKienThongBao.CongBoDiem,
+                "Điểm tổng kết đã được công bố",
+                $"Điểm tổng kết thực tập của bạn là {diem:0.##} (xếp loại {ban.XepLoai}).",
+                $"/diem-tong-ket/{ban.Id}",
+                guiMail: true,
+                cancellationToken);
+        }
 
         return await ChiTietAsync(ban.Id, cancellationToken);
     }

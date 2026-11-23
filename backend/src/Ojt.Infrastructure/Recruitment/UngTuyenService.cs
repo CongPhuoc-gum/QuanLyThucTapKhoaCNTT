@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
@@ -16,13 +17,20 @@ public class UngTuyenService : IUngTuyenService
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
     private readonly IEmailSender _email;
+    private readonly IThongBaoNotifier _notifier;
 
-    public UngTuyenService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IEmailSender email)
+    public UngTuyenService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IEmailSender email,
+        IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
         _email = email;
+        _notifier = notifier;
     }
 
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
@@ -236,6 +244,17 @@ public class UngTuyenService : IUngTuyenService
             $"vào {request.NgayPhongVan:dd/MM/yyyy HH:mm}.",
             cancellationToken);
 
+        // Thông báo trong ứng dụng (email đã gửi ở trên nên không gửi trùng)
+        await _notifier.GuiAsync(
+            hoSo.SinhVien.MaNguoiDung,
+            LoaiSuKienThongBao.MoiPhongVan,
+            "Mời phỏng vấn thực tập",
+            $"Bạn được mời phỏng vấn online cho vị trí {hoSo.BaiTuyenDung?.TenViTri} " +
+            $"vào {request.NgayPhongVan:dd/MM/yyyy HH:mm}.",
+            $"/ho-so-ung-tuyen/{hoSo.Id}",
+            guiMail: false,
+            cancellationToken);
+
         var ketQua = await ChiTietAsync(hoSo.Id, cancellationToken);
         ketQua.DaGuiEmail = daGui;
         return ketQua;
@@ -310,6 +329,15 @@ public class UngTuyenService : IUngTuyenService
                 "Kết quả phỏng vấn thực tập",
                 $"Chúc mừng! Bạn đã được tiếp nhận vào vị trí {tenViTri}.",
                 cancellationToken);
+
+            await _notifier.GuiAsync(
+                hoSo.SinhVien.MaNguoiDung,
+                LoaiSuKienThongBao.KetQuaPhongVan,
+                "Kết quả phỏng vấn: Được tiếp nhận",
+                $"Chúc mừng! Bạn đã được tiếp nhận vào vị trí {tenViTri}.",
+                $"/ho-so-ung-tuyen/{hoSo.Id}",
+                guiMail: false,
+                cancellationToken);
         }
         else
         {
@@ -331,6 +359,16 @@ public class UngTuyenService : IUngTuyenService
                 "Kết quả phỏng vấn thực tập",
                 $"Rất tiếc, bạn chưa được tiếp nhận vào vị trí {tenViTri}." +
                 (string.IsNullOrWhiteSpace(hoSo.LyDoTuChoi) ? "" : $" Lý do: {hoSo.LyDoTuChoi}"),
+                cancellationToken);
+
+            await _notifier.GuiAsync(
+                hoSo.SinhVien.MaNguoiDung,
+                LoaiSuKienThongBao.KetQuaPhongVan,
+                "Kết quả phỏng vấn: Chưa được tiếp nhận",
+                $"Rất tiếc, bạn chưa được tiếp nhận vào vị trí {tenViTri}." +
+                (string.IsNullOrWhiteSpace(hoSo.LyDoTuChoi) ? "" : $" Lý do: {hoSo.LyDoTuChoi}"),
+                $"/ho-so-ung-tuyen/{hoSo.Id}",
+                guiMail: false,
                 cancellationToken);
         }
 
