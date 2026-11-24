@@ -36,7 +36,8 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   └── src/                     # React Router + Ant Design (8 vai trò)
 ├── database/
 │   ├── schema.sql               # DDL 33 bảng PostgreSQL
-│   └── seed.sql                 # Dữ liệu mẫu (5 tài khoản, đợt OJT, rubric...)
+│   ├── seed.sql                 # Dữ liệu mẫu (8 tài khoản, đợt OJT, rubric...)
+│   └── migrations/              # Script nâng cấp cho volume đã có dữ liệu
 ├── docker-compose.yml           # postgres + redis + mailhog + api + web + pgadmin
 └── OJT_v4_ERD.mdj               # Nguồn ERD (StarUML)
 ```
@@ -81,6 +82,13 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
+```
+
+Volume **đã có dữ liệu** (không nạp lại schema) thì chỉ chạy các script nâng cấp trong `database/migrations/` theo thứ tự tên file:
+
+```powershell
+docker cp database\migrations\20261124_partial_unique_soft_delete.sql ojt_pg:/tmp/mig.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -v ON_ERROR_STOP=1 -f /tmp/mig.sql
 ```
 
 Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **33**
@@ -129,7 +137,7 @@ Màn hình theo vai trò:
 |---------|---------------|
 | Sinh viên | Tổng quan, bài tuyển dụng + ứng tuyển, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, hồ sơ cá nhân, điểm của tôi, thông báo |
 | Nhân viên DN | Tổng quan, bài tuyển dụng (đăng/sửa/đóng), hồ sơ ứng tuyển (mời PV/kết quả), phiên thực tập, duyệt nhật ký, chấm điểm quá trình, rubric |
-| Giảng viên | Tổng quan, phiên thực tập, duyệt/đánh giá nhật ký, duyệt bài nộp, duyệt tờ trình, rubric, chấm điểm sản phẩm, điểm tổng kết |
+| Giảng viên | Tổng quan, phiên thực tập, duyệt/đánh giá nhật ký, duyệt bài nộp, rubric, chấm điểm sản phẩm, điểm tổng kết |
 | Giáo vụ / Admin | Toàn bộ: đợt OJT, duyệt bài tuyển dụng, phiên, lịch nộp, tờ trình, rubric, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản, nhật ký hệ thống, thông báo |
 | Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem toàn bộ (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, điểm tổng kết, thống kê điểm |
 
@@ -151,7 +159,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.p
 
 Script tự khởi động API ở cổng 5080, chạy **368 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `368/368 PASS`.
 
-Unit test: **162/162 PASS**, build `0 warning / 0 error`.
+Unit test: **170/170 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -220,6 +228,7 @@ Quy tắc nghiệp vụ P1:
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm trước 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): tính từ `ngayCapTaiKhoan` (thiếu thì lấy `ngayTao`). Quá hạn **chỉ cảnh báo, không khoá tài khoản**.
 - Response `login`, `refresh`, `/auth/me` có thêm: `hanDoiMatKhau` (ngày hạn `yyyy-MM-dd`), `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao` (câu nhắc cho người dùng).
 - Sai mật khẩu 5 lần → khoá tạm 15 phút (423); 10 lần → tài khoản `TamKhoa`. Mật khẩu cấp mới dùng chung `Ojt@2026`.
+- **Import tài khoản từ Excel** (`POST /nguoi-dung/import`): màn hình Tài khoản người dùng có nút *Import từ Excel* → tải file mẫu `.xlsx` (2 sheet: `Tai khoan` + `Huong dan`), điền dữ liệu, tải lên để xem trước ngay trên trình duyệt rồi mới gửi. File tối đa 5MB / 500 dòng; dòng lỗi bị bỏ qua và báo theo đúng số dòng Excel, dòng hợp lệ vẫn được tạo; tải được file kết quả. Kiểm tra trùng email/CCCD/mã số cả trong file lẫn với dữ liệu đã có; tài khoản đã xoá mềm không chiếm khoá (unique partial `WHERE da_xoa = FALSE`).
 
 ## API đã có (P2 — đợt, tuyển dụng, ứng tuyển)
 

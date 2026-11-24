@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `web` trong compose).
-- `database/schema.sql` (33 bảng) và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (33 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -87,7 +87,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**162 test** phủ auth/tài khoản, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**170 test** phủ auth/tài khoản, import Excel, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -108,13 +108,15 @@ src/
 - 1 trang phục vụ nhiều vai trò, hành động hiển thị theo `roles`; guard chặn URL sai quyền → `/403`.
 - API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
 - `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
+- **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (25 cột theo vai trò, sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, bỏ qua dòng lỗi và báo theo đúng số dòng Excel.
+- Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê; tờ trình DN ngoài chỉ Sinh viên + Giáo vụ/Admin (GV chỉ duyệt nhật ký/bài nộp, không duyệt tờ trình).
 
 ## 6. Quy tắc database (PostgreSQL)
 
 - PK: `CHAR(36)` UUID, tên `ma_` + TênBảng.
 - Mọi bảng nghiệp vụ có cột `da_xoa BOOLEAN DEFAULT FALSE` (soft delete, **không xóa cứng**).
 - EF global query filter: `HasQueryFilter(e => !e.DaXoa)`.
-- Unique index phải là **partial**: `WHERE da_xoa = FALSE`.
+- Unique index phải là **partial**: `WHERE da_xoa = FALSE` (email, CCCD, mã số SV/GV/cán bộ, MST doanh nghiệp). Volume cũ chạy `database/migrations/20261124_partial_unique_soft_delete.sql`; volume mới dùng `schema.sql` đã sửa.
 - Ngày giờ DB: `timestamptz`; ngày nghiệp vụ: `date`.
 - Điểm: `numeric(5,2)`, 0–100. Làm tròn: `Math.Round(x, 2, MidpointRounding.AwayFromZero)`.
 - Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
