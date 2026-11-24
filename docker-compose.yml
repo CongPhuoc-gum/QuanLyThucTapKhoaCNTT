@@ -63,6 +63,17 @@
         condition: service_started
     restart: unless-stopped
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ojt_web
+    ports:
+      - "5081:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
   pgadmin:
     image: dpage/pgadmin4:8
     environment:
