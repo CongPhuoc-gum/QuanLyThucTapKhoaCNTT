@@ -177,6 +177,10 @@ export interface HoSoUngTuyen {
   emailSinhVien?: string | null
   lop?: string | null
   nganhHoc?: string | null
+  maHoSoCaNhan?: string | null
+  tieuDeHoSo?: string | null
+  viTriMongMuon?: string | null
+  urlFileCv?: string | null
   trangThai: string
   ngayNop: string | null
   ngayPhongVan: string | null
@@ -293,6 +297,9 @@ export interface BaiNop {
   nguoiDuyet: string | null
   ngayDuyet: string | null
   nhanXet: string | null
+  diem: number | null
+  nguoiCham: string | null
+  ngayCham: string | null
   maSinhVien?: string | null
   maSoSinhVien?: string | null
   hoTenSinhVien?: string | null
@@ -372,6 +379,49 @@ export interface KinhNghiem {
   denNgay: string | null
   moTaCongViec: string | null
   ngayTao: string
+}
+
+// ---------------------------------------------------------------------------
+// Hồ sơ cá nhân (CV) — sinh viên tạo nhiều hồ sơ, chọn khi ứng tuyển
+// ---------------------------------------------------------------------------
+export interface HoSoCaNhan {
+  maHoSoCaNhan: string
+  maSinhVien: string
+  maSoSinhVien?: string | null
+  hoTenSinhVien?: string | null
+  lop?: string | null
+  nganhHoc?: string | null
+  emailSinhVien?: string | null
+  tieuDe: string
+  viTriMongMuon: string | null
+  thuGioiThieu: string | null
+  urlFileCv: string | null
+  kyNangs: KyNangSinhVien[]
+  kinhNghiems: KinhNghiem[]
+  chungChis: ChungChi[]
+  ngayTao: string
+  ngaySua: string | null
+}
+
+export interface LuuHoSoCaNhan {
+  tieuDe: string
+  viTriMongMuon?: string | null
+  thuGioiThieu?: string | null
+  urlFileCv?: string | null
+  maKyNangs: string[]
+  maKinhNghiems: string[]
+  maChungChis: string[]
+}
+
+/** Sinh viên tìm thấy để thêm vào bài tuyển dụng. */
+export interface SinhVienChon {
+  maSinhVien: string
+  maSoSinhVien: string
+  hoTen: string
+  email: string
+  lop: string | null
+  nganhHoc: string | null
+  soHoSoCaNhan: number
 }
 
 // ---------------------------------------------------------------------------

@@ -98,6 +98,12 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: <SolutionOutlined />,
         roles: [R.SinhVien, R.NhanVienDN, ...R_QUAN_LY],
       },
+      {
+        path: '/ho-so-ca-nhan',
+        label: 'CV ứng tuyển',
+        icon: <FileDoneOutlined />,
+        roles: [R.SinhVien],
+      },
     ],
   },
   {
@@ -116,13 +122,13 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/bai-nop',
         label: 'Bài nộp',
         icon: <FormOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_QUAN_LY],
       },
       {
         path: '/to-trinh',
         label: 'Tờ trình DN ngoài',
         icon: <BankOutlined />,
-        roles: [R.SinhVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
       },
     ],
   },

@@ -261,6 +261,18 @@ export function UngTuyenPage() {
             <div>Vị trí: {detail.tenViTri}</div>
             <div>Doanh nghiệp: {detail.tenDoanhNghiep}</div>
             <div>
+              Hồ sơ (CV): {detail.tieuDeHoSo ?? '—'}
+              {detail.viTriMongMuon ? ` · ${detail.viTriMongMuon}` : ''}
+              {detail.urlFileCv ? (
+                <>
+                  {' · '}
+                  <a href={detail.urlFileCv} target="_blank" rel="noreferrer">
+                    Xem file CV
+                  </a>
+                </>
+              ) : null}
+            </div>
+            <div>
               Trạng thái: <StatusTag map={TRANG_THAI_UNG_TUYEN} value={detail.trangThai} />
             </div>
             <div>Ngày nộp: {formatDateTime(detail.ngayNop)}</div>

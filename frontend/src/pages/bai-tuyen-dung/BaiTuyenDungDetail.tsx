@@ -3,6 +3,7 @@ import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal,
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { StatusTag } from '../../components/StatusTag'
 import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN } from '../../constants/labels'
 import { http, toApiError } from '../../lib/http'
@@ -24,6 +25,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const { message } = AntdApp.useApp()
   const [returnOpen, setReturnOpen] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [chonHoSoOpen, setChonHoSoOpen] = useState(false)
   const [form] = Form.useForm<{ lyDo: string }>()
 
   const canApprove = hasRole(...R_QUAN_LY)
@@ -41,12 +43,13 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
     }
   }
 
-  const apply = async () => {
+  const apply = async (maHoSoCaNhan: string) => {
     if (!record) return
     setApplying(true)
     try {
-      await http.post('/ung-tuyen', { maBai: record.maBai })
+      await http.post('/ung-tuyen', { maBai: record.maBai, maHoSoCaNhan })
       message.success('Đã nộp hồ sơ ứng tuyển. Theo dõi kết quả ở mục Hồ sơ ứng tuyển.')
+      setChonHoSoOpen(false)
       onChanged()
       onClose()
     } catch (err) {
@@ -67,7 +70,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           <Space wrap>
             {canEdit ? <Button onClick={() => onEdit(record)}>Sửa</Button> : null}
             {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
-              <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => void apply()}>
+              <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => setChonHoSoOpen(true)}>
                 Ứng tuyển
               </Button>
             ) : null}
@@ -208,6 +211,13 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           </Modal>
         </>
       ) : null}
+
+      <ChonHoSoModal
+        open={chonHoSoOpen}
+        submitting={applying}
+        onCancel={() => setChonHoSoOpen(false)}
+        onChon={(maHoSoCaNhan) => void apply(maHoSoCaNhan)}
+      />
     </Drawer>
   )
 }

@@ -23,6 +23,7 @@ const DoiMatKhauPage = page(() => import('./pages/DoiMatKhauPage'), 'DoiMatKhauP
 const DotOjtPage = page(() => import('./pages/DotOjtPage'), 'DotOjtPage')
 const ForbiddenPage = page(() => import('./pages/ErrorPages'), 'ForbiddenPage')
 const HoSoSinhVienPage = page(() => import('./pages/HoSoSinhVienPage'), 'HoSoSinhVienPage')
+const HoSoCaNhanPage = page(() => import('./pages/HoSoCaNhanPage'), 'HoSoCaNhanPage')
 const LichBaoCaoPage = page(() => import('./pages/LichBaoCaoPage'), 'LichBaoCaoPage')
 const LoginPage = page(() => import('./pages/LoginPage'), 'LoginPage')
 const NguoiDungPage = page(() => import('./pages/NguoiDungPage'), 'NguoiDungPage')
@@ -122,7 +123,7 @@ export default function App() {
               <Route
                 path="/bai-nop"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_QUAN_LY]}>
                     <BaiNopPage />
                   </RequireRole>
                 }
@@ -130,7 +131,9 @@ export default function App() {
               <Route
                 path="/to-trinh"
                 element={
-                  <RequireRole roles={[R.SinhVien, ...R_QUAN_LY]}>
+                  <RequireRole
+                    roles={[R.SinhVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}
+                  >
                     <ToTrinhPage />
                   </RequireRole>
                 }
@@ -192,6 +195,14 @@ export default function App() {
                 element={
                   <RequireRole roles={[R.SinhVien]}>
                     <HoSoSinhVienPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/ho-so-ca-nhan"
+                element={
+                  <RequireRole roles={[R.SinhVien]}>
+                    <HoSoCaNhanPage />
                   </RequireRole>
                 }
               />

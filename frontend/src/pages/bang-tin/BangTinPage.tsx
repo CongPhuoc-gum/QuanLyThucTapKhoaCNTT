@@ -13,6 +13,7 @@ import { Alert, App as AntdApp, Avatar, Button, Card, Divider, Empty, Input, Ske
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { StatusTag } from '../../components/StatusTag'
+import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { TRANG_THAI_UNG_TUYEN } from '../../constants/labels'
 import { daysUntil, formatDate, formatTimeAgo, isPast } from '../../lib/format'
 import { useAsync } from '../../lib/hooks'
@@ -74,7 +75,8 @@ export function BangTinPage() {
   const [boLoc, setBoLoc] = useState<BoLoc>('tat-ca')
   const [tuKhoa, setTuKhoa] = useState('')
   const [soBaiHienThi, setSoBaiHienThi] = useState(SO_BAI_MOI_LAN)
-  const [dangUngTuyen, setDangUngTuyen] = useState<string | null>(null)
+  const [dangUngTuyen, setDangUngTuyen] = useState(false)
+  const [baiDangNop, setBaiDangNop] = useState<BaiTuyenDung | null>(null)
   const [daNopThem, setDaNopThem] = useState<Record<string, string>>({})
   const [chiTiet, setChiTiet] = useState<BaiTuyenDung | null>(null)
   const sentinel = useRef<HTMLDivElement | null>(null)
@@ -145,16 +147,18 @@ export function BangTinPage() {
     return () => observer.disconnect()
   }, [baiDaLoc.length])
 
-  const ungTuyen = async (bai: BaiTuyenDung) => {
-    setDangUngTuyen(bai.maBai)
+  const ungTuyen = async (maHoSoCaNhan: string) => {
+    if (!baiDangNop) return
+    setDangUngTuyen(true)
     try {
-      await http.post('/ung-tuyen', { maBai: bai.maBai })
+      await http.post('/ung-tuyen', { maBai: baiDangNop.maBai, maHoSoCaNhan })
       message.success('Đã nộp hồ sơ ứng tuyển. Theo dõi kết quả ở mục Hồ sơ ứng tuyển.')
-      setDaNopThem((value) => ({ ...value, [bai.maBai]: 'ChoDuyet' }))
+      setDaNopThem((value) => ({ ...value, [baiDangNop.maBai]: 'ChoDuyet' }))
+      setBaiDangNop(null)
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
-      setDangUngTuyen(null)
+      setDangUngTuyen(false)
     }
   }
 
@@ -362,8 +366,8 @@ export function BangTinPage() {
                         size="small"
                         type="primary"
                         icon={<SendOutlined />}
-                        loading={dangUngTuyen === bai.maBai}
-                        onClick={() => void ungTuyen(bai)}
+                        loading={dangUngTuyen}
+                        onClick={() => setBaiDangNop(bai)}
                       >
                         Ứng tuyển ngay
                       </Button>
@@ -397,6 +401,13 @@ export function BangTinPage() {
         onClose={() => setChiTiet(null)}
         onChanged={feed.reload}
         onEdit={() => undefined}
+      />
+
+      <ChonHoSoModal
+        open={Boolean(baiDangNop)}
+        submitting={dangUngTuyen}
+        onCancel={() => setBaiDangNop(null)}
+        onChon={(maHoSoCaNhan) => void ungTuyen(maHoSoCaNhan)}
       />
     </div>
   )
