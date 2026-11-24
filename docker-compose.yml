@@ -43,6 +43,7 @@
     container_name: ojt_api
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Swagger__Enabled: "true"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=ojt;Username=postgres;Password=postgres"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379"
@@ -61,6 +62,17 @@
         condition: service_started
       mailhog:
         condition: service_started
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ojt_web
+    ports:
+      - "5081:80"
+    depends_on:
+      - api
     restart: unless-stopped
 
   pgadmin:

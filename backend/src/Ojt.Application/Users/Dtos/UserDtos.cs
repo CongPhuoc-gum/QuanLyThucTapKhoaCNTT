@@ -135,6 +135,7 @@ public class HoSoResponse
     public string? MaDoanhNghiep { get; set; }
     public string? TenDoanhNghiep { get; set; }
     public string? ChucDanh { get; set; }
+    public int? SoSinhVienHuongDanToiDa { get; set; }
 }
 
 public class TaoNguoiDungResponse
@@ -150,6 +151,10 @@ public class TaoNguoiDungResponse
 
 public class ImportNguoiDungRequest
 {
+    /// <summary>Tên file Excel/CSV nguồn (để tra cứu lịch sử import).</summary>
+    [MaxLength(255, ErrorMessage = "Tên file tối đa 255 ký tự.")]
+    public string? TenFile { get; set; }
+
     [Required(ErrorMessage = "Danh sách người dùng không được để trống.")]
     [MinLength(1, ErrorMessage = "Cần ít nhất 1 dòng dữ liệu.")]
     public List<TaoNguoiDungRequest> DanhSach { get; set; } = new();

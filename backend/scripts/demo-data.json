@@ -1,0 +1,168 @@
+{
+  "bai1": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "tenViTri": "Thực tập sinh Backend .NET",
+    "moTaCongViec": "Phát triển API ASP.NET Core cho hệ thống quản lý nội bộ, viết unit test và tham gia review code cùng nhóm.",
+    "yeuCauChung": "Nắm vững C#, SQL; chủ động, chăm chỉ, có tinh thần học hỏi và làm việc nhóm.",
+    "soLuong": 3,
+    "hanNopUngTuyen": "2026-12-31",
+    "diaDiem": "48 Cao Thắng, Hải Châu, Đà Nẵng",
+    "loaiHinhLamViec": "Toàn thời gian",
+    "mucHoTro": "3.500.000 VNĐ/tháng",
+    "soNamKinhNghiemToiThieu": 0,
+    "moTaKinhNghiem": "Không yêu cầu kinh nghiệm, ưu tiên sinh viên năm cuối.",
+    "yeuCauKyNangs": [
+      { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001", "mucDoToiThieu": 3, "batBuoc": true },
+      { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDoToiThieu": 2, "batBuoc": false }
+    ],
+    "yeuCauNgoaiNgus": [
+      { "ngonNgu": "Tiếng Anh", "diemToiThieu": 85, "capDoToiThieu": "B1", "batBuoc": false }
+    ]
+  },
+  "bai2": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "tenViTri": "Thực tập sinh Frontend React",
+    "moTaCongViec": "Xây dựng giao diện quản trị bằng React + TypeScript, phối hợp với backend để hoàn thiện tính năng.",
+    "yeuCauChung": "Biết React, TypeScript, hiểu HTML/CSS; có sản phẩm cá nhân là lợi thế.",
+    "soLuong": 2,
+    "hanNopUngTuyen": "2026-12-20",
+    "diaDiem": "Tầng 5, 48 Cao Thắng, Hải Châu, Đà Nẵng",
+    "loaiHinhLamViec": "Toàn thời gian",
+    "mucHoTro": "3.000.000 VNĐ/tháng",
+    "yeuCauKyNangs": [
+      { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000002", "mucDoToiThieu": 3, "batBuoc": true }
+    ],
+    "yeuCauNgoaiNgus": []
+  },
+  "bai3": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "tenViTri": "Thực tập sinh Kiểm thử phần mềm (đang chờ duyệt)",
+    "moTaCongViec": "Viết test case, thực hiện kiểm thử chức năng và báo lỗi trên hệ thống quản lý.",
+    "yeuCauChung": "Cẩn thận, tỉ mỉ, có tư duy phân tích.",
+    "soLuong": 1,
+    "hanNopUngTuyen": "2027-01-10",
+    "diaDiem": "48 Cao Thắng, Hải Châu, Đà Nẵng",
+    "loaiHinhLamViec": "Bán thời gian",
+    "mucHoTro": "2.000.000 VNĐ/tháng",
+    "yeuCauKyNangs": [],
+    "yeuCauNgoaiNgus": []
+  },
+  "nhatKy1": {
+    "tuan": 1,
+    "noiDungCongViec": "Tìm hiểu quy trình phát triển phần mềm của công ty, cài đặt môi trường .NET 8 và đọc tài liệu hệ thống quản lý nội bộ.",
+    "thanhTichDuoc": "Hoàn thành cài đặt môi trường, chạy được dự án mẫu ở máy cá nhân.",
+    "vanDeKhoKhan": "Mất thời gian cấu hình chứng chỉ HTTPS ở môi trường dev.",
+    "keHoachTuanSau": "Nhận module quản lý người dùng, viết API CRUD đầu tiên.",
+    "urlFileKy": "https://example.com/files/nhat-ky-tuan-1.pdf"
+  },
+  "nhatKy2": {
+    "tuan": 2,
+    "noiDungCongViec": "Viết API CRUD cho module người dùng, bổ sung validator và unit test cho các trường hợp lỗi.",
+    "thanhTichDuoc": "Hoàn thành 6 endpoint, 12 unit test chạy xanh.",
+    "vanDeKhoKhan": "Cần thống nhất lại quy ước đặt tên cột với nhóm backend.",
+    "keHoachTuanSau": "Tối ưu truy vấn danh sách và bổ sung phân trang.",
+    "urlFileKy": "https://example.com/files/nhat-ky-tuan-2.pdf"
+  },
+  "lichBaoCao": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "loai": "BaoCao",
+    "tieuDe": "Báo cáo thực tập tốt nghiệp",
+    "moTa": "Báo cáo tổng kết quá trình thực tập, sản phẩm bàn giao và đánh giá bản thân.",
+    "ngayBatDauNop": "2026-11-01",
+    "hanNop": "2027-01-10T17:00:00",
+    "batBuoc": true
+  },
+  "lichDeCuong": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "loai": "DeCuong",
+    "tieuDe": "Nộp đề cương thực tập",
+    "moTa": "Đề cương mô tả công việc dự kiến trong thời gian thực tập.",
+    "ngayBatDauNop": "2026-10-20",
+    "hanNop": "2026-11-05T17:00:00",
+    "batBuoc": true
+  },
+  "lichBieuMau": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "loai": "BieuMauKy",
+    "tieuDe": "Nộp biểu mẫu cam kết thực tập",
+    "moTa": "Biểu mẫu cam kết giữa sinh viên, doanh nghiệp và khoa.",
+    "ngayBatDauNop": "2026-11-01",
+    "hanNop": "2026-11-26T17:00:00",
+    "batBuoc": true
+  },
+  "baiNop": {
+    "tenGocFile": "bao-cao-thuc-tap-le-thi-sinh-vien.pdf",
+    "urlFile": "https://example.com/files/bao-cao-thuc-tap-le-thi-sinh-vien.pdf"
+  },
+  "danhGiaDn": {
+    "nhanXet": "Tinh thần học hỏi tốt, hoàn thành đúng tiến độ, chủ động trao đổi với mentor.",
+    "diemChiTiet": [
+      { "maTieuChi": "30000000-0000-0000-0000-000000000001", "diem": 9 },
+      { "maTieuChi": "30000000-0000-0000-0000-000000000002", "diem": 8 },
+      { "maTieuChi": "30000000-0000-0000-0000-000000000003", "diem": 8.5 },
+      { "maTieuChi": "30000000-0000-0000-0000-000000000004", "diem": 8 }
+    ]
+  },
+  "danhGiaGv": {
+    "nhanXet": "Báo cáo đầy đủ, sản phẩm chạy được, phần bảo vệ cần tự tin hơn.",
+    "diemChiTiet": [
+      { "maTieuChi": "30000000-0000-0000-0000-000000000005", "diem": 8.5 },
+      { "maTieuChi": "30000000-0000-0000-0000-000000000006", "diem": 9 },
+      { "maTieuChi": "30000000-0000-0000-0000-000000000007", "diem": 8 }
+    ]
+  },
+  "toTrinh": {
+    "maDot": "ffffffff-0000-0000-0000-000000000001",
+    "tenDoanhNghiep": "Công ty Cổ phần Giải pháp số Đà Nẵng",
+    "maSoThue": "0402101234",
+    "diaChi": "Tầng 8, 68 Bạch Đằng, Hải Châu, Đà Nẵng",
+    "linhVuc": "Công nghệ thông tin",
+    "viTriThucTap": "Thực tập sinh lập trình viên",
+    "nguoiHuongDan": "Nguyễn Anh Khoa",
+    "chucVuNguoiHuongDan": "Trưởng nhóm kỹ thuật",
+    "emailNguoiHuongDan": "khoa.nguyen@dnsolution.vn",
+    "soDienThoaiNguoiHuongDan": "02363888888",
+    "lyDoChon": "Công ty có môi trường làm việc phù hợp, có mentor trực tiếp hướng dẫn và có nhiều dự án thực tế."
+  },
+  "chungChi": {
+    "tenChungChi": "TOEIC Listening và Reading",
+    "ngonNgu": "Tiếng Anh",
+    "soDiem": 92.5,
+    "capDo": "B2",
+    "ngayCap": "2026-06-15",
+    "ngayHetHan": "2028-06-15",
+    "noiCap": "IIG Việt Nam",
+    "urlFileScan": "https://example.com/files/toeic-720.pdf"
+  },
+  "chungChi2": {
+    "tenChungChi": "Chứng chỉ tiếng Nhật JLPT N3",
+    "ngonNgu": "Tiếng Nhật",
+    "soDiem": 85,
+    "capDo": "N3",
+    "ngayCap": "2025-12-10",
+    "ngayHetHan": "2027-12-10",
+    "noiCap": "Japan Foundation",
+    "urlFileScan": "https://example.com/files/jlpt-n3.pdf"
+  },
+  "kyNang": {
+    "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001",
+    "mucDo": 4,
+    "soNamKinhNghiem": 1.5,
+    "moTa": "Đã hoàn thành 3 dự án ASP.NET Core, quen với EF Core và unit test."
+  },
+  "kinhNghiem": {
+    "tenCongTy": "Trung tâm Công nghệ thông tin Đại học Đà Nẵng",
+    "viTriLamViec": "Cộng tác viên phát triển phần mềm",
+    "linhVuc": "Công nghệ thông tin",
+    "tuNgay": "2026-06-01",
+    "denNgay": "2026-08-31",
+    "moTaCongViec": "Xây dựng module quản lý người dùng và viết tài liệu API cho hệ thống nội bộ."
+  },
+  "thongBao": {
+    "vaiTro": "SinhVien",
+    "tieuDe": "Lịch bảo vệ thực tập tốt nghiệp",
+    "noiDung": "Sinh viên chuẩn bị báo cáo và sản phẩm, lịch bảo vệ dự kiến tổ chức trong tuần cuối của đợt thực tập.",
+    "urlDiDen": "/diem-cua-toi",
+    "guiMail": false
+  }
+}

@@ -14,8 +14,8 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 | Cache / khoá đăng nhập | Redis 7 (tự fallback in-memory khi Redis tắt) |
 | Email | SMTP — MailHog khi dev, Gmail khi chạy thật (cấu hình `Smtp:*`) |
 | Job nền | `BackgroundService` nhắc hạn nộp (chu kỳ 12 giờ) |
-| Đóng gói | Dockerfile + docker-compose (postgres, redis, mailhog, api, pgadmin) |
-| Frontend | React 18 + TypeScript + Vite + Ant Design 5 (chưa làm) |
+| Đóng gói | Dockerfile + docker-compose (postgres, redis, mailhog, api, **web**, pgadmin) |
+| Frontend | React 18 + TypeScript + Vite + Ant Design 5 (nginx phục vụ bản build) |
 
 ## Cấu trúc repository
 
@@ -30,10 +30,15 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   │   ├── Ojt.Infrastructure/  # EF Core, JWT, BCrypt, audit, nghiệp vụ P2–P5
 │   │   └── Ojt.Api/             # Controller, middleware, Program.cs, Test Console
 │   └── tests/Ojt.UnitTests/     # xUnit
+├── frontend/
+│   ├── Dockerfile               # build Vite → nginx
+│   ├── nginx.conf               # SPA fallback + proxy /api → api:8080
+│   └── src/                     # React Router + Ant Design (8 vai trò)
 ├── database/
 │   ├── schema.sql               # DDL 33 bảng PostgreSQL
-│   └── seed.sql                 # Dữ liệu mẫu (5 tài khoản, đợt OJT, rubric...)
-├── docker-compose.yml           # postgres + redis + mailhog + api + pgadmin
+│   ├── seed.sql                 # Dữ liệu mẫu (8 tài khoản, đợt OJT, rubric...)
+│   └── migrations/              # Script nâng cấp cho volume đã có dữ liệu
+├── docker-compose.yml           # postgres + redis + mailhog + api + web + pgadmin
 └── OJT_v4_ERD.mdj               # Nguồn ERD (StarUML)
 ```
 
@@ -63,6 +68,7 @@ docker compose ps
 | MailHog UI | http://localhost:8025 | xem thư đã gửi |
 | pgAdmin | http://localhost:5050 | `admin@ute.udn.vn` / `admin` |
 | API (khi chạy bằng compose) | http://localhost:5080 | Swagger `/swagger`, Test Console `/test` |
+| Web (khi chạy bằng compose) | http://localhost:5081 | bản build React phục vụ bằng nginx |
 
 > Lần đầu tạo volume, PostgreSQL tự nạp `database/schema.sql` + `database/seed.sql` (mount vào
 > `/docker-entrypoint-initdb.d`). Volume đã có dữ liệu thì **không nạp lại** — muốn nạp lại phải xoá volume
@@ -70,8 +76,19 @@ docker compose ps
 
 ### 2. Nạp schema + dữ liệu mẫu
 ```powershell
-Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
-Get-Content database\seed.sql   | docker exec -i ojt_pg psql -U postgres -d ojt
+# Dùng docker cp + psql -f để giữ nguyên UTF-8 (Get-Content | docker exec sẽ làm hỏng tiếng Việt)
+docker cp database\schema.sql ojt_pg:/tmp/schema.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
+
+docker cp database\seed.sql ojt_pg:/tmp/seed.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
+```
+
+Volume **đã có dữ liệu** (không nạp lại schema) thì chỉ chạy các script nâng cấp trong `database/migrations/` theo thứ tự tên file:
+
+```powershell
+docker cp database\migrations\20261124_partial_unique_soft_delete.sql ojt_pg:/tmp/mig.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -v ON_ERROR_STOP=1 -f /tmp/mig.sql
 ```
 
 Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **33**
@@ -96,7 +113,35 @@ dotnet run --project src\Ojt.Api --urls "http://localhost:5080"
 - Health: http://localhost:5080/health
 - **Test Console (bấm chuột để test API)**: http://localhost:5080/test
 
-### 4. Test
+### 4. Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev      # http://localhost:5173 — proxy /api sang http://localhost:5080
+```
+
+```powershell
+npm run build    # tsc -b + vite build → frontend/dist
+npm run lint     # oxlint
+```
+
+- Router dùng `react-router-dom` + `lazy()` code-split từng trang; Ant Design 5.
+- Menu và nút hành động lọc theo vai trò; `RequireAuth` / `RequireRole` chặn URL sai quyền → `/403`.
+- Token lưu `localStorage`, axios interceptor tự refresh; 401 hết hạn → tự đăng xuất.
+- Chạy bằng Docker: service `frontend` (nginx) → http://localhost:5081, proxy `/api/` sang `api:8080`.
+
+Màn hình theo vai trò:
+
+| Vai trò | Khu chức năng |
+|---------|---------------|
+| Sinh viên | Tổng quan, bài tuyển dụng + ứng tuyển, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, hồ sơ cá nhân, điểm của tôi, thông báo |
+| Nhân viên DN | Tổng quan, bài tuyển dụng (đăng/sửa/đóng), hồ sơ ứng tuyển (mời PV/kết quả), phiên thực tập, duyệt nhật ký, chấm điểm quá trình, rubric |
+| Giảng viên | Tổng quan, phiên thực tập, duyệt/đánh giá nhật ký, duyệt bài nộp, rubric, chấm điểm sản phẩm, điểm tổng kết |
+| Giáo vụ / Admin | Toàn bộ: đợt OJT, duyệt bài tuyển dụng, phiên, lịch nộp, tờ trình, rubric, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản, nhật ký hệ thống, thông báo |
+| Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem toàn bộ (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, điểm tổng kết, thống kê điểm |
+
+### 5. Test
 
 **Unit test** (không cần Docker, ~5 giây):
 
@@ -114,7 +159,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.p
 
 Script tự khởi động API ở cổng 5080, chạy **368 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `368/368 PASS`.
 
-Unit test: **162/162 PASS**, build `0 warning / 0 error`.
+Unit test: **170/170 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -131,8 +176,33 @@ Unit test: **162/162 PASS**, build `0 warning / 0 error`.
 | `gv001@gv.ute.udn.vn` | `GiangVien@2026` | GiangVien | Phải đổi mật khẩu lần đầu |
 | `sv001@sv.ute.udn.vn` | `SinhVien@2026` | SinhVien | Phải đổi mật khẩu lần đầu |
 | `mentor01@gmail.com` | `Mentor@2026` | NhanVienDN | Phải đổi mật khẩu lần đầu |
+| `lanhdaokhoa@ute.udn.vn` | `Ojt@2026` | LanhDaoKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
+| `trungkhoa@ute.udn.vn` | `Ojt@2026` | TrungKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
+| `trungbomon@ute.udn.vn` | `Ojt@2026` | TrungBoMon | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
 
 Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Ojt@2026` cho mọi tài khoản** (`Auth:DefaultPassword`, không sinh ngẫu nhiên từng email) — người dùng phải đổi ở lần đăng nhập đầu.
+
+### Dữ liệu demo cho giao diện
+
+`seed.sql` chỉ có dữ liệu danh mục (đợt, lịch, rubric, tài khoản). Để có dữ liệu đầy đủ cho mọi màn hình, chạy script gọi API thật theo đúng luồng nghiệp vụ:
+
+```powershell
+# 1. Xoá dữ liệu cũ (tuỳ chọn) rồi nạp lại seed
+$list = ((docker exec -i ojt_pg psql -U postgres -d ojt -t -A -c "SELECT tablename FROM pg_tables WHERE schemaname='public';") -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join ', '
+"TRUNCATE $list CASCADE;" | docker exec -i ojt_pg psql -U postgres -d ojt
+docker cp database\seed.sql ojt_pg:/tmp/seed.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
+
+# 2. Tắt bắt buộc đổi mật khẩu lần đầu để script đăng nhập được
+docker exec -i ojt_pg psql -U postgres -d ojt -c "UPDATE nguoi_dung SET phai_doi_mat_khau = false;"
+
+# 3. Sinh dữ liệu demo (API phải đang chạy ở cổng 5080)
+powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\demo-seed.ps1
+```
+
+Kết quả: 3 bài tuyển dụng (1 đã duyệt, 1 trả về, 1 chờ duyệt), 1 hồ sơ ứng tuyển đã tiếp nhận, 1 phiên OJT, nhật ký tuần, lịch nộp + bài nộp, tờ trình DN ngoài đã duyệt, 2 chứng chỉ, kỹ năng/kinh nghiệm, phiếu chấm DN + GV, điểm tổng kết đã khoá 87.5, thông báo và nhật ký hệ thống. Script chạy lại an toàn (bỏ qua bản ghi đã có).
+
+Muốn khôi phục trạng thái "bắt buộc đổi mật khẩu lần đầu" như seed: `UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE WHERE vai_tro <> 'Admin';`.
 
 ## API đã có (P1)
 
@@ -158,6 +228,7 @@ Quy tắc nghiệp vụ P1:
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm trước 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): tính từ `ngayCapTaiKhoan` (thiếu thì lấy `ngayTao`). Quá hạn **chỉ cảnh báo, không khoá tài khoản**.
 - Response `login`, `refresh`, `/auth/me` có thêm: `hanDoiMatKhau` (ngày hạn `yyyy-MM-dd`), `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao` (câu nhắc cho người dùng).
 - Sai mật khẩu 5 lần → khoá tạm 15 phút (423); 10 lần → tài khoản `TamKhoa`. Mật khẩu cấp mới dùng chung `Ojt@2026`.
+- **Import tài khoản từ Excel** (`POST /nguoi-dung/import`): màn hình Tài khoản người dùng có nút *Import từ Excel* → tải file mẫu `.xlsx` (2 sheet: `Tai khoan` + `Huong dan`), điền dữ liệu, tải lên để xem trước ngay trên trình duyệt rồi mới gửi. File tối đa 5MB / 500 dòng; dòng lỗi bị bỏ qua và báo theo đúng số dòng Excel, dòng hợp lệ vẫn được tạo; tải được file kết quả. Kiểm tra trùng email/CCCD/mã số cả trong file lẫn với dữ liệu đã có; tài khoản đã xoá mềm không chiếm khoá (unique partial `WHERE da_xoa = FALSE`).
 
 ## API đã có (P2 — đợt, tuyển dụng, ứng tuyển)
 

@@ -1,0 +1,183 @@
+import {
+  AuditOutlined,
+  BankOutlined,
+  BarChartOutlined,
+  BellOutlined,
+  BookOutlined,
+  CalendarOutlined,
+  CheckSquareOutlined,
+  DashboardOutlined,
+  DatabaseOutlined,
+  FileDoneOutlined,
+  FileProtectOutlined,
+  FileTextOutlined,
+  FormOutlined,
+  IdcardOutlined,
+  ProfileOutlined,
+  SafetyCertificateOutlined,
+  SolutionOutlined,
+  StarOutlined,
+  TeamOutlined,
+  TrophyOutlined,
+  UserOutlined,
+} from '@ant-design/icons'
+import type { ReactNode } from 'react'
+
+/** Mã vai trò (khớp CHECK constraint bảng nguoi_dung). */
+export const R = {
+  SinhVien: 'SinhVien',
+  GiangVien: 'GiangVien',
+  GiaoVu: 'GiaoVu',
+  NhanVienDN: 'NhanVienDN',
+  Admin: 'Admin',
+  LanhDaoKhoa: 'LanhDaoKhoa',
+  TrungKhoa: 'TrungKhoa',
+  TrungBoMon: 'TrungBoMon',
+} as const
+
+/** Vai trò quản lý đào tạo (giáo vụ + admin). */
+export const R_QUAN_LY: string[] = [R.GiaoVu, R.Admin]
+
+/** Vai trò xem toàn bộ dữ liệu (không phải dữ liệu của riêng mình). */
+export const R_XEM_TOAN_BO: string[] = [R.Admin, R.GiaoVu, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]
+
+/** Toàn bộ vai trò. */
+export const R_ALL: string[] = Object.values(R)
+
+export interface NavItem {
+  path: string
+  label: string
+  icon: ReactNode
+  /** Rỗng = mọi vai trò đã đăng nhập. */
+  roles: string[]
+}
+
+export interface NavGroup {
+  key: string
+  label: string
+  items: NavItem[]
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    key: 'tong-quan',
+    label: 'Tổng quan',
+    items: [
+      { path: '/', label: 'Trang chủ', icon: <DashboardOutlined />, roles: [] },
+      { path: '/thong-bao', label: 'Thông báo', icon: <BellOutlined />, roles: [] },
+    ],
+  },
+  {
+    key: 'tuyen-dung',
+    label: 'Tuyển dụng thực tập',
+    items: [
+      { path: '/dot-ojt', label: 'Đợt thực tập', icon: <CalendarOutlined />, roles: [] },
+      { path: '/bai-tuyen-dung', label: 'Bài tuyển dụng', icon: <FileTextOutlined />, roles: [] },
+      {
+        path: '/ung-tuyen',
+        label: 'Hồ sơ ứng tuyển',
+        icon: <SolutionOutlined />,
+        roles: [R.SinhVien, R.NhanVienDN, ...R_QUAN_LY],
+      },
+    ],
+  },
+  {
+    key: 'thuc-tap',
+    label: 'Quá trình thực tập',
+    items: [
+      { path: '/phien-ojt', label: 'Phiên thực tập', icon: <IdcardOutlined />, roles: [] },
+      { path: '/nhat-ky', label: 'Nhật ký tuần', icon: <BookOutlined />, roles: [] },
+      {
+        path: '/lich-bao-cao',
+        label: 'Lịch nộp báo cáo',
+        icon: <CalendarOutlined />,
+        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+      },
+      {
+        path: '/bai-nop',
+        label: 'Bài nộp',
+        icon: <FormOutlined />,
+        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+      },
+      {
+        path: '/to-trinh',
+        label: 'Tờ trình DN ngoài',
+        icon: <BankOutlined />,
+        roles: [R.SinhVien, ...R_QUAN_LY],
+      },
+    ],
+  },
+  {
+    key: 'diem',
+    label: 'Đánh giá & điểm',
+    items: [
+      {
+        path: '/rubric',
+        label: 'Bộ rubric',
+        icon: <ProfileOutlined />,
+        roles: [R.NhanVienDN, R.GiangVien, ...R_QUAN_LY],
+      },
+      {
+        path: '/cham-diem-doanh-nghiep',
+        label: 'Chấm điểm quá trình',
+        icon: <CheckSquareOutlined />,
+        roles: [R.NhanVienDN, ...R_QUAN_LY],
+      },
+      {
+        path: '/cham-diem-san-pham',
+        label: 'Chấm điểm sản phẩm',
+        icon: <StarOutlined />,
+        roles: [R.GiangVien, ...R_QUAN_LY],
+      },
+      {
+        path: '/diem-tong-ket',
+        label: 'Điểm tổng kết',
+        icon: <TrophyOutlined />,
+        roles: [R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
+      },
+      {
+        path: '/thong-ke-diem',
+        label: 'Thống kê điểm',
+        icon: <BarChartOutlined />,
+        roles: R_XEM_TOAN_BO,
+      },
+      {
+        path: '/diem-cua-toi',
+        label: 'Điểm của tôi',
+        icon: <TrophyOutlined />,
+        roles: [R.SinhVien],
+      },
+    ],
+  },
+  {
+    key: 'ho-so',
+    label: 'Hồ sơ & quản trị',
+    items: [
+      { path: '/ho-so', label: 'Hồ sơ sinh viên', icon: <UserOutlined />, roles: [R.SinhVien] },
+      {
+        path: '/xac-minh-chung-chi',
+        label: 'Xác minh chứng chỉ',
+        icon: <SafetyCertificateOutlined />,
+        roles: R_QUAN_LY,
+      },
+      { path: '/nguoi-dung', label: 'Tài khoản người dùng', icon: <TeamOutlined />, roles: R_QUAN_LY },
+      {
+        path: '/nhat-ky-he-thong',
+        label: 'Nhật ký hệ thống',
+        icon: <DatabaseOutlined />,
+        roles: R_QUAN_LY,
+      },
+      { path: '/tai-khoan', label: 'Tài khoản của tôi', icon: <FileProtectOutlined />, roles: [] },
+    ],
+  },
+]
+
+/** Tìm tiêu đề trang theo đường dẫn (dùng cho breadcrumb + tiêu đề tab). */
+export function findNavItem(pathname: string): NavItem | undefined {
+  const all = NAV_GROUPS.flatMap((group) => group.items)
+  if (pathname === '/') return all.find((item) => item.path === '/')
+  return all.find((item) => item.path === pathname) ?? all.find((item) => pathname.startsWith(`${item.path}/`))
+}
+
+export const APP_ICON = <AuditOutlined />
+export const FILE_ICON = <FileDoneOutlined />

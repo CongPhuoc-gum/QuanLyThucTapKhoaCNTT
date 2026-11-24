@@ -65,6 +65,30 @@ public class TaoNguoiDungRequestValidator : AbstractValidator<TaoNguoiDungReques
     }
 }
 
+/// <summary>
+/// Kiểm tra từng dòng của file import trước khi tạo tài khoản.
+/// Dùng lại toàn bộ quy tắc của <see cref="TaoNguoiDungRequestValidator"/> để file Excel
+/// và form cấp tài khoản đơn lẻ có cùng một chuẩn dữ liệu.
+/// </summary>
+public class ImportNguoiDungRequestValidator : AbstractValidator<ImportNguoiDungRequest>
+{
+    public const int SoDongToiDa = 500;
+
+    public ImportNguoiDungRequestValidator()
+    {
+        RuleFor(x => x.TenFile)
+            .MaximumLength(255).WithMessage("Tên file tối đa 255 ký tự.");
+
+        RuleFor(x => x.DanhSach)
+            .NotEmpty().WithMessage("Danh sách người dùng không được để trống.")
+            .Must(ds => ds == null || ds.Count <= SoDongToiDa)
+            .WithMessage($"Mỗi lần chỉ import tối đa {SoDongToiDa} dòng.");
+
+        RuleForEach(x => x.DanhSach)
+            .SetValidator(new TaoNguoiDungRequestValidator());
+    }
+}
+
 public class SuaNguoiDungRequestValidator : AbstractValidator<SuaNguoiDungRequest>
 {
     public SuaNguoiDungRequestValidator()

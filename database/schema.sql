@@ -15,13 +15,13 @@
 CREATE TABLE nguoi_dung (
     ma_nguoi_dung CHAR(36) PRIMARY KEY,
     ho_ten VARCHAR(100) NOT NULL,
-    email VARCHAR(150) UNIQUE NOT NULL,
+    email VARCHAR(150) NOT NULL,
     vai_tro VARCHAR(20) NOT NULL CHECK (vai_tro IN ('SinhVien','GiangVien','GiaoVu','NhanVienDN','Admin','LanhDaoKhoa','TrungKhoa','TrungBoMon')),
     mat_khau_hash VARCHAR(255),
     phai_doi_mat_khau BOOLEAN NOT NULL DEFAULT TRUE,
     gioi_tinh VARCHAR(10),
     ngay_sinh DATE,
-    cccd VARCHAR(12) UNIQUE,
+    cccd VARCHAR(12),
     cccd_ngay_cap DATE,
     cccd_noi_cap VARCHAR(100),
     so_dien_thoai VARCHAR(15),
@@ -41,7 +41,7 @@ CREATE TABLE nguoi_dung (
 CREATE TABLE sinh_vien (
     ma_sinh_vien CHAR(36) PRIMARY KEY,
     ma_nguoi_dung CHAR(36) NOT NULL UNIQUE,
-    ma_so_sinh_vien VARCHAR(15) UNIQUE NOT NULL,
+    ma_so_sinh_vien VARCHAR(15) NOT NULL,
     lop VARCHAR(15),
     khoa VARCHAR(100),
     nganh_hoc VARCHAR(100),
@@ -58,7 +58,7 @@ CREATE TABLE sinh_vien (
 CREATE TABLE giang_vien (
     ma_giang_vien CHAR(36) PRIMARY KEY,
     ma_nguoi_dung CHAR(36) NOT NULL UNIQUE,
-    ma_so_giang_vien VARCHAR(15) UNIQUE NOT NULL,
+    ma_so_giang_vien VARCHAR(15) NOT NULL,
     hoc_vi VARCHAR(30),
     bo_mon VARCHAR(100),
     chuyen_mon VARCHAR(100),
@@ -71,7 +71,7 @@ CREATE TABLE giang_vien (
 CREATE TABLE giao_vu (
     ma_giao_vu CHAR(36) PRIMARY KEY,
     ma_nguoi_dung CHAR(36) NOT NULL UNIQUE,
-    ma_so_can_bo VARCHAR(15) UNIQUE NOT NULL,
+    ma_so_can_bo VARCHAR(15) NOT NULL,
     bo_phan VARCHAR(100),
     chuc_vu VARCHAR(100),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -82,7 +82,7 @@ CREATE TABLE giao_vu (
 CREATE TABLE doanh_nghiep (
     ma_doanh_nghiep CHAR(36) PRIMARY KEY,
     ten_doanh_nghiep VARCHAR(150) NOT NULL,
-    ma_so_thue VARCHAR(15) UNIQUE NOT NULL,
+    ma_so_thue VARCHAR(15) NOT NULL,
     linh_vuc VARCHAR(100),
     website VARCHAR(200),
     email_lien_he VARCHAR(100),
@@ -708,14 +708,17 @@ ALTER TABLE diem_tong_ket ADD CONSTRAINT chk_diem_tong_ket_trong_so CHECK (trong
 -- BƯỚC 5: INDEX CHO CÁC CỘT TRUY VẤN THƯỜNG XUYÊN
 -- ============================================================================
 
-CREATE INDEX idx_nguoi_dung_email ON nguoi_dung(email) WHERE da_xoa = FALSE;
+-- UNIQUE dạng partial: bản ghi đã xoá mềm không chiếm khoá của bản ghi mới
+CREATE UNIQUE INDEX ux_nguoi_dung_email ON nguoi_dung(email) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_nguoi_dung_cccd ON nguoi_dung(cccd)
+    WHERE da_xoa = FALSE AND cccd IS NOT NULL;
 CREATE INDEX idx_nguoi_dung_vai_tro ON nguoi_dung(vai_tro) WHERE da_xoa = FALSE;
 CREATE INDEX idx_nguoi_dung_trang_thai ON nguoi_dung(trang_thai) WHERE da_xoa = FALSE;
 
-CREATE INDEX idx_sinh_vien_ma_so ON sinh_vien(ma_so_sinh_vien) WHERE da_xoa = FALSE;
-CREATE INDEX idx_giang_vien_ma_so ON giang_vien(ma_so_giang_vien) WHERE da_xoa = FALSE;
-CREATE INDEX idx_giao_vu_ma_so ON giao_vu(ma_so_can_bo) WHERE da_xoa = FALSE;
-CREATE INDEX idx_doanh_nghiep_mst ON doanh_nghiep(ma_so_thue) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_sinh_vien_ma_so ON sinh_vien(ma_so_sinh_vien) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_giang_vien_ma_so ON giang_vien(ma_so_giang_vien) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_giao_vu_ma_so ON giao_vu(ma_so_can_bo) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_doanh_nghiep_mst ON doanh_nghiep(ma_so_thue) WHERE da_xoa = FALSE;
 CREATE INDEX idx_nhan_vien_dn_dn ON nhan_vien_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
 CREATE UNIQUE INDEX ux_nhan_vien_dn_nguoi_dung ON nhan_vien_dn(ma_nguoi_dung)
     WHERE da_xoa = FALSE AND ma_nguoi_dung IS NOT NULL;
