@@ -144,6 +144,7 @@ src/
   - `GVHD` chỉ thấy `phien_ojt` có `ma_giang_vien` của mình.
   - `SV` chỉ thấy dữ liệu của `ma_sinh_vien` của mình.
 - Trả **404** thay vì 403 khi truy cập chéo (trừ admin).
+- P3: **lãnh đạo không xem bài nộp** (`GET /bai-nop`, `/bai-nop/{id}` → 403); nộp bài không có bước duyệt, GV/mentor chấm điểm 0–10 + nhận xét, Giáo vụ/Admin chỉ xem. **Đóng bài tuyển dụng**: DN chỉ đóng khi `soLuongConLai = 0`; Giáo vụ/Admin đóng được mọi bài đã duyệt (spam/sai nội dung) và hệ thống gửi thông báo cho DN.
 - P4: chấm phiếu DN = `NhanVienDN` đúng doanh nghiệp của phiên; chấm phiếu GV = `GiangVien` phụ trách phiên; chốt/ghi đè điểm = GV phụ trách hoặc Admin; xác nhận phiếu, khoá/mở khoá điểm, xuất CSV = GiaoVu/Admin; dashboard = `VaiTro.DuocXemToanBo`; SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa`.
 - P5: mỗi người chỉ xem/đọc/xoá thông báo của mình (chéo → 404); gửi thông báo thủ công + chạy job nhắc hạn = GiaoVu/Admin; tra cứu nhật ký hệ thống = Admin/GiaoVu (SV/GV → 403).
 
@@ -187,6 +188,7 @@ src/
 8. **Thông báo (P5.1)**: tự động cho mọi sự kiện chính (mời/kết quả phỏng vấn, bài tuyển dụng duyệt/trả về, nhật ký duyệt/không duyệt/duyệt thay, nhắc hạn nộp trước 3 ngày, công bố điểm). Sự kiện đã gửi email trực tiếp (mời/kết quả PV) dùng `guiMail: false` để không gửi trùng. Lỗi gửi mail **không** làm hỏng nghiệp vụ.
 9. **Email**: dev dùng **MailHog** trong compose; chạy thật chỉ đổi cấu hình `Smtp:*` sang Gmail, không sửa code.
 10. **Redis**: khoá đăng nhập lưu Redis, không ghi bộ đếm vào DB; Redis tắt thì fallback in-memory để dev vẫn chạy được.
+11. **Đóng bài tuyển dụng**: doanh nghiệp chỉ đóng khi đã tuyển đủ chỉ tiêu (`soLuongConLai = 0`); Giáo vụ/Admin đóng được mọi bài đã duyệt để xử lý bài spam/sai nội dung, có audit + thông báo cho doanh nghiệp. Giáo vụ/Admin vẫn xử lý được hồ sơ ứng tuyển; **lãnh đạo không xem bài nộp/phiếu chấm** (chỉ xem đợt, bài tuyển dụng, phiên, nhật ký, tờ trình, điểm tổng kết, thống kê).
 
 ## 13. P5 — thông báo, audit log, Redis & Docker
 
