@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Ojt.Domain.Entities;
 
@@ -48,6 +49,9 @@ public interface IAppDbContext
 
     /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
     DatabaseFacade Database { get; }
+
+    /// <summary>Theo dõi entity đang chờ ghi — dùng để dọn dẹp khi một dòng import lỗi.</summary>
+    ChangeTracker ChangeTracker { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

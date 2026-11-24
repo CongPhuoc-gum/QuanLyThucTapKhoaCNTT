@@ -30,7 +30,7 @@ public class UserService : IUserService
     public async Task<PagedResult<NguoiDungResponse>> DanhSachAsync(NguoiDungQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.PageSize is < 1 or > 200 ? 20 : query.PageSize;
+        var pageSize = query.PageSize < 1 ? 20 : Math.Min(query.PageSize, 200);
 
         var q = _db.NguoiDungs.AsNoTracking()
             .Include(n => n.SinhVien)
@@ -127,7 +127,19 @@ public class UserService : IUserService
         await TaoHoSoAsync(nguoiDung, request, cancellationToken);
 
         _db.NguoiDungs.Add(nguoiDung);
-        await _db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex)
+        {
+            // Một dòng import lỗi không được để entity "Added" nằm lại trong change tracker,
+            // nếu không các dòng sau sẽ ghi lại đúng bản ghi lỗi đó.
+            foreach (var entry in _db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                entry.State = EntityState.Detached;
+
+            throw AppException.Conflict(MoTaDuLieuTrung(ex));
+        }
 
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.NguoiDung, nguoiDung.Id,
@@ -291,9 +303,11 @@ public class UserService : IUserService
             }
         }
 
+        var tenFile = string.IsNullOrWhiteSpace(request.TenFile) ? "api-import" : request.TenFile.Trim();
+
         var lanImport = new LanImport
         {
-            TenFile = "api-import",
+            TenFile = tenFile.Length > 255 ? tenFile[..255] : tenFile,
             LoaiDuLieu = "nguoi_dung",
             TongSoDong = ketQua.TongSoDong,
             ThanhCong = ketQua.ThanhCong,
@@ -305,6 +319,14 @@ public class UserService : IUserService
         _db.LanImports.Add(lanImport);
         await _db.SaveChangesAsync(cancellationToken);
         ketQua.MaLanImport = lanImport.Id;
+
+        await _audit.GhiAsync(
+            HanhDong.Them, TenBang.LanImport, lanImport.Id,
+            moTa: $"Import tài khoản từ file {lanImport.TenFile}",
+            giaTriMoi: new { lanImport.TenFile, ketQua.TongSoDong, ketQua.ThanhCong, ketQua.ThatBai },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
 
         return ketQua;
     }
@@ -454,6 +476,33 @@ public class UserService : IUserService
             throw new AppException("Email giảng viên phải có đuôi @gv.ute.udn.vn.", 422);
     }
 
+    /// <summary>
+    /// Đổi lỗi unique của PostgreSQL thành thông báo tiếng Việt cho người dùng.
+    /// Kiểm tra trước khi ghi đã bắt phần lớn trường hợp; đây là lưới an toàn cho dữ liệu
+    /// bị trùng do hai request đồng thời hoặc do ràng buộc unique ở tầng CSDL.
+    /// </summary>
+    private static string MoTaDuLieuTrung(DbUpdateException ex)
+    {
+        var noiDung = ex.InnerException?.Message ?? ex.Message;
+
+        if (noiDung.Contains("cccd", StringComparison.OrdinalIgnoreCase))
+            return "CCCD đã được sử dụng.";
+
+        if (noiDung.Contains("email", StringComparison.OrdinalIgnoreCase))
+            return "Email đã được sử dụng.";
+
+        if (noiDung.Contains("ma_so_sinh_vien", StringComparison.OrdinalIgnoreCase))
+            return "Mã số sinh viên đã tồn tại.";
+
+        if (noiDung.Contains("ma_so_giang_vien", StringComparison.OrdinalIgnoreCase))
+            return "Mã số giảng viên đã tồn tại.";
+
+        if (noiDung.Contains("ma_so_can_bo", StringComparison.OrdinalIgnoreCase))
+            return "Mã số cán bộ đã tồn tại.";
+
+        return "Dữ liệu đã tồn tại trong hệ thống.";
+    }
+
     private static NguoiDungResponse Map(NguoiDung n) => new()
     {
         MaNguoiDung = n.Id,
@@ -489,7 +538,8 @@ public class UserService : IUserService
             ChucVu = n.GiaoVu?.ChucVu,
             MaDoanhNghiep = n.NhanVienDn?.MaDoanhNghiep,
             TenDoanhNghiep = n.NhanVienDn?.DoanhNghiep?.TenDoanhNghiep,
-            ChucDanh = n.NhanVienDn?.ChucDanh
+            ChucDanh = n.NhanVienDn?.ChucDanh,
+            SoSinhVienHuongDanToiDa = n.NhanVienDn?.SoSinhVienHuongDanToiDa
         }
     };
 }
