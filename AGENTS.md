@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `web` trong compose).
-- `database/schema.sql` (33 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (34 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -54,7 +54,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
-# 5. Kiểm tra 33 bảng
+# 5. Kiểm tra 34 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 
@@ -87,7 +87,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**170 test** phủ auth/tài khoản, import Excel, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**187 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -100,7 +100,7 @@ src/
 ├── constants/labels.ts  # nhãn enum tiếng Việt + màu tag
 ├── lib/                 # storage, http (axios + refresh), format, hooks, apiHelpers, lookups
 ├── auth/                # AuthContext, RequireAuth / RequireRole
-├── components/          # DataTable, StatusTag, PageHeader
+├── components/          # DataTable, StatusTag, PageHeader, ChonHoSoModal (chọn CV khi ứng tuyển)
 ├── layout/              # navigation.tsx (menu theo roles), AppLayout.tsx
 └── pages/               # 1 trang/khu tài nguyên dùng chung cho nhiều vai trò
 ```
@@ -109,7 +109,10 @@ src/
 - API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
 - `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
 - **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (25 cột theo vai trò, sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, bỏ qua dòng lỗi và báo theo đúng số dòng Excel.
-- Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê; tờ trình DN ngoài chỉ Sinh viên + Giáo vụ/Admin (GV chỉ duyệt nhật ký/bài nộp, không duyệt tờ trình).
+- **Sinh viên**: `pages/bang-tin/BangTinPage.tsx` (bảng tin kiểu news feed, chỉ `SinhVien`), `pages/HoSoCaNhanPage.tsx` (nhiều CV, chọn kỹ năng/kinh nghiệm/chứng chỉ đã khai ở `pages/HoSoSinhVienPage.tsx`). Khi ứng tuyển luôn qua `ChonHoSoModal` để chọn 1 CV.
+- **Giảng viên/giáo vụ** thêm sinh viên vào bài tuyển dụng: nút trên `pages/bai-tuyen-dung/BaiTuyenDungPage.tsx` → `ThemSinhVienModal` → `POST /ung-tuyen/them-sinh-vien` (trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu).
+- **Bài nộp không có bước duyệt**: GV/mentor chấm điểm 0–10 + nhận xét ở `pages/BaiNopPage.tsx` (`PATCH /bai-nop/{id}/cham`); Giáo vụ/Admin chỉ xem.
+- Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê **và tờ trình DN ngoài**; không xem phiếu chấm. Tờ trình DN ngoài: Sinh viên tạo, Giáo vụ/Admin duyệt, 3 vai trò lãnh đạo chỉ đọc.
 
 ## 6. Quy tắc database (PostgreSQL)
 
