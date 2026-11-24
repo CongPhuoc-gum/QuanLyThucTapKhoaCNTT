@@ -17,6 +17,7 @@ import {
   Tag,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
+import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
@@ -48,6 +49,15 @@ interface DuyetValues {
 }
 
 type ActionMode = 'mentor' | 'thay' | 'giang-vien'
+
+/** Mentor có 7 ngày để duyệt; quá hạn giảng viên mới được duyệt thay (khớp backend). */
+const SO_NGAY_CHO_MENTOR = 7
+
+function duocDuyetThay(record: NhatKyTuan): boolean {
+  const moc = record.ngayNop ?? record.ngayTao
+  if (!moc) return false
+  return dayjs().diff(dayjs(moc), 'day') >= SO_NGAY_CHO_MENTOR
+}
 
 /** Nhật ký tuần (P3.2–P3.3): sinh viên nộp, mentor duyệt, giảng viên duyệt thay và đánh giá. */
 export function NhatKyTuanPage() {
@@ -244,7 +254,7 @@ export function NhatKyTuanPage() {
               Duyệt
             </Button>
           ) : null}
-          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.GiangVien) ? (
+          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.GiangVien) && duocDuyetThay(record) ? (
             <Button
               size="small"
               onClick={() => {
@@ -255,7 +265,7 @@ export function NhatKyTuanPage() {
               Duyệt thay
             </Button>
           ) : null}
-          {hasRole(R.GiangVien) ? (
+          {hasRole(R.GiangVien) && record.trangThaiDuyet === 'DaDuyet' ? (
             <Button
               size="small"
               onClick={() => {

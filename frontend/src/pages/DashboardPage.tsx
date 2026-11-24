@@ -205,7 +205,7 @@ export function DashboardPage() {
   const role = meta(VAI_TRO, vaiTro)
 
   const quickLinks = [
-    { show: hasRole(R.SinhVien), to: '/bai-tuyen-dung', label: 'Tìm bài tuyển dụng thực tập' },
+    { show: hasRole(R.SinhVien), to: '/bang-tin', label: 'Lướt bảng tin thực tập' },
     { show: hasRole(R.SinhVien), to: '/nhat-ky', label: 'Viết nhật ký tuần' },
     { show: hasRole(R.SinhVien), to: '/bai-nop', label: 'Nộp báo cáo theo lịch' },
     { show: hasRole(R.GiangVien), to: '/nhat-ky', label: 'Duyệt nhật ký tuần' },

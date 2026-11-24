@@ -429,10 +429,10 @@ export function HoSoSinhVienPage() {
           items={[
             {
               key: 'chung-chi',
-              label: `Chứng chỉ ngoại ngữ (${chungChis.data?.length ?? 0})`,
+              label: `Ngoại ngữ (${chungChis.data?.length ?? 0})`,
               children: (
                 <>
-                  <Space style={{ marginBottom: 12 }}>
+                  <Space wrap style={{ marginBottom: 12 }}>
                     <Button type="primary" icon={<PlusOutlined />} onClick={() => openChungChi(null)}>
                       Thêm chứng chỉ
                     </Button>
@@ -447,7 +447,7 @@ export function HoSoSinhVienPage() {
               label: `Kỹ năng (${kyNangs.data?.length ?? 0})`,
               children: (
                 <>
-                  <Space style={{ marginBottom: 12 }}>
+                  <Space wrap style={{ marginBottom: 12 }}>
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
@@ -466,7 +466,7 @@ export function HoSoSinhVienPage() {
               label: `Kinh nghiệm (${kinhNghiems.data?.length ?? 0})`,
               children: (
                 <>
-                  <Space style={{ marginBottom: 12 }}>
+                  <Space wrap style={{ marginBottom: 12 }}>
                     <Button type="primary" icon={<PlusOutlined />} onClick={() => openKinhNghiem(null)}>
                       Thêm kinh nghiệm
                     </Button>

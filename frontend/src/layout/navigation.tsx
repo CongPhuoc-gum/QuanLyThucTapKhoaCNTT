@@ -14,6 +14,7 @@ import {
   FormOutlined,
   IdcardOutlined,
   ProfileOutlined,
+  ReadOutlined,
   SafetyCertificateOutlined,
   SolutionOutlined,
   StarOutlined,
@@ -72,7 +73,25 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Tuyển dụng thực tập',
     items: [
       { path: '/dot-ojt', label: 'Đợt thực tập', icon: <CalendarOutlined />, roles: [] },
-      { path: '/bai-tuyen-dung', label: 'Bài tuyển dụng', icon: <FileTextOutlined />, roles: [] },
+      {
+        path: '/bang-tin',
+        label: 'Bảng tin thực tập',
+        icon: <ReadOutlined />,
+        roles: [R.SinhVien],
+      },
+      {
+        path: '/bai-tuyen-dung',
+        label: 'Bài tuyển dụng',
+        icon: <FileTextOutlined />,
+        roles: [
+          R.NhanVienDN,
+          R.GiangVien,
+          ...R_QUAN_LY,
+          R.LanhDaoKhoa,
+          R.TrungKhoa,
+          R.TrungBoMon,
+        ],
+      },
       {
         path: '/ung-tuyen',
         label: 'Hồ sơ ứng tuyển',

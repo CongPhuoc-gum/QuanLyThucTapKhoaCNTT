@@ -13,6 +13,7 @@ function page<T extends Record<string, ComponentType>>(loader: () => Promise<T>,
 
 const BaiNopPage = page(() => import('./pages/BaiNopPage'), 'BaiNopPage')
 const BaiTuyenDungPage = page(() => import('./pages/bai-tuyen-dung/BaiTuyenDungPage'), 'BaiTuyenDungPage')
+const BangTinPage = page(() => import('./pages/bang-tin/BangTinPage'), 'BangTinPage')
 const ChamDiemDoanhNghiepPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemDoanhNghiepPage')
 const ChamDiemSanPhamPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemSanPhamPage')
 const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
@@ -73,7 +74,31 @@ export default function App() {
 
               {/* Tuyển dụng */}
               <Route path="/dot-ojt" element={<DotOjtPage />} />
-              <Route path="/bai-tuyen-dung" element={<BaiTuyenDungPage />} />
+              <Route
+                path="/bang-tin"
+                element={
+                  <RequireRole roles={[R.SinhVien]}>
+                    <BangTinPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/bai-tuyen-dung"
+                element={
+                  <RequireRole
+                    roles={[
+                      R.NhanVienDN,
+                      R.GiangVien,
+                      ...R_QUAN_LY,
+                      R.LanhDaoKhoa,
+                      R.TrungKhoa,
+                      R.TrungBoMon,
+                    ]}
+                  >
+                    <BaiTuyenDungPage />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/ung-tuyen"
                 element={

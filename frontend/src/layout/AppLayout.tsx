@@ -3,10 +3,25 @@ import {
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
+  MenuOutlined,
   MenuUnfoldOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Alert, App as AntdApp, Avatar, Badge, Button, Dropdown, Layout, Menu, Space, Tag, Typography } from 'antd'
+import {
+  Alert,
+  App as AntdApp,
+  Avatar,
+  Badge,
+  Button,
+  Drawer,
+  Dropdown,
+  Grid,
+  Layout,
+  Menu,
+  Space,
+  Tag,
+  Typography,
+} from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
@@ -25,8 +40,14 @@ export function AppLayout() {
   const { message, modal } = AntdApp.useApp()
   const navigate = useNavigate()
   const location = useLocation()
+  const screens = Grid.useBreakpoint()
   const [collapsed, setCollapsed] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [unread, setUnread] = useState(0)
+
+  // `screens.lg === undefined` ở lần render đầu (chưa đo được màn hình) -> coi như desktop
+  // để tránh nháy layout; chỉ chuyển sang menu Drawer khi biết chắc màn hình nhỏ.
+  const isMobile = screens.lg === false
 
   const currentNav = findNavItem(location.pathname)
   const roleMeta = meta(VAI_TRO, user?.vaiTro)
@@ -89,65 +110,107 @@ export function AppLayout() {
     })
   }
 
+  const brand = (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        padding: collapsed && !isMobile ? '18px 16px' : '18px 20px',
+        fontWeight: 700,
+        color: '#1d4ed8',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+      }}
+    >
+      <Avatar shape="square" style={{ background: '#1d4ed8', flexShrink: 0 }}>
+        OJT
+      </Avatar>
+      {collapsed && !isMobile ? null : <span style={{ fontSize: 13, lineHeight: 1.3 }}>{APP_NAME}</span>}
+    </div>
+  )
+
+  const menu = (
+    <Menu
+      mode="inline"
+      selectedKeys={[selectedKey]}
+      items={menuItems}
+      style={{ borderInlineEnd: 'none' }}
+      onClick={() => setDrawerOpen(false)}
+    />
+  )
+
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider
-        collapsible
-        collapsed={collapsed}
-        onCollapse={setCollapsed}
-        breakpoint="lg"
-        collapsedWidth={64}
-        theme="light"
-        width={248}
-        style={{ borderRight: '1px solid #e6e9ef', position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: collapsed ? '18px 16px' : '18px 20px',
-            fontWeight: 700,
-            color: '#1d4ed8',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-          }}
+      {isMobile ? (
+        <Drawer
+          open={drawerOpen}
+          onClose={() => setDrawerOpen(false)}
+          placement="left"
+          width={280}
+          closable={false}
+          styles={{ body: { padding: 0 }, header: { display: 'none' } }}
         >
-          <Avatar shape="square" style={{ background: '#1d4ed8', flexShrink: 0 }}>
-            OJT
-          </Avatar>
-          {collapsed ? null : <span style={{ fontSize: 13, lineHeight: 1.3 }}>{APP_NAME}</span>}
-        </div>
-        <Menu mode="inline" selectedKeys={[selectedKey]} items={menuItems} style={{ borderInlineEnd: 'none' }} />
-      </Sider>
+          {brand}
+          {menu}
+        </Drawer>
+      ) : (
+        <Sider
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          breakpoint="lg"
+          collapsedWidth={64}
+          theme="light"
+          width={248}
+          style={{ borderRight: '1px solid #e6e9ef', position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}
+        >
+          {brand}
+          {menu}
+        </Sider>
+      )}
 
-      <Layout>
+      <Layout style={{ minWidth: 0 }}>
         <Header
           style={{
             background: '#fff',
             borderBottom: '1px solid #e6e9ef',
-            padding: '0 20px',
+            padding: isMobile ? '0 8px' : '0 20px',
             display: 'flex',
             alignItems: 'center',
-            gap: 12,
+            gap: isMobile ? 4 : 12,
             position: 'sticky',
             top: 0,
             zIndex: 10,
+            height: 60,
+            lineHeight: '60px',
           }}
         >
-          <Button
-            type="text"
-            aria-label="Thu gọn menu"
-            icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-            onClick={() => setCollapsed((value) => !value)}
-          />
-          <Text strong style={{ fontSize: 15 }}>
+          {isMobile ? (
+            <Button
+              type="text"
+              aria-label="Mở menu"
+              icon={<MenuOutlined />}
+              onClick={() => setDrawerOpen(true)}
+              style={{ flexShrink: 0 }}
+            />
+          ) : (
+            <Button
+              type="text"
+              aria-label="Thu gọn menu"
+              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              onClick={() => setCollapsed((value) => !value)}
+              style={{ flexShrink: 0 }}
+            />
+          )}
+
+          <Text strong style={{ fontSize: 15 }} ellipsis={{ tooltip: currentNav?.label }}>
             {currentNav?.label ?? 'Trang chủ'}
           </Text>
 
           <div style={{ flex: 1 }} />
 
-          <Space size={16}>
+          <Space size={isMobile ? 4 : 16}>
             <Badge count={unread} size="small" overflowCount={99}>
               <Button
                 type="text"
@@ -175,20 +238,22 @@ export function AppLayout() {
             >
               <Space style={{ cursor: 'pointer' }} size={8}>
                 <Avatar icon={<UserOutlined />} style={{ background: '#e0e7ff', color: '#1d4ed8' }} />
-                <span style={{ lineHeight: 1.2 }}>
-                  <Text strong style={{ display: 'block', fontSize: 13 }}>
-                    {user?.hoTen}
-                  </Text>
-                  <Tag color={roleMeta.color} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
-                    {roleMeta.label}
-                  </Tag>
-                </span>
+                {isMobile ? null : (
+                  <span style={{ lineHeight: 1.2 }}>
+                    <Text strong style={{ display: 'block', fontSize: 13 }}>
+                      {user?.hoTen}
+                    </Text>
+                    <Tag color={roleMeta.color} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
+                      {roleMeta.label}
+                    </Tag>
+                  </span>
+                )}
               </Space>
             </Dropdown>
           </Space>
         </Header>
 
-        <Content style={{ padding: 20, background: '#f5f7fa' }}>
+        <Content style={{ padding: isMobile ? 12 : 20, background: '#f5f7fa' }}>
           {user?.canhBao ? (
             <Alert
               type={user.quaHanDoiMatKhau ? 'error' : 'warning'}
@@ -209,7 +274,7 @@ export function AppLayout() {
           </div>
 
           <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, padding: '24px 0 8px' }}>
-            {APP_NAME} · Hệ thống quản lý thực tập tốt nghiệp
+            {APP_NAME}
           </div>
         </Content>
       </Layout>

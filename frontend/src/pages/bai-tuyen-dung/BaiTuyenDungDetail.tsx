@@ -100,7 +100,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
             <Tag>Phiên bản {record.phienBan}</Tag>
           </Space>
 
-          <Descriptions column={2} size="small" bordered>
+          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
             <Descriptions.Item label="Đợt">{record.tenDot ?? record.maDot}</Descriptions.Item>
             <Descriptions.Item label="Doanh nghiệp">{record.tenDoanhNghiep ?? record.maDoanhNghiep}</Descriptions.Item>
             <Descriptions.Item label="Số lượng">
