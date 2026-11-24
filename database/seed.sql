@@ -1,7 +1,8 @@
 -- ============================================================================
 -- SEED DATA — Hệ thống OJT (P0.10)
--- Chạy sau khi đã áp schema.sql:
---   Get-Content database\seed.sql | docker exec -i ojt_pg psql -U postgres -d ojt
+-- Chạy sau khi đã áp schema.sql (dùng docker cp để giữ nguyên UTF-8):
+--   docker cp database\seed.sql ojt_pg:/tmp/seed.sql
+--   docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 --
 -- Tài khoản mẫu (mật khẩu đã hash BCrypt, cost 11):
 --   admin@ute.udn.vn        / Admin@2026      (Admin)
@@ -9,6 +10,9 @@
 --   gv001@gv.ute.udn.vn     / GiangVien@2026  (GiangVien)
 --   sv001@sv.ute.udn.vn     / SinhVien@2026   (SinhVien)
 --   mentor01@gmail.com      / Mentor@2026     (NhanVienDN)
+--   lanhdaokhoa@ute.udn.vn  / Ojt@2026        (LanhDaoKhoa, chỉ xem)
+--   trungkhoa@ute.udn.vn    / Ojt@2026        (TrungKhoa, chỉ xem)
+--   trungbomon@ute.udn.vn   / Ojt@2026        (TrungBoMon, chỉ xem)
 --
 -- Idempotent: dùng ON CONFLICT DO NOTHING nên chạy lại không lỗi, không nhân đôi.
 -- ============================================================================
@@ -63,7 +67,20 @@ INSERT INTO nguoi_dung (
 
 ('55555555-5555-5555-5555-555555555555', 'Phạm Minh Mentor', 'mentor01@gmail.com', 'NhanVienDN',
  '$2a$11$fRFJ/GHq5aYM4xJMsk1hH.YhQWXHiPzA.uPruyE0o9rTDptx4NNQ.', TRUE,
- 'Nam', '0905000005', 'HoatDong', CURRENT_DATE, NOW())
+ 'Nam', '0905000005', 'HoatDong', CURRENT_DATE, NOW()),
+
+-- 3 vai trò lãnh đạo (chỉ xem toàn bộ, không ghi) — mật khẩu mặc định Ojt@2026
+('66666666-6666-6666-6666-666666666666', 'Lãnh đạo khoa', 'lanhdaokhoa@ute.udn.vn', 'LanhDaoKhoa',
+ '$2a$11$okLUZDWV67EBSeelgb.BWO7iM1qEvLcshuLF4erUSaZpQCxOit1V6', TRUE,
+ 'Nam', '0905000006', 'HoatDong', CURRENT_DATE, NOW()),
+
+('77777777-7777-7777-7777-777777777777', 'Trưởng khoa', 'trungkhoa@ute.udn.vn', 'TrungKhoa',
+ '$2a$11$kgpYRtW6WpULCKLsBewxFeRBV3/mjyaD41ZgjTV4kBULWaISY8SVq', TRUE,
+ 'Nữ', '0905000007', 'HoatDong', CURRENT_DATE, NOW()),
+
+('88888888-8888-8888-8888-888888888888', 'Trưởng bộ môn', 'trungbomon@ute.udn.vn', 'TrungBoMon',
+ '$2a$11$s8k242nb.cSuQm7MEYfGVujuHgulItG7vadG00G6VwXBP.OyWjZ7C', TRUE,
+ 'Nam', '0905000008', 'HoatDong', CURRENT_DATE, NOW())
 ON CONFLICT (ma_nguoi_dung) DO NOTHING;
 
 -- Giáo vụ cấp tài khoản cho GV/SV/DN (chạy sau khi đã có bản ghi giao_vu — xem mục 3)
