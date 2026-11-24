@@ -19,6 +19,10 @@ public class NopHoSoRequest
 {
     [Required(ErrorMessage = "Bài tuyển dụng không được để trống.")]
     public string MaBai { get; set; } = string.Empty;
+
+    /// <summary>Hồ sơ cá nhân (CV) sinh viên chọn để nộp.</summary>
+    [Required(ErrorMessage = "Hồ sơ ứng tuyển không được để trống.")]
+    public string MaHoSoCaNhan { get; set; } = string.Empty;
 }
 
 /// <summary>Doanh nghiệp mời sinh viên phỏng vấn online (P2.6).</summary>
@@ -58,6 +62,13 @@ public class HoSoUngTuyenResponse
     public string? EmailSinhVien { get; set; }
     public string? Lop { get; set; }
     public string? NganhHoc { get; set; }
+
+    /// <summary>Hồ sơ (CV) đã dùng khi nộp — có thể null với dữ liệu cũ.</summary>
+    public string? MaHoSoCaNhan { get; set; }
+    public string? TieuDeHoSo { get; set; }
+    public string? ViTriMongMuon { get; set; }
+    public string? UrlFileCv { get; set; }
+
     public string TrangThai { get; set; } = string.Empty;
     public DateTime? NgayNop { get; set; }
     public DateTime? NgayPhongVan { get; set; }

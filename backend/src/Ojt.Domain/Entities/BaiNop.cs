@@ -25,6 +25,11 @@ public class BaiNop : BaseEntity, IDeleteAuditable
     public DateTime? NgayDuyet { get; set; }
     public string? NhanXet { get; set; }
 
+    /// <summary>Điểm bài nộp do giảng viên/mentor chấm (0–10).</summary>
+    public decimal? Diem { get; set; }
+    public string? NguoiCham { get; set; }
+    public DateTime? NgayCham { get; set; }
+
     public PhienOjt? PhienOjt { get; set; }
     public LichBaoCao? LichBaoCao { get; set; }
 }

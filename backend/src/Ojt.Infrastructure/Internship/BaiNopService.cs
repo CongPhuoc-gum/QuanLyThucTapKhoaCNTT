@@ -10,7 +10,7 @@ namespace Ojt.Infrastructure.Internship;
 
 /// <summary>
 /// Bài nộp theo lịch: SV nộp nhiều phiên bản, kiểm tra hạn nộp và trạng thái khóa,
-/// GVHD duyệt (P3.5).
+/// giảng viên/mentor xem và chấm điểm (P3.5).
 /// </summary>
 public class BaiNopService : IBaiNopService
 {
@@ -75,6 +75,9 @@ public class BaiNopService : IBaiNopService
                 NguoiDuyet = b.NguoiDuyet,
                 NgayDuyet = b.NgayDuyet,
                 NhanXet = b.NhanXet,
+                Diem = b.Diem,
+                NguoiCham = b.NguoiCham,
+                NgayCham = b.NgayCham,
                 MaSinhVien = b.PhienOjt != null ? b.PhienOjt.MaSinhVien : null,
                 MaSoSinhVien = b.PhienOjt != null && b.PhienOjt.SinhVien != null
                     ? b.PhienOjt.SinhVien.MaSoSinhVien : null,
@@ -169,7 +172,8 @@ public class BaiNopService : IBaiNopService
             UrlFile = request.UrlFile.Trim(),
             NgayNop = now,
             TrangThaiNop = now > lich.HanNop ? TrangThaiNopBai.Muon : TrangThaiNopBai.DungHan,
-            TrangThaiDuyet = TrangThaiDuyetBaiNop.ChoDuyet
+            // Không còn bước duyệt: bài nộp được ghi nhận ngay khi SV nộp
+            TrangThaiDuyet = TrangThaiDuyetBaiNop.DaDuyet
         };
 
         _db.BaiNops.Add(baiNop);
@@ -207,8 +211,8 @@ public class BaiNopService : IBaiNopService
         if (!baiNop.LaPhienBanHienTai)
             throw AppException.Conflict("Chỉ xoá được phiên bản đang có hiệu lực.");
 
-        if (baiNop.TrangThaiDuyet != TrangThaiDuyetBaiNop.ChoDuyet)
-            throw AppException.Conflict("Bài nộp đã được duyệt, không thể xoá.");
+        if (baiNop.Diem.HasValue)
+            throw AppException.Conflict("Bài nộp đã được chấm điểm, không thể xoá.");
 
         baiNop.DaXoa = true;
         baiNop.NgaySua = DateTime.UtcNow;
@@ -234,44 +238,32 @@ public class BaiNopService : IBaiNopService
     }
 
     // -------------------------------------------------------------------
-    // GVHD duyệt
+    // Giảng viên / mentor chấm điểm
     // -------------------------------------------------------------------
-    public async Task<BaiNopResponse> DuyetAsync(string maBaiNop, DuyetBaiNopRequest request, CancellationToken cancellationToken = default)
+    public async Task<BaiNopResponse> ChamAsync(string maBaiNop, ChamBaiNopRequest request, CancellationToken cancellationToken = default)
     {
         var baiNop = await _db.BaiNops
             .Include(b => b.PhienOjt)
             .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
 
-        await KiemTraQuyenDuyetAsync(baiNop.PhienOjt!, cancellationToken);
+        await KiemTraQuyenChamAsync(baiNop.PhienOjt!, cancellationToken);
 
-        if (baiNop.TrangThaiDuyet != TrangThaiDuyetBaiNop.ChoDuyet)
-            throw AppException.Conflict("Bài nộp đã được duyệt.");
+        var now = DateTime.UtcNow;
+        var truoc = baiNop.Diem;
 
-        if (!request.Duyet && string.IsNullOrWhiteSpace(request.NhanXet))
-        {
-            throw new AppException(
-                "Phải ghi nhận xét khi không duyệt bài nộp.",
-                422,
-                new Dictionary<string, string[]> { ["nhanXet"] = new[] { "Nhận xét không được để trống." } });
-        }
-
-        var truoc = baiNop.TrangThaiDuyet;
-
-        baiNop.TrangThaiDuyet = request.Duyet
-            ? TrangThaiDuyetBaiNop.DaDuyet
-            : TrangThaiDuyetBaiNop.KhongDuyet;
+        baiNop.Diem = Math.Round(request.Diem, 2, MidpointRounding.AwayFromZero);
         baiNop.NhanXet = request.NhanXet?.Trim();
-        baiNop.NguoiDuyet = _currentUser.MaNguoiDung;
-        baiNop.NgayDuyet = DateTime.UtcNow;
+        baiNop.NguoiCham = _currentUser.MaNguoiDung;
+        baiNop.NgayCham = now;
 
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.GhiAsync(
             HanhDong.Sua, TenBang.BaiNop, baiNop.Id,
-            moTa: request.Duyet ? "Duyệt bài nộp" : "Không duyệt bài nộp",
-            giaTriCu: new { TrangThaiDuyet = truoc },
-            giaTriMoi: new { baiNop.TrangThaiDuyet, baiNop.NhanXet },
+            moTa: $"Chấm điểm bài nộp: {baiNop.Diem}",
+            giaTriCu: new { Diem = truoc },
+            giaTriMoi: new { baiNop.Diem, baiNop.NhanXet, baiNop.NguoiCham },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -338,16 +330,21 @@ public class BaiNopService : IBaiNopService
         throw AppException.NotFound("Không tìm thấy bài nộp.");
     }
 
-    private async Task KiemTraQuyenDuyetAsync(PhienOjt phien, CancellationToken cancellationToken)
+    private async Task KiemTraQuyenChamAsync(PhienOjt phien, CancellationToken cancellationToken)
     {
-        if (LaXemToanBo) return;
+        if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
+            if (maGv is not null && maGv == phien.MaGiangVien) return;
+        }
 
-        if (!_currentUser.IsInRole(VaiTro.GiangVien))
-            throw AppException.NotFound("Không tìm thấy bài nộp.");
+        if (_currentUser.IsInRole(VaiTro.NhanVienDN))
+        {
+            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
+            if (!string.IsNullOrWhiteSpace(maDn) && maDn == phien.MaDoanhNghiep) return;
+        }
 
-        var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken);
-        if (maGv is null || maGv != phien.MaGiangVien)
-            throw AppException.NotFound("Không tìm thấy bài nộp.");
+        throw AppException.NotFound("Không tìm thấy bài nộp.");
     }
 
     private async Task KiemTraLaSinhVienCuaPhienAsync(PhienOjt phien, CancellationToken cancellationToken)
@@ -395,6 +392,9 @@ public class BaiNopService : IBaiNopService
         NguoiDuyet = b.NguoiDuyet,
         NgayDuyet = b.NgayDuyet,
         NhanXet = b.NhanXet,
+        Diem = b.Diem,
+        NguoiCham = b.NguoiCham,
+        NgayCham = b.NgayCham,
         MaSinhVien = b.PhienOjt?.MaSinhVien,
         MaSoSinhVien = b.PhienOjt?.SinhVien?.MaSoSinhVien,
         HoTenSinhVien = b.PhienOjt?.SinhVien?.NguoiDung?.HoTen,

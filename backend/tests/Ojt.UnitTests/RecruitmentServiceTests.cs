@@ -185,6 +185,24 @@ public class RecruitmentServiceTests
         return hoSo;
     }
 
+    private static async Task<HoSoCaNhan> TaoCvAsync(BoiCanh c, string tieuDe = "CV Backend .NET")
+    {
+        var cv = new HoSoCaNhan
+        {
+            MaSinhVien = c.SinhVien.Id,
+            TieuDe = tieuDe,
+            ViTriMongMuon = "Backend Intern",
+            ThuGioiThieu = "Em yêu thích lập trình .NET.",
+            KyNangJson = "[]",
+            KinhNghiemJson = "[]",
+            ChungChiJson = "[]"
+        };
+
+        c.Db.HoSoCaNhans.Add(cv);
+        await c.Db.SaveChangesAsync();
+        return cv;
+    }
+
     // -------------------------------------------------------------------
     // P2.1 — đợt thực tập
     // -------------------------------------------------------------------
@@ -410,10 +428,50 @@ public class RecruitmentServiceTests
         await c.Db.SaveChangesAsync();
 
         var service = TaoUngTuyenService(c, SinhVienCua(c));
+        var cv = await TaoCvAsync(c);
 
-        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest { MaBai = bai.Id }));
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
 
         Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task NopHoSo_ThieuHoSoCaNhan_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var service = TaoUngTuyenService(c, SinhVienCua(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = "khong-ton-tai"
+        }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task NopHoSo_ChonCv_LuuDungHoSo()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
+        var service = TaoUngTuyenService(c, SinhVienCua(c));
+
+        var kq = await service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        });
+
+        Assert.Equal(cv.Id, kq.MaHoSoCaNhan);
+        Assert.Equal("CV Backend .NET", kq.TieuDeHoSo);
+        Assert.Equal("Backend Intern", kq.ViTriMongMuon);
     }
 
     [Fact]
@@ -421,13 +479,123 @@ public class RecruitmentServiceTests
     {
         var c = await ChuanBiAsync();
         var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
         var service = TaoUngTuyenService(c, SinhVienCua(c));
 
-        await service.NopHoSoAsync(new NopHoSoRequest { MaBai = bai.Id });
+        await service.NopHoSoAsync(new NopHoSoRequest { MaBai = bai.Id, MaHoSoCaNhan = cv.Id });
 
-        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest { MaBai = bai.Id }));
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
 
         Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task NopHoSo_CvCuaSinhVienKhac_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
+
+        var nguoiDungKhac = new NguoiDung
+        {
+            HoTen = "Sinh viên khác",
+            Email = "sv002@sv.ute.udn.vn",
+            VaiTro = VaiTro.SinhVien,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        c.Db.NguoiDungs.Add(nguoiDungKhac);
+
+        var svKhac = new SinhVien
+        {
+            MaNguoiDung = nguoiDungKhac.Id,
+            MaSoSinhVien = "SV0002",
+            NguoiDung = nguoiDungKhac
+        };
+        c.Db.SinhViens.Add(svKhac);
+        await c.Db.SaveChangesAsync();
+
+        var service = TaoUngTuyenService(c, new FakeCurrentUser
+        {
+            MaNguoiDung = nguoiDungKhac.Id,
+            VaiTro = VaiTro.SinhVien
+        });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    // -------------------------------------------------------------------
+    // P2.7 — giảng viên/giáo vụ thêm sinh viên vào bài tuyển dụng
+    // -------------------------------------------------------------------
+    [Fact]
+    public async Task ThemSinhVien_GiangVien_TaoHoSoTiepNhan_KhongTruSlot()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c, soLuong: 1, conLai: 0);
+        var cv = await TaoCvAsync(c);
+
+        var service = TaoUngTuyenService(c, new FakeCurrentUser { VaiTro = VaiTro.GiangVien });
+
+        var kq = await service.ThemSinhVienAsync(new ThemSinhVienVaoBaiRequest
+        {
+            MaBai = bai.Id,
+            MaSinhVien = c.SinhVien.Id,
+            MaHoSoCaNhan = cv.Id
+        });
+
+        Assert.Equal(TrangThaiHoSoUngTuyen.TiepNhan, kq.TrangThai);
+        Assert.Equal(cv.Id, kq.MaHoSoCaNhan);
+
+        var baiSau = await c.Db.BaiTuyenDungs.AsNoTracking().FirstAsync(b => b.Id == bai.Id);
+        Assert.Equal(0, baiSau.SoLuongConLai);
+    }
+
+    [Fact]
+    public async Task ThemSinhVien_BoSungSlotKhiConCho()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c, soLuong: 2, conLai: 2);
+        var cv = await TaoCvAsync(c);
+
+        var service = TaoUngTuyenService(c, new FakeCurrentUser { VaiTro = VaiTro.GiaoVu });
+
+        await service.ThemSinhVienAsync(new ThemSinhVienVaoBaiRequest
+        {
+            MaBai = bai.Id,
+            MaSinhVien = c.SinhVien.Id,
+            MaHoSoCaNhan = cv.Id
+        });
+
+        var baiSau = await c.Db.BaiTuyenDungs.AsNoTracking().FirstAsync(b => b.Id == bai.Id);
+        Assert.Equal(1, baiSau.SoLuongConLai);
+    }
+
+    [Fact]
+    public async Task ThemSinhVien_SinhVienBiChan403()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
+
+        var service = TaoUngTuyenService(c, SinhVienCua(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.ThemSinhVienAsync(new ThemSinhVienVaoBaiRequest
+        {
+            MaBai = bai.Id,
+            MaSinhVien = c.SinhVien.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
+
+        Assert.Equal(403, ex.StatusCode);
     }
 
     [Fact]

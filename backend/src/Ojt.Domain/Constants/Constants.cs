@@ -295,6 +295,7 @@ public static class TenBang
     public const string DotOjt = "dot_ojt";
     public const string BaiTuyenDung = "bai_tuyen_dung";
     public const string HoSoUngTuyen = "ho_so_ung_tuyen";
+    public const string HoSoCaNhan = "ho_so_ca_nhan";
     public const string LanImport = "lan_import";
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV

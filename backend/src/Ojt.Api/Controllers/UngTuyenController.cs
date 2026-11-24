@@ -57,6 +57,20 @@ public class UngTuyenController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<HoSoUngTuyenResponse>.Ok(data, "Nộp hồ sơ ứng tuyển thành công.", TraceId));
     }
 
+    /// <summary>Giảng viên/giáo vụ/admin thêm hồ sơ sinh viên vào bài tuyển dụng còn thiếu.</summary>
+    [HttpPost("them-sinh-vien")]
+    [Authorize(Roles = VaiTro.GiangVien + "," + VaiTro.GiaoVu + "," + VaiTro.Admin)]
+    [ProducesResponseType(typeof(ApiResponse<HoSoUngTuyenResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ThemSinhVien([FromBody] ThemSinhVienVaoBaiRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.ThemSinhVienAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, ApiResponse<HoSoUngTuyenResponse>.Ok(data, "Đã thêm sinh viên vào bài tuyển dụng.", TraceId));
+    }
+
     /// <summary>Doanh nghiệp mời sinh viên phỏng vấn online.</summary>
     [HttpPatch("{maHoSo}/moi-phong-van")]
     [Authorize(Roles = VaiTro.NhanVienDN)]

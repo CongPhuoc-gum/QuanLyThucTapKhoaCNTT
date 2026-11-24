@@ -10,7 +10,7 @@ namespace Ojt.Api.Controllers;
 
 /// <summary>
 /// Bài nộp theo lịch báo cáo: sinh viên nộp nhiều phiên bản, kiểm tra hạn nộp và trạng thái khóa,
-/// giảng viên hướng dẫn duyệt (P3.5).
+/// giảng viên/mentor xem và chấm điểm (P3.5).
 /// </summary>
 [ApiController]
 [Route("api/v1/bai-nop")]
@@ -66,22 +66,18 @@ public class BaiNopController : ControllerBase
                 TraceId));
     }
 
-    /// <summary>Giảng viên hướng dẫn duyệt hoặc trả lại bài nộp.</summary>
-    [HttpPatch("{maBaiNop}/duyet")]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    /// <summary>Giảng viên/mentor chấm điểm bài nộp (0–10) và nhận xét.</summary>
+    [HttpPatch("{maBaiNop}/cham")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.NhanVienDN}")]
     [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> Duyet(string maBaiNop, [FromBody] DuyetBaiNopRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Cham(string maBaiNop, [FromBody] ChamBaiNopRequest request, CancellationToken cancellationToken)
     {
-        var data = await _service.DuyetAsync(maBaiNop, request, cancellationToken);
-        return Ok(ApiResponse<BaiNopResponse>.Ok(
-            data,
-            request.Duyet ? "Đã duyệt bài nộp." : "Đã trả lại bài nộp.",
-            TraceId));
+        var data = await _service.ChamAsync(maBaiNop, request, cancellationToken);
+        return Ok(ApiResponse<BaiNopResponse>.Ok(data, "Đã lưu điểm bài nộp.", TraceId));
     }
 
     /// <summary>Sinh viên xoá phiên bản đang hiệu lực (hệ thống khôi phục bản trước nếu có).</summary>

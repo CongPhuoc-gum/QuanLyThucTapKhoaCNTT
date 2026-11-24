@@ -28,6 +28,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Danh sách phiếu giảng viên chấm (DataScope theo giảng viên/doanh nghiệp/sinh viên).</summary>
     [HttpGet]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<DanhGiaSanPhamResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> DanhSach([FromQuery] DanhGiaQuery query, CancellationToken cancellationToken)
@@ -38,6 +39,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Chi tiết một phiếu giảng viên chấm.</summary>
     [HttpGet("{maDanhGia}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DanhGiaSanPhamResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]

@@ -10,8 +10,11 @@ public interface IUngTuyenService
 
     Task<HoSoUngTuyenResponse> ChiTietAsync(string maHoSo, CancellationToken cancellationToken = default);
 
-    /// <summary>Sinh viên nộp hồ sơ — mỗi SV chỉ 1 hồ sơ / bài tuyển dụng.</summary>
+    /// <summary>Sinh viên nộp hồ sơ – mỗi SV chỉ 1 hồ sơ / bài tuyển dụng.</summary>
     Task<HoSoUngTuyenResponse> NopHoSoAsync(NopHoSoRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Giảng viên/giáo vụ thêm hồ sơ sinh viên vào bài tuyển dụng (bỏ qua hạn nộp, chỉ tiêu).</summary>
+    Task<HoSoUngTuyenResponse> ThemSinhVienAsync(ThemSinhVienVaoBaiRequest request, CancellationToken cancellationToken = default);
 
     /// <summary>Doanh nghiệp mời phỏng vấn online.</summary>
     Task<HoSoUngTuyenResponse> MoiPhongVanAsync(string maHoSo, MoiPhongVanRequest request, CancellationToken cancellationToken = default);

@@ -154,9 +154,28 @@ else { Write-Host '  [..] Bai 3 da ton tai, bo qua tao moi.' -ForegroundColor Da
 Write-Host '=== 3. Sinh vien ung tuyen + doanh nghiep moi phong van / tiep nhan ===' -ForegroundColor Cyan
 $hoSo = $null
 if ($bai1) {
+    $dsCv = Goi 'GET' '/ho-so-ca-nhan' $sv.accessToken $null -ImLang
+    $cv = $dsCv | Select-Object -First 1
+    if (-not $cv) {
+        $cv = Goi 'POST' '/ho-so-ca-nhan' $sv.accessToken @{
+            tieuDe        = 'CV Backend .NET'
+            viTriMongMuon = 'Thuc tap sinh Backend'
+            thuGioiThieu  = 'Sinh vien nam cuoi nganh CNTT, yeu thich ASP.NET Core va co so du lieu quan he.'
+            maKyNangs     = @()
+            maKinhNghiems = @()
+            maChungChis   = @()
+        }
+    }
+    else { Write-Host '  [..] Ho so ca nhan (CV) da ton tai, bo qua tao moi.' -ForegroundColor DarkGray }
+
     $dsHoSo = LayHet '/ung-tuyen?page=1&pageSize=100' $sv.accessToken
     $hoSo = $dsHoSo | Where-Object { $_.maBai -eq $bai1.maBai } | Select-Object -First 1
-    if (-not $hoSo) { $hoSo = Goi 'POST' '/ung-tuyen' $sv.accessToken @{ maBai = $bai1.maBai } }
+    if (-not $hoSo) {
+        $hoSo = Goi 'POST' '/ung-tuyen' $sv.accessToken @{
+            maBai        = $bai1.maBai
+            maHoSoCaNhan = if ($cv) { $cv.maHoSoCaNhan } else { $null }
+        }
+    }
     else { Write-Host '  [..] Ho so ung tuyen da ton tai, bo qua nop moi.' -ForegroundColor DarkGray }
 }
 if ($hoSo -and $hoSo.trangThai -eq 'ChoDuyet') {
@@ -271,9 +290,9 @@ if ($phien -and $lichNopBai) {
     }
     else { Write-Host '  [..] Bai nop da ton tai, bo qua nop moi.' -ForegroundColor DarkGray }
 
-    if ($baiNop -and $baiNop.trangThaiDuyet -eq 'ChoDuyet') {
-        Goi 'PATCH' "/bai-nop/$($baiNop.maBaiNop)/duyet" $gv.accessToken @{
-            duyet   = $true
+    if ($baiNop -and $null -eq $baiNop.diem) {
+        Goi 'PATCH' "/bai-nop/$($baiNop.maBaiNop)/cham" $gv.accessToken @{
+            diem    = 8.5
             nhanXet = 'Bao cao day du, dat yeu cau.'
         } | Out-Null
     }

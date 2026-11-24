@@ -478,8 +478,7 @@
         <button onclick="p3BaiNopDanhSach()">Danh sách bài nộp</button>
         <button onclick="p3BaiNopNop()">Nộp bài (SV)</button>
         <button onclick="p3BaiNopNopLai()">Nộp lại → phiên bản 2</button>
-        <button onclick="p3BaiNopDuyet(true)">GV duyệt bài</button>
-        <button onclick="p3BaiNopDuyet(false)">GV trả lại bài</button>
+        <button onclick="p3BaiNopCham()">GV chấm điểm bài</button>
       </div>
       <div class="btns">
         <button onclick="p3BaiNopFileSai()">Case lỗi: file .exe → 422</button>
@@ -2042,13 +2041,14 @@ async function p3BaiNopFileSai() {
   await p3BaiNopGui("malware.exe", "/files/malware.exe");
 }
 
-async function p3BaiNopDuyet(duyet) {
+async function p3BaiNopCham() {
   const ma = batBuoc(giaTri("maBaiNop"), "mã bài nộp");
   if (!ma) return;
 
-  await goiApi("PATCH", "/api/v1/bai-nop/" + encodeURIComponent(ma) + "/duyet", duyet
-    ? { duyet: true, nhanXet: "Đạt yêu cầu." }
-    : { duyet: false, nhanXet: "Thiếu phần nhận xét của doanh nghiệp, nộp lại." });
+  await goiApi("PATCH", "/api/v1/bai-nop/" + encodeURIComponent(ma) + "/cham", {
+    diem: 8.5,
+    nhanXet: "Đạt yêu cầu."
+  });
 }
 
 async function p3BaiNopXoa() {

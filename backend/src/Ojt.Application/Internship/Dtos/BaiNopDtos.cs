@@ -33,10 +33,11 @@ public class TaoBaiNopRequest
     public string UrlFile { get; set; } = string.Empty;
 }
 
-/// <summary>Giảng viên hướng dẫn duyệt bài nộp.</summary>
-public class DuyetBaiNopRequest
+/// <summary>Giảng viên/mentor chấm điểm bài nộp (0–10) và nhận xét — không còn bước duyệt.</summary>
+public class ChamBaiNopRequest
 {
-    public bool Duyet { get; set; }
+    [Range(0, 10, ErrorMessage = "Điểm phải nằm trong khoảng 0 đến 10.")]
+    public decimal Diem { get; set; }
 
     [MaxLength(1000, ErrorMessage = "Nhận xét tối đa 1000 ký tự.")]
     public string? NhanXet { get; set; }
@@ -58,9 +59,16 @@ public class BaiNopResponse
 
     public string TrangThaiNop { get; set; } = string.Empty;
     public string TrangThaiDuyet { get; set; } = string.Empty;
+
+    /// <summary>Giữ để tương thích dữ liệu cũ; từ nay bài nộp không còn bước duyệt.</summary>
     public string? NguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }
     public string? NhanXet { get; set; }
+
+    /// <summary>Điểm bài nộp (0–10) do giảng viên/mentor chấm.</summary>
+    public decimal? Diem { get; set; }
+    public string? NguoiCham { get; set; }
+    public DateTime? NgayCham { get; set; }
 
     public string? MaSinhVien { get; set; }
     public string? MaSoSinhVien { get; set; }

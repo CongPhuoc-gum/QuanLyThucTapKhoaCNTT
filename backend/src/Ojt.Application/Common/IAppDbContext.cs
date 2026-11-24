@@ -26,6 +26,7 @@ public interface IAppDbContext
     DbSet<YeuCauKyNang> YeuCauKyNangs { get; }
     DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus { get; }
     DbSet<HoSoUngTuyen> HoSoUngTuyens { get; }
+    DbSet<HoSoCaNhan> HoSoCaNhans { get; }
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
     DbSet<PhienOjt> PhienOjts { get; }
