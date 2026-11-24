@@ -26,20 +26,24 @@ public class BaiNopController : ControllerBase
 
     private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 
-    /// <summary>Danh sách bài nộp (đã áp DataScope theo vai trò).</summary>
+    /// <summary>Danh sách bài nộp (đã áp DataScope theo vai trò; lãnh đạo không xem bài nộp).</summary>
     [HttpGet]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<BaiNopResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DanhSach([FromQuery] BaiNopQuery query, CancellationToken cancellationToken)
     {
         var data = await _service.DanhSachAsync(query, cancellationToken);
         return Ok(ApiResponse<PagedResult<BaiNopResponse>>.Ok(data, null, TraceId));
     }
 
-    /// <summary>Chi tiết một bài nộp.</summary>
+    /// <summary>Chi tiết một bài nộp (lãnh đạo không xem bài nộp).</summary>
     [HttpGet("{maBaiNop}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> ChiTiet(string maBaiNop, CancellationToken cancellationToken)
     {

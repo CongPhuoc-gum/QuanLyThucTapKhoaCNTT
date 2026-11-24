@@ -199,7 +199,7 @@ CREATE TEMP TABLE _test_users ON COMMIT DROP AS
 SELECT ma_nguoi_dung FROM nguoi_dung
 WHERE email LIKE 'svimp%' OR email LIKE 'gvtest%' OR email LIKE 'svlock%'
    OR email LIKE 'dnp2%' OR email LIKE 'svp2%' OR email LIKE 'gvp3%'
-   OR email LIKE 'gvp4%' OR email LIKE 'giaovup5%' OR email LIKE 'da-xoa-%';
+   OR email LIKE 'gvp4%' OR email LIKE 'giaovup5%' OR email LIKE 'ldtest%' OR email LIKE 'da-xoa-%';
 
 CREATE TEMP TABLE _test_dots ON COMMIT DROP AS
 SELECT ma_dot FROM dot_ojt WHERE hoc_ky = 'HK9' AND nam_hoc = '2099-2100';
@@ -906,6 +906,17 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     $xoaBaiDaDuyet = Invoke-Api -Method DELETE -Path "/api/v1/bai-tuyen-dung/$maBai" -Token $dnToken
     Test-Case -Name 'P2: xoa bai da duyet -> 409' -Expected 409 -Actual $xoaBaiDaDuyet.Status
 
+    # --- P2.7 đóng bài tuyển dụng ---
+    $dnDongConChiTieu = Invoke-Api -Method PATCH -Path "/api/v1/bai-tuyen-dung/$maBai/dong" -Token $dnToken -Body @{}
+    Test-Case -Name 'P2: DN dong bai khi con chi tieu -> 409' -Expected 409 -Actual $dnDongConChiTieu.Status
+
+    $giaoVuDong = Invoke-Api -Method PATCH -Path "/api/v1/bai-tuyen-dung/$maBai/dong" -Token $adminToken -Body @{}
+    Test-Case -Name 'P2: admin dong bai da duyet' -Expected 200 -Actual $giaoVuDong.Status
+    Test-Case -Name 'P2: bai chuyen DaDong' -Expected 'DaDong' -Actual $giaoVuDong.Content.data.trangThaiTuyen
+
+    $dongLan2 = Invoke-Api -Method PATCH -Path "/api/v1/bai-tuyen-dung/$maBai/dong" -Token $adminToken -Body @{}
+    Test-Case -Name 'P2: dong bai lan 2 -> 409' -Expected 409 -Actual $dongLan2.Status
+
     $dsDotKhongToken = Invoke-Api -Method GET -Path '/api/v1/dot-ojt'
     Test-Case -Name 'P2: danh sach dot khong token -> 401' -Expected 401 -Actual $dsDotKhongToken.Status
 
@@ -1118,6 +1129,23 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
 
     $xoaBaiDaCham = Invoke-Api -Method DELETE -Path "/api/v1/bai-nop/$maBai1" -Token $svP2Token
     Test-Case -Name 'P3: xoa bai da cham -> 409' -Expected 409 -Actual $xoaBaiDaCham.Status
+
+    # --- Lãnh đạo không xem bài nộp / phiếu chấm ---
+    $EmailLdTest = 'ldtest@ute.udn.vn'
+    Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
+        hoTen = 'Lanh Dao Test'; email = $EmailLdTest; vaiTro = 'LanhDaoKhoa'
+    } | Out-Null
+    $ldLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLdTest; matKhau = 'Ojt@2026' }
+    Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $ldLogin1.Content.data.accessToken -Body @{
+        matKhauCu = 'Ojt@2026'; matKhauMoi = 'LanhDaoTest@2026'
+    } | Out-Null
+    $ldLogin2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLdTest; matKhau = 'LanhDaoTest@2026' }
+    $ldToken = $ldLogin2.Content.data.accessToken
+
+    $ldBaiNop = Invoke-Api -Method GET -Path '/api/v1/bai-nop' -Token $ldToken
+    Test-Case -Name 'P3: lanh dao xem bai nop -> 403' -Expected 403 -Actual $ldBaiNop.Status
+    $ldChiTietBaiNop = Invoke-Api -Method GET -Path "/api/v1/bai-nop/$maBai1" -Token $ldToken
+    Test-Case -Name 'P3: lanh dao xem chi tiet bai nop -> 403' -Expected 403 -Actual $ldChiTietBaiNop.Status
 
     # --- P3.6 tờ trình doanh nghiệp ngoài ---
     $toTrinhBody = @{

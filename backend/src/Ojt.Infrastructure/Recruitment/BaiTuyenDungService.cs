@@ -373,6 +373,10 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         if (bai.TrangThaiDuyet != TrangThaiDuyetBaiTuyenDung.DaDuyet)
             throw AppException.Conflict("Chỉ đóng được bài đã được duyệt.");
 
+        if (!LaQuanLy && bai.SoLuongConLai > 0)
+            throw AppException.Conflict(
+                $"Bài tuyển dụng còn {bai.SoLuongConLai} chỉ tiêu chưa tuyển đủ. Doanh nghiệp chỉ đóng được khi đã tuyển đủ số lượng; cần dừng sớm thì liên hệ giáo vụ.");
+
         bai.TrangThaiTuyen = TrangThaiTuyen.DaDong;
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -385,6 +389,17 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        if (LaQuanLy)
+        {
+            await ThongBaoChoDoanhNghiepAsync(
+                bai.MaDoanhNghiep,
+                LoaiSuKienThongBao.HeThong,
+                "Bài tuyển dụng đã bị đóng",
+                $"Bài tuyển dụng \"{bai.TenViTri}\" đã bị giáo vụ/admin đóng.",
+                $"/bai-tuyen-dung/{bai.Id}",
+                cancellationToken);
+        }
 
         return await ChiTietAsync(bai.Id, cancellationToken);
     }

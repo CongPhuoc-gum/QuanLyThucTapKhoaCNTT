@@ -1,4 +1,11 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  StopOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons'
 import { App as AntdApp, Button, Card, Col, Input, Popconfirm, Row, Select, Space, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
@@ -54,6 +61,16 @@ export function BaiTuyenDungPage() {
     try {
       await http.del(`/bai-tuyen-dung/${record.maBai}`)
       message.success('Đã xóa bài tuyển dụng')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const dongBai = async (record: BaiTuyenDung) => {
+    try {
+      await http.patch(`/bai-tuyen-dung/${record.maBai}/dong`, {})
+      message.success('Đã đóng bài tuyển dụng')
       list.reload()
     } catch (err) {
       message.error(toApiError(err).message)
@@ -121,6 +138,10 @@ export function BaiTuyenDungPage() {
         const deletable = hasRole(...R_QUAN_LY) || isOwner
         const coTheThemSinhVien =
           hasRole(R.GiangVien, ...R_QUAN_LY) && record.trangThaiDuyet === 'DaDuyet'
+        const coTheDong =
+          record.trangThaiDuyet === 'DaDuyet' &&
+          record.trangThaiTuyen === 'DangTuyen' &&
+          (hasRole(...R_QUAN_LY) || (isOwner && record.soLuongConLai <= 0))
         return (
           <Space>
             <Button size="small" onClick={() => setDetail(record)}>
@@ -133,6 +154,21 @@ export function BaiTuyenDungPage() {
                 title="Thêm sinh viên vào bài tuyển dụng"
                 onClick={() => setThemBai(record)}
               />
+            ) : null}
+            {coTheDong ? (
+              <Popconfirm
+                title="Đóng bài tuyển dụng?"
+                description={
+                  hasRole(...R_QUAN_LY)
+                    ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
+                    : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
+                }
+                okText="Đóng"
+                cancelText="Hủy"
+                onConfirm={() => void dongBai(record)}
+              >
+                <Button size="small" icon={<StopOutlined />} title="Đóng tuyển" />
+              </Popconfirm>
             ) : null}
             {editable ? (
               <Button

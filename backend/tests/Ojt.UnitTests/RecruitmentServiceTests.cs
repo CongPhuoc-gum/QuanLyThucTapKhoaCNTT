@@ -368,6 +368,66 @@ public class RecruitmentServiceTests
     }
 
     [Fact]
+    public async Task DongBai_GiaoVu_DongDuocBaiDaDuyet()
+    {
+        var c = await ChuanBiAsync();
+        // Còn 2 chỉ tiêu nhưng giáo vụ vẫn đóng được (bài spam/sai nội dung).
+        var bai = await TaoBaiDaDuyetAsync(c, soLuong: 2, conLai: 2);
+        var service = TaoBaiService(c, GiaoVu());
+
+        var kq = await service.DongAsync(bai.Id);
+
+        Assert.Equal(TrangThaiTuyen.DaDong, kq.TrangThaiTuyen);
+    }
+
+    [Fact]
+    public async Task DongBai_DoanhNghiepConChiTieu_BaoXungDot()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c, soLuong: 2, conLai: 1);
+        var service = TaoBaiService(c, NguoiDungDn(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.DongAsync(bai.Id));
+
+        Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task DongBai_DoanhNghiepDuChiTieu_DongDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiDaDuyetAsync(c, soLuong: 2, conLai: 0);
+        var service = TaoBaiService(c, NguoiDungDn(c));
+
+        var kq = await service.DongAsync(bai.Id);
+
+        Assert.Equal(TrangThaiTuyen.DaDong, kq.TrangThaiTuyen);
+    }
+
+    [Fact]
+    public async Task DongBai_BaiChuaDuyet_BaoXungDot()
+    {
+        var c = await ChuanBiAsync();
+        var bai = new BaiTuyenDung
+        {
+            MaDot = c.MaDot,
+            MaDoanhNghiep = MaDoanhNghiep,
+            TenViTri = "Bài chưa duyệt",
+            SoLuong = 1,
+            SoLuongConLai = 1,
+            TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.ChoDuyet,
+            TrangThaiTuyen = TrangThaiTuyen.DangTuyen
+        };
+        c.Db.BaiTuyenDungs.Add(bai);
+        await c.Db.SaveChangesAsync();
+
+        var service = TaoBaiService(c, GiaoVu());
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.DongAsync(bai.Id));
+
+        Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task DanhSachBai_SinhVienChiThayBaiDaDuyet()
     {
         var c = await ChuanBiAsync();

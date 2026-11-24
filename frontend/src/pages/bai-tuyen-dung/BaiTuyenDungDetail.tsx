@@ -1,5 +1,5 @@
-import { CheckOutlined, CloseOutlined, SendOutlined } from '@ant-design/icons'
-import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Tag, Typography } from 'antd'
+import { CheckOutlined, CloseOutlined, SendOutlined, StopOutlined } from '@ant-design/icons'
+import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
@@ -31,6 +31,11 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const canApprove = hasRole(...R_QUAN_LY)
   const isOwner = hasRole(R.NhanVienDN) && !!record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
   const canEdit = !!record && isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+  const canClose =
+    !!record &&
+    record.trangThaiDuyet === 'DaDuyet' &&
+    record.trangThaiTuyen === 'DangTuyen' &&
+    (canApprove || (isOwner && record.soLuongConLai <= 0))
 
   const act = async (url: string, body: unknown, success: string) => {
     try {
@@ -88,8 +93,20 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
                 </Button>
               </>
             ) : null}
-            {isOwner && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
-              <Button onClick={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}>Đóng tuyển</Button>
+            {canClose ? (
+              <Popconfirm
+                title="Đóng bài tuyển dụng?"
+                description={
+                  canApprove
+                    ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
+                    : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
+                }
+                okText="Đóng"
+                cancelText="Hủy"
+                onConfirm={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}
+              >
+                <Button icon={<StopOutlined />}>Đóng tuyển</Button>
+              </Popconfirm>
             ) : null}
           </Space>
         ) : null
