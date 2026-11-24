@@ -3,11 +3,12 @@
 ## 1. Trạng thái repository (quan trọng)
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
+- Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `web` trong compose).
 - `database/schema.sql` (33 bảng) và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
-- Chưa có frontend (chỉ có Test Console `/test` 18 mục phục vụ kiểm thử API).
+- Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
-- Nhánh làm việc: `feature/p5-thong-bao-audit` → merge vào `develop` → `main`.
+- Nhánh làm việc: `feature/frontend` → merge vào `develop` → `main`.
 
 ## 2. Stack kỹ thuật (chốt, không thay đổi)
 
@@ -44,8 +45,14 @@ docker compose ps
 #    PostgreSQL host port: 5433 (container 5432), user: postgres, pass: postgres, db: ojt
 #    Redis 6379 · MailHog SMTP 1025, UI http://localhost:8025 · API compose http://localhost:5080
 
-# 4. Áp schema (PowerShell KHÔNG hỗ trợ '<' redirect — dùng Get-Content)
-Get-Content database\schema.sql | docker exec -i ojt_pg psql -U postgres -d ojt
+# 4. Áp schema (dùng docker cp + psql -f để giữ nguyên UTF-8;
+#    Get-Content | docker exec sẽ làm hỏng tiếng Việt)
+docker cp database\schema.sql ojt_pg:/tmp/schema.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
+
+# 4b. Nạp dữ liệu mẫu
+docker cp database\seed.sql ojt_pg:/tmp/seed.sql
+docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
 # 5. Kiểm tra 33 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
@@ -83,6 +90,25 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 - `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**162 test** phủ auth/tài khoản, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
+### Frontend (`frontend/`)
+
+```
+src/
+├── App.tsx              # router + lazy() từng trang + RequireRole
+├── config.ts            # API_BASE_URL, STORAGE_KEYS, APP_NAME (không hard-code rải rác)
+├── types/               # api.ts (envelope, paged), models.ts (response DTO)
+├── constants/labels.ts  # nhãn enum tiếng Việt + màu tag
+├── lib/                 # storage, http (axios + refresh), format, hooks, apiHelpers, lookups
+├── auth/                # AuthContext, RequireAuth / RequireRole
+├── components/          # DataTable, StatusTag, PageHeader
+├── layout/              # navigation.tsx (menu theo roles), AppLayout.tsx
+└── pages/               # 1 trang/khu tài nguyên dùng chung cho nhiều vai trò
+```
+
+- 1 trang phục vụ nhiều vai trò, hành động hiển thị theo `roles`; guard chặn URL sai quyền → `/403`.
+- API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
+- `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
+
 ## 6. Quy tắc database (PostgreSQL)
 
 - PK: `CHAR(36)` UUID, tên `ma_` + TênBảng.
@@ -95,7 +121,9 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
 - Bảng `nhan_vien_dn` có thêm cột `ma_nguoi_dung` (FK → `nguoi_dung`, unique partial) để nhân viên DN đăng nhập — đã có trong `schema.sql`.
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
-- Nạp dữ liệu mẫu: `Get-Content database\seed.sql | docker exec -i ojt_pg psql -U postgres -d ojt`.
+- Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
+- Seed có **8 tài khoản**: admin (`Admin@2026`), giáo vụ/GV/SV/mentor (mật khẩu riêng trong `seed.sql`) và 3 vai trò lãnh đạo chỉ xem (`Ojt@2026`).
+- Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Script cần tắt `phai_doi_mat_khau` cho 4 tài khoản nghiệp vụ trước khi chạy.
 
 ## 7. Auth & phân quyền
 
