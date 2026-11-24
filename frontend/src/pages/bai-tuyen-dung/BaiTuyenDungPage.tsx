@@ -1,0 +1,236 @@
+import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { App as AntdApp, Button, Card, Col, Input, Popconfirm, Row, Select, Space, Tag } from 'antd'
+import type { TableColumnsType } from 'antd'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
+import { DataTable } from '../../components/DataTable'
+import { PageHeader } from '../../components/PageHeader'
+import { StatusTag } from '../../components/StatusTag'
+import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN, optionsOf } from '../../constants/labels'
+import { formatDate } from '../../lib/format'
+import { useAsync, usePagedList } from '../../lib/hooks'
+import { http, toApiError } from '../../lib/http'
+import { R, R_QUAN_LY } from '../../layout/navigation'
+import type { PagedResult } from '../../types/api'
+import type { BaiTuyenDung, DotOjt } from '../../types/models'
+import { BaiTuyenDungDetail } from './BaiTuyenDungDetail'
+import { BaiTuyenDungForm } from './BaiTuyenDungForm'
+
+/** Danh sách bài tuyển dụng: DN đăng bài, giáo vụ duyệt, sinh viên ứng tuyển. */
+export function BaiTuyenDungPage() {
+  const { user, hasRole } = useAuth()
+  const { message } = AntdApp.useApp()
+  const navigate = useNavigate()
+
+  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)
+  const [trangThaiTuyen, setTrangThaiTuyen] = useState<string | undefined>(undefined)
+  const [tuKhoa, setTuKhoa] = useState('')
+
+  const [detail, setDetail] = useState<BaiTuyenDung | null>(null)
+  const [editing, setEditing] = useState<BaiTuyenDung | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
+
+  const canCreate = hasRole(R.NhanVienDN, R.Admin)
+  const canDelete = hasRole(...R_QUAN_LY)
+
+  const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
+  const list = usePagedList<BaiTuyenDung>(
+    (page, pageSize) =>
+      http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', {
+        page,
+        pageSize,
+        maDot,
+        trangThaiDuyet,
+        trangThaiTuyen,
+        tuKhoa: tuKhoa || undefined,
+      }),
+    [maDot, trangThaiDuyet, trangThaiTuyen, tuKhoa],
+  )
+
+  const remove = async (record: BaiTuyenDung) => {
+    try {
+      await http.del(`/bai-tuyen-dung/${record.maBai}`)
+      message.success('Đã xóa bài tuyển dụng')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const columns: TableColumnsType<BaiTuyenDung> = [
+    {
+      title: 'Vị trí tuyển dụng',
+      dataIndex: 'tenViTri',
+      render: (_, record) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{record.tenViTri}</div>
+          <div className="ojt-muted">
+            {record.tenDoanhNghiep ?? record.maDoanhNghiep} · {record.tenDot ?? record.maDot}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Số lượng',
+      key: 'soLuong',
+      width: 120,
+      render: (_, record) => (
+        <span>
+          {record.soLuongConLai}/{record.soLuong}
+          <div className="ojt-muted">còn lại</div>
+        </span>
+      ),
+    },
+    { title: 'Hạn nộp', dataIndex: 'hanNopUngTuyen', width: 120, render: (value: string | null) => formatDate(value) },
+    {
+      title: 'Duyệt',
+      dataIndex: 'trangThaiDuyet',
+      width: 130,
+      render: (value: string) => <StatusTag map={TRANG_THAI_DUYET_BAI} value={value} />,
+    },
+    {
+      title: 'Tuyển',
+      dataIndex: 'trangThaiTuyen',
+      width: 120,
+      render: (value: string) => <StatusTag map={TRANG_THAI_TUYEN} value={value} />,
+    },
+    {
+      title: 'Hồ sơ',
+      dataIndex: 'soHoSoUngTuyen',
+      width: 90,
+      align: 'center',
+      render: (value: number, record) =>
+        value > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_QUAN_LY)) ? (
+          <Button type="link" size="small" onClick={() => navigate(`/ung-tuyen?maBai=${record.maBai}`)}>
+            {value}
+          </Button>
+        ) : (
+          value
+        ),
+    },
+    {
+      title: '',
+      key: 'actions',
+      width: 170,
+      render: (_, record) => {
+        const isOwner = user?.maDoanhNghiep === record.maDoanhNghiep
+        const editable = (isOwner || hasRole(R.Admin)) && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+        return (
+          <Space>
+            <Button size="small" onClick={() => setDetail(record)}>
+              Chi tiết
+            </Button>
+            {editable ? (
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => {
+                  setEditing(record)
+                  setFormOpen(true)
+                }}
+              />
+            ) : null}
+            {canDelete ? (
+              <Popconfirm title="Xóa bài tuyển dụng?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
+                <Button size="small" danger icon={<DeleteOutlined />} />
+              </Popconfirm>
+            ) : null}
+          </Space>
+        )
+      },
+    },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Bài tuyển dụng thực tập"
+        description="Doanh nghiệp đăng vị trí thực tập, giáo vụ duyệt, sinh viên ứng tuyển."
+        extra={
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={list.reload}>
+              Làm mới
+            </Button>
+            {canCreate ? (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  setEditing(null)
+                  setFormOpen(true)
+                }}
+              >
+                Đăng bài
+              </Button>
+            ) : null}
+          </Space>
+        }
+      />
+
+      <Card>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={7}>
+            <Input.Search placeholder="Vị trí, doanh nghiệp…" allowClear onSearch={setTuKhoa} />
+          </Col>
+          <Col xs={12} sm={6} md={5}>
+            <Select
+              allowClear
+              placeholder="Đợt thực tập"
+              style={{ width: '100%' }}
+              value={maDot}
+              onChange={setMaDot}
+              loading={dots.loading}
+              options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Select
+              allowClear
+              placeholder="Trạng thái duyệt"
+              style={{ width: '100%' }}
+              value={trangThaiDuyet}
+              onChange={setTrangThaiDuyet}
+              options={optionsOf(TRANG_THAI_DUYET_BAI)}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Select
+              allowClear
+              placeholder="Trạng thái tuyển"
+              style={{ width: '100%' }}
+              value={trangThaiTuyen}
+              onChange={setTrangThaiTuyen}
+              options={optionsOf(TRANG_THAI_TUYEN)}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Tag color="blue">Tổng: {list.total}</Tag>
+          </Col>
+        </Row>
+
+        <DataTable list={list} columns={columns} rowKey="maBai" scrollX={1000} emptyText="Chưa có bài tuyển dụng nào" />
+      </Card>
+
+      <BaiTuyenDungDetail
+        record={detail}
+        onClose={() => setDetail(null)}
+        onChanged={list.reload}
+        onEdit={(record) => {
+          setDetail(null)
+          setEditing(record)
+          setFormOpen(true)
+        }}
+      />
+
+      <BaiTuyenDungForm
+        open={formOpen}
+        record={editing}
+        dots={dots.data ?? []}
+        onClose={() => setFormOpen(false)}
+        onSaved={list.reload}
+      />
+    </div>
+  )
+}

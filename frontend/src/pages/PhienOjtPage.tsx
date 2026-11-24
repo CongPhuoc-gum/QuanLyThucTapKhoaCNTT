@@ -1,0 +1,421 @@
+import { EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import {
+  Alert,
+  App as AntdApp,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Tag,
+} from 'antd'
+import type { TableColumnsType } from 'antd'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { DataTable } from '../components/DataTable'
+import { PageHeader } from '../components/PageHeader'
+import { StatusTag } from '../components/StatusTag'
+import { TRANG_THAI_PHIEN, optionsOf } from '../constants/labels'
+import { formatDate, toDateOnly } from '../lib/format'
+import { useAsync, usePagedList } from '../lib/hooks'
+import { http, toApiError } from '../lib/http'
+import { useDoanhNghiepOptions, useNguoiDungTheoVaiTro } from '../lib/lookups'
+import { R_QUAN_LY } from '../layout/navigation'
+import type { PagedResult } from '../types/api'
+import type { DotOjt, PhienOjt } from '../types/models'
+
+interface PhienFormValues {
+  maDot: string
+  maSinhVien: string
+  maDoanhNghiep: string
+  maNhanVien?: string
+  maGiangVien?: string
+  viTriThucTap?: string
+  thoiGian?: [dayjs.Dayjs, dayjs.Dayjs] | null
+  ghiChu?: string
+}
+
+/** Phiên thực tập (P3.1): giáo vụ tạo và đổi trạng thái, GV/DN/SV xem theo phạm vi dữ liệu. */
+export function PhienOjtPage() {
+  const { hasRole } = useAuth()
+  const { message } = AntdApp.useApp()
+  const canManage = hasRole(...R_QUAN_LY)
+
+  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
+  const [tuKhoa, setTuKhoa] = useState('')
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<PhienOjt | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [statusTarget, setStatusTarget] = useState<PhienOjt | null>(null)
+  const [statusForm] = Form.useForm<{ trangThai: string; lyDoNghi?: string; ngayNghi?: dayjs.Dayjs | null }>()
+  const [form] = Form.useForm<PhienFormValues>()
+
+  const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
+  const sinhViens = useNguoiDungTheoVaiTro('SinhVien', formOpen)
+  const giangViens = useNguoiDungTheoVaiTro('GiangVien', formOpen)
+  const nhanViens = useNguoiDungTheoVaiTro('NhanVienDN', formOpen)
+  const doanhNghieps = useDoanhNghiepOptions(formOpen)
+
+  const list = usePagedList<PhienOjt>(
+    (page, pageSize) =>
+      http.get<PagedResult<PhienOjt>>('/phien-ojt', {
+        page,
+        pageSize,
+        maDot,
+        trangThai,
+        tuKhoa: tuKhoa || undefined,
+      }),
+    [maDot, trangThai, tuKhoa],
+  )
+
+  const openCreate = () => {
+    setEditing(null)
+    form.resetFields()
+    setFormOpen(true)
+  }
+
+  const openEdit = (record: PhienOjt) => {
+    setEditing(record)
+    form.setFieldsValue({
+      maDot: record.maDot,
+      maSinhVien: record.maSinhVien,
+      maDoanhNghiep: record.maDoanhNghiep,
+      maNhanVien: record.maNhanVien ?? undefined,
+      maGiangVien: record.maGiangVien ?? undefined,
+      viTriThucTap: record.viTriThucTap ?? undefined,
+      thoiGian:
+        record.ngayBatDau && record.ngayKetThuc ? [dayjs(record.ngayBatDau), dayjs(record.ngayKetThuc)] : undefined,
+      ghiChu: record.ghiChu ?? undefined,
+    })
+    setFormOpen(true)
+  }
+
+  const submit = async (values: PhienFormValues) => {
+    setSaving(true)
+    try {
+      if (editing) {
+        await http.put(`/phien-ojt/${editing.maPhien}`, {
+          maDoanhNghiep: values.maDoanhNghiep,
+          maNhanVien: values.maNhanVien || null,
+          maGiangVien: values.maGiangVien || null,
+          viTriThucTap: values.viTriThucTap?.trim() || null,
+          ngayBatDau: toDateOnly(values.thoiGian?.[0] ?? null),
+          ngayKetThuc: toDateOnly(values.thoiGian?.[1] ?? null),
+          ghiChu: values.ghiChu?.trim() || null,
+        })
+        message.success('Đã cập nhật phiên thực tập')
+      } else {
+        await http.post('/phien-ojt', {
+          maDot: values.maDot,
+          maSinhVien: values.maSinhVien,
+          maDoanhNghiep: values.maDoanhNghiep,
+          maNhanVien: values.maNhanVien || null,
+          maGiangVien: values.maGiangVien || null,
+          viTriThucTap: values.viTriThucTap?.trim() || null,
+          ngayBatDau: toDateOnly(values.thoiGian?.[0] ?? null),
+          ngayKetThuc: toDateOnly(values.thoiGian?.[1] ?? null),
+          ghiChu: values.ghiChu?.trim() || null,
+        })
+        message.success('Đã tạo phiên thực tập')
+      }
+      setFormOpen(false)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitStatus = async (values: { trangThai: string; lyDoNghi?: string; ngayNghi?: dayjs.Dayjs | null }) => {
+    if (!statusTarget) return
+    setSaving(true)
+    try {
+      await http.patch(`/phien-ojt/${statusTarget.maPhien}/trang-thai`, {
+        trangThai: values.trangThai,
+        lyDoNghi: values.lyDoNghi?.trim() || null,
+        ngayNghi: toDateOnly(values.ngayNghi ?? null),
+      })
+      message.success('Đã đổi trạng thái phiên thực tập')
+      setStatusTarget(null)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const columns: TableColumnsType<PhienOjt> = [
+    {
+      title: 'Sinh viên',
+      dataIndex: 'hoTenSinhVien',
+      render: (_, record) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{record.hoTenSinhVien ?? record.maSinhVien}</div>
+          <div className="ojt-muted">
+            {record.maSoSinhVien ?? '—'} · {record.lop ?? '—'} · {record.tenDot ?? record.maDot}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Doanh nghiệp',
+      key: 'dn',
+      render: (_, record) => (
+        <div>
+          <div>{record.tenDoanhNghiep ?? record.maDoanhNghiep}</div>
+          <div className="ojt-muted">
+            Mentor: {record.tenNhanVien ?? '—'} · GV: {record.tenGiangVien ?? '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Thời gian',
+      key: 'thoiGian',
+      width: 190,
+      render: (_, record) => (
+        <span>
+          {formatDate(record.ngayBatDau)} → {formatDate(record.ngayKetThuc)}
+        </span>
+      ),
+    },
+    {
+      title: 'Tiến độ',
+      key: 'tienDo',
+      width: 120,
+      render: (_, record) => (
+        <Space direction="vertical" size={0}>
+          <Tag color="blue">{record.soNhatKy} nhật ký</Tag>
+          <Tag color="cyan">{record.soBaiNop} bài nộp</Tag>
+        </Space>
+      ),
+    },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'trangThai',
+      width: 140,
+      render: (value: string) => <StatusTag map={TRANG_THAI_PHIEN} value={value} />,
+    },
+    ...(canManage
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            width: 110,
+            render: (_: unknown, record: PhienOjt) => (
+              <Space>
+                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                <Button
+                  size="small"
+                  icon={<SwapOutlined />}
+                  onClick={() => {
+                    statusForm.setFieldsValue({ trangThai: record.trangThai })
+                    setStatusTarget(record)
+                  }}
+                />
+              </Space>
+            ),
+          },
+        ]
+      : []),
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Phiên thực tập"
+        description="Mỗi sinh viên được tiếp nhận sẽ có một phiên thực tập tại doanh nghiệp, gắn giảng viên hướng dẫn và mentor."
+        extra={
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={list.reload}>
+              Làm mới
+            </Button>
+            {canManage ? (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                Tạo phiên
+              </Button>
+            ) : null}
+          </Space>
+        }
+      />
+
+      <Card>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={7}>
+            <Input.Search placeholder="Tên sinh viên, MSSV…" allowClear onSearch={setTuKhoa} />
+          </Col>
+          <Col xs={12} sm={6} md={5}>
+            <Select
+              allowClear
+              placeholder="Đợt thực tập"
+              style={{ width: '100%' }}
+              value={maDot}
+              onChange={setMaDot}
+              loading={dots.loading}
+              options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+            />
+          </Col>
+          <Col xs={12} sm={6} md={4}>
+            <Select
+              allowClear
+              placeholder="Trạng thái"
+              style={{ width: '100%' }}
+              value={trangThai}
+              onChange={setTrangThai}
+              options={optionsOf(TRANG_THAI_PHIEN)}
+            />
+          </Col>
+          <Col>
+            <Tag color="blue">Tổng: {list.total}</Tag>
+          </Col>
+        </Row>
+
+        <DataTable list={list} columns={columns} rowKey="maPhien" scrollX={1050} emptyText="Chưa có phiên thực tập nào" />
+      </Card>
+
+      <Modal
+        open={formOpen}
+        title={editing ? 'Cập nhật phiên thực tập' : 'Tạo phiên thực tập'}
+        okText="Lưu"
+        cancelText="Hủy"
+        width={760}
+        confirmLoading={saving}
+        onCancel={() => setFormOpen(false)}
+        onOk={() => form.submit()}
+        forceRender
+      >
+        <Form<PhienFormValues> form={form} layout="vertical" onFinish={submit}>
+          <Row gutter={12}>
+            <Col xs={24} md={12}>
+              <Form.Item name="maDot" label="Đợt thực tập" rules={[{ required: true, message: 'Chọn đợt.' }]}>
+                <Select
+                  disabled={Boolean(editing)}
+                  options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="maSinhVien" label="Sinh viên" rules={[{ required: true, message: 'Chọn sinh viên.' }]}>
+                <Select
+                  disabled={Boolean(editing)}
+                  showSearch
+                  optionFilterProp="label"
+                  loading={sinhViens.loading}
+                  options={(sinhViens.data ?? []).map((item) => ({
+                    value: item.hoSo?.maSinhVien ?? '',
+                    label: `${item.hoTen} (${item.hoSo?.maSoSinhVien ?? item.email})`,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col xs={24} md={12}>
+              <Form.Item name="maDoanhNghiep" label="Doanh nghiệp" rules={[{ required: true, message: 'Chọn doanh nghiệp.' }]}>
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  loading={doanhNghieps.loading}
+                  placeholder="Chọn doanh nghiệp (từ bài tuyển dụng)"
+                  options={(doanhNghieps.data ?? []).map((item) => ({
+                    value: item.maDoanhNghiep,
+                    label: item.tenDoanhNghiep,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="maNhanVien" label="Mentor tại doanh nghiệp">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  loading={nhanViens.loading}
+                  options={(nhanViens.data ?? []).map((item) => ({
+                    value: item.hoSo?.maNhanVien ?? '',
+                    label: `${item.hoTen} — ${item.hoSo?.tenDoanhNghiep ?? item.email}`,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col xs={24} md={12}>
+              <Form.Item name="maGiangVien" label="Giảng viên hướng dẫn">
+                <Select
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  loading={giangViens.loading}
+                  options={(giangViens.data ?? []).map((item) => ({
+                    value: item.hoSo?.maGiangVien ?? '',
+                    label: `${item.hoTen} (${item.hoSo?.maSoGiangVien ?? item.email})`,
+                  }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="viTriThucTap" label="Vị trí thực tập">
+                <Input placeholder="Thực tập sinh Backend" maxLength={100} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col xs={24} md={12}>
+              <Form.Item name="thoiGian" label="Thời gian thực tập">
+                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={12}>
+              <Form.Item name="ghiChu" label="Ghi chú">
+                <Input placeholder="Ghi chú (tùy chọn)" maxLength={500} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(statusTarget)}
+        title={`Đổi trạng thái: ${statusTarget?.hoTenSinhVien ?? ''}`}
+        okText="Cập nhật"
+        cancelText="Hủy"
+        confirmLoading={saving}
+        onCancel={() => setStatusTarget(null)}
+        onOk={() => statusForm.submit()}
+        forceRender
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Đang thực tập → Hoàn thành / Rút / Bảo lưu / Ngừng. Rút hoặc ngừng bắt buộc nhập lý do."
+        />
+        <Form form={statusForm} layout="vertical" onFinish={submitStatus}>
+          <Form.Item name="trangThai" label="Trạng thái mới" rules={[{ required: true, message: 'Chọn trạng thái.' }]}>
+            <Select options={optionsOf(TRANG_THAI_PHIEN)} />
+          </Form.Item>
+          <Form.Item name="lyDoNghi" label="Lý do (bắt buộc khi rút/ngừng)">
+            <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+          <Form.Item name="ngayNghi" label="Ngày nghỉ">
+            <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  )
+}

@@ -1,0 +1,208 @@
+import { Spin } from 'antd'
+import { Suspense, lazy, type ComponentType } from 'react'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthContext'
+import { RequireAuth, RequireRole } from './auth/Guards'
+import { AppLayout } from './layout/AppLayout'
+import { R, R_QUAN_LY, R_XEM_TOAN_BO } from './layout/navigation'
+
+/** Nạp trang theo nhu cầu để bundle đầu vào nhỏ, mỗi màn hình là một chunk riêng. */
+function page<T extends Record<string, ComponentType>>(loader: () => Promise<T>, name: keyof T) {
+  return lazy(() => loader().then((module) => ({ default: module[name] })))
+}
+
+const BaiNopPage = page(() => import('./pages/BaiNopPage'), 'BaiNopPage')
+const BaiTuyenDungPage = page(() => import('./pages/bai-tuyen-dung/BaiTuyenDungPage'), 'BaiTuyenDungPage')
+const ChamDiemDoanhNghiepPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemDoanhNghiepPage')
+const ChamDiemSanPhamPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemSanPhamPage')
+const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
+const DiemCuaToiPage = page(() => import('./pages/DiemCuaToiPage'), 'DiemCuaToiPage')
+const DiemTongKetPage = page(() => import('./pages/DiemTongKetPage'), 'DiemTongKetPage')
+const DoiMatKhauPage = page(() => import('./pages/DoiMatKhauPage'), 'DoiMatKhauPage')
+const DotOjtPage = page(() => import('./pages/DotOjtPage'), 'DotOjtPage')
+const ForbiddenPage = page(() => import('./pages/ErrorPages'), 'ForbiddenPage')
+const HoSoSinhVienPage = page(() => import('./pages/HoSoSinhVienPage'), 'HoSoSinhVienPage')
+const LichBaoCaoPage = page(() => import('./pages/LichBaoCaoPage'), 'LichBaoCaoPage')
+const LoginPage = page(() => import('./pages/LoginPage'), 'LoginPage')
+const NguoiDungPage = page(() => import('./pages/NguoiDungPage'), 'NguoiDungPage')
+const NhatKyHeThongPage = page(() => import('./pages/NhatKyHeThongPage'), 'NhatKyHeThongPage')
+const NhatKyTuanPage = page(() => import('./pages/NhatKyTuanPage'), 'NhatKyTuanPage')
+const NotFoundPage = page(() => import('./pages/ErrorPages'), 'NotFoundPage')
+const PhienOjtPage = page(() => import('./pages/PhienOjtPage'), 'PhienOjtPage')
+const RubricPage = page(() => import('./pages/RubricPage'), 'RubricPage')
+const TaiKhoanPage = page(() => import('./pages/TaiKhoanPage'), 'TaiKhoanPage')
+const ThongBaoPage = page(() => import('./pages/ThongBaoPage'), 'ThongBaoPage')
+const ThongKeDiemPage = page(() => import('./pages/ThongKeDiemPage'), 'ThongKeDiemPage')
+const ToTrinhPage = page(() => import('./pages/ToTrinhPage'), 'ToTrinhPage')
+const UngTuyenPage = page(() => import('./pages/UngTuyenPage'), 'UngTuyenPage')
+const XacMinhChungChiPage = page(() => import('./pages/XacMinhChungChiPage'), 'XacMinhChungChiPage')
+
+function RouteFallback() {
+  return (
+    <div style={{ minHeight: 320, display: 'grid', placeItems: 'center' }}>
+      <Spin size="large" />
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <BrowserRouter>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route
+              path="/doi-mat-khau"
+              element={
+                <RequireAuth>
+                  <DoiMatKhauPage />
+                </RequireAuth>
+              }
+            />
+            <Route path="/403" element={<ForbiddenPage />} />
+
+            <Route
+              element={
+                <RequireAuth>
+                  <AppLayout />
+                </RequireAuth>
+              }
+            >
+              <Route index element={<DashboardPage />} />
+
+              {/* Tuyển dụng */}
+              <Route path="/dot-ojt" element={<DotOjtPage />} />
+              <Route path="/bai-tuyen-dung" element={<BaiTuyenDungPage />} />
+              <Route
+                path="/ung-tuyen"
+                element={
+                  <RequireRole roles={[R.SinhVien, R.NhanVienDN, ...R_QUAN_LY]}>
+                    <UngTuyenPage />
+                  </RequireRole>
+                }
+              />
+
+              {/* Quá trình thực tập */}
+              <Route path="/phien-ojt" element={<PhienOjtPage />} />
+              <Route path="/nhat-ky" element={<NhatKyTuanPage />} />
+              <Route
+                path="/lich-bao-cao"
+                element={
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa]}>
+                    <LichBaoCaoPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/bai-nop"
+                element={
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
+                    <BaiNopPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/to-trinh"
+                element={
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
+                    <ToTrinhPage />
+                  </RequireRole>
+                }
+              />
+
+              {/* Đánh giá & điểm */}
+              <Route
+                path="/rubric"
+                element={
+                  <RequireRole roles={[R.NhanVienDN, R.GiangVien, ...R_QUAN_LY]}>
+                    <RubricPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/cham-diem-doanh-nghiep"
+                element={
+                  <RequireRole roles={[R.NhanVienDN, ...R_QUAN_LY]}>
+                    <ChamDiemDoanhNghiepPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/cham-diem-san-pham"
+                element={
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY]}>
+                    <ChamDiemSanPhamPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/diem-tong-ket"
+                element={
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa]}>
+                    <DiemTongKetPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/thong-ke-diem"
+                element={
+                  <RequireRole roles={R_XEM_TOAN_BO}>
+                    <ThongKeDiemPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/diem-cua-toi"
+                element={
+                  <RequireRole roles={[R.SinhVien]}>
+                    <DiemCuaToiPage />
+                  </RequireRole>
+                }
+              />
+
+              {/* Hồ sơ & quản trị */}
+              <Route
+                path="/ho-so"
+                element={
+                  <RequireRole roles={[R.SinhVien]}>
+                    <HoSoSinhVienPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/xac-minh-chung-chi"
+                element={
+                  <RequireRole roles={R_QUAN_LY}>
+                    <XacMinhChungChiPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/nguoi-dung"
+                element={
+                  <RequireRole roles={R_QUAN_LY}>
+                    <NguoiDungPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/nhat-ky-he-thong"
+                element={
+                  <RequireRole roles={R_QUAN_LY}>
+                    <NhatKyHeThongPage />
+                  </RequireRole>
+                }
+              />
+
+              <Route path="/thong-bao" element={<ThongBaoPage />} />
+              <Route path="/tai-khoan" element={<TaiKhoanPage />} />
+            </Route>
+
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </Suspense>
+      </BrowserRouter>
+    </AuthProvider>
+  )
+}

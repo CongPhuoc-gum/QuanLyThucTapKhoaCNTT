@@ -1,0 +1,57 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: #f5f7fa;
+  color: #1f2937;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Bảng dữ liệu: tiêu đề cột rõ ràng hơn */
+.ant-table-thead > tr > th {
+  background: #f8fafc !important;
+  font-weight: 600 !important;
+}
+
+/* Nội dung dài trong bảng không làm vỡ layout */
+.ant-table-cell {
+  vertical-align: top;
+}
+
+.ojt-pre-wrap {
+  white-space: pre-wrap;
+}
+
+.ojt-muted {
+  color: #64748b;
+  font-size: 12px;
+}
+
+/* Khối JSON trong trang nhật ký hệ thống */
+.ojt-json-block {
+  margin: 8px 0 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

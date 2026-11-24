@@ -1,0 +1,325 @@
+import { DeleteOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Row,
+  Select,
+  Space,
+  Switch,
+  Tag,
+} from 'antd'
+import type { TableColumnsType } from 'antd'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { DataTable } from '../components/DataTable'
+import { PageHeader } from '../components/PageHeader'
+import { StatusTag } from '../components/StatusTag'
+import { LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
+import { formatDateTime, toDateOnly, toIso } from '../lib/format'
+import { useAsync, usePagedList } from '../lib/hooks'
+import { http, toApiError } from '../lib/http'
+import { R_QUAN_LY } from '../layout/navigation'
+import type { PagedResult } from '../types/api'
+import type { DotOjt, LichBaoCao } from '../types/models'
+
+interface LichFormValues {
+  maDot: string
+  loai: string
+  tieuDe: string
+  moTa?: string
+  fileMauUrl?: string
+  ngayBatDauNop?: dayjs.Dayjs | null
+  hanNop: dayjs.Dayjs
+  batBuoc: boolean
+}
+
+/** Lịch nộp báo cáo của đợt (P3.4) — dùng cho nhắc hạn nộp và phiên bản bài nộp. */
+export function LichBaoCaoPage() {
+  const { hasRole } = useAuth()
+  const { message } = AntdApp.useApp()
+  const canManage = hasRole(...R_QUAN_LY)
+
+  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [loai, setLoai] = useState<string | undefined>(undefined)
+  const [daKhoa, setDaKhoa] = useState<string | undefined>(undefined)
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<LichBaoCao | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<LichFormValues>()
+
+  const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
+  const list = usePagedList<LichBaoCao>(
+    (page, pageSize) =>
+      http.get<PagedResult<LichBaoCao>>('/lich-bao-cao', {
+        page,
+        pageSize,
+        maDot,
+        loai,
+        daKhoa: daKhoa === undefined ? undefined : daKhoa === 'true',
+      }),
+    [maDot, loai, daKhoa],
+  )
+
+  const openCreate = () => {
+    setEditing(null)
+    form.resetFields()
+    form.setFieldsValue({ batBuoc: true, loai: 'BaoCao', hanNop: dayjs().add(7, 'day').hour(17).minute(0), maDot: dots.data?.[0]?.maDot })
+    setFormOpen(true)
+  }
+
+  const openEdit = (record: LichBaoCao) => {
+    setEditing(record)
+    form.setFieldsValue({
+      maDot: record.maDot,
+      loai: record.loai,
+      tieuDe: record.tieuDe,
+      moTa: record.moTa ?? undefined,
+      fileMauUrl: record.fileMauUrl ?? undefined,
+      ngayBatDauNop: record.ngayBatDauNop ? dayjs(record.ngayBatDauNop) : null,
+      hanNop: dayjs(record.hanNop),
+      batBuoc: record.batBuoc,
+    })
+    setFormOpen(true)
+  }
+
+  const submit = async (values: LichFormValues) => {
+    const payload = {
+      maDot: values.maDot,
+      loai: values.loai,
+      tieuDe: values.tieuDe.trim(),
+      moTa: values.moTa?.trim() || null,
+      fileMauUrl: values.fileMauUrl?.trim() || null,
+      ngayBatDauNop: toDateOnly(values.ngayBatDauNop ?? null),
+      hanNop: toIso(values.hanNop),
+      batBuoc: values.batBuoc,
+    }
+    setSaving(true)
+    try {
+      if (editing) {
+        await http.put(`/lich-bao-cao/${editing.maLich}`, payload)
+        message.success('Đã cập nhật lịch nộp')
+      } else {
+        await http.post('/lich-bao-cao', payload)
+        message.success('Đã tạo lịch nộp báo cáo')
+      }
+      setFormOpen(false)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const toggleLock = async (record: LichBaoCao) => {
+    try {
+      await http.patch(`/lich-bao-cao/${record.maLich}/khoa`, { daKhoa: !record.daKhoa })
+      message.success(record.daKhoa ? 'Đã mở khóa lịch nộp' : 'Đã khóa lịch nộp')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const remove = async (record: LichBaoCao) => {
+    try {
+      await http.del(`/lich-bao-cao/${record.maLich}`)
+      message.success('Đã xóa lịch nộp')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const columns: TableColumnsType<LichBaoCao> = [
+    {
+      title: 'Tiêu đề',
+      dataIndex: 'tieuDe',
+      render: (_, record) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{record.tieuDe}</div>
+          <div className="ojt-muted">
+            {record.tenDot ?? record.maDot} · {record.soBaiNop} bài nộp
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Loại',
+      dataIndex: 'loai',
+      width: 130,
+      render: (value: string) => <StatusTag map={LOAI_LICH_BAO_CAO} value={value} />,
+    },
+    {
+      title: 'Hạn nộp',
+      dataIndex: 'hanNop',
+      width: 180,
+      render: (value: string) => (
+        <span>
+          {formatDateTime(value)}
+          {dayjs(value).isBefore(dayjs()) ? (
+            <Tag color="red" style={{ marginLeft: 6 }}>
+              Quá hạn
+            </Tag>
+          ) : null}
+        </span>
+      ),
+    },
+    { title: 'Bắt buộc', dataIndex: 'batBuoc', width: 100, align: 'center', render: (v: boolean) => (v ? 'Có' : 'Không') },
+    {
+      title: 'Trạng thái',
+      dataIndex: 'daKhoa',
+      width: 120,
+      render: (value: boolean) => <Tag color={value ? 'default' : 'green'}>{value ? 'Đã khóa' : 'Đang mở'}</Tag>,
+    },
+    ...(canManage
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            width: 150,
+            render: (_: unknown, record: LichBaoCao) => (
+              <Space>
+                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                <Button
+                  size="small"
+                  icon={record.daKhoa ? <UnlockOutlined /> : <LockOutlined />}
+                  onClick={() => void toggleLock(record)}
+                />
+                <Popconfirm title="Xóa lịch nộp?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
+                  <Button size="small" danger icon={<DeleteOutlined />} />
+                </Popconfirm>
+              </Space>
+            ),
+          },
+        ]
+      : []),
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Lịch nộp báo cáo"
+        description="Giáo vụ tạo các mốc nộp (đề cương, nhật ký, biểu mẫu ký, báo cáo) để hệ thống nhắc hạn trước 3 ngày."
+        extra={
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={list.reload}>
+              Làm mới
+            </Button>
+            {canManage ? (
+              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                Tạo lịch nộp
+              </Button>
+            ) : null}
+          </Space>
+        }
+      />
+
+      <Card>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={8} md={6}>
+            <Select
+              allowClear
+              placeholder="Đợt thực tập"
+              style={{ width: '100%' }}
+              value={maDot}
+              onChange={setMaDot}
+              loading={dots.loading}
+              options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+            />
+          </Col>
+          <Col xs={12} sm={8} md={4}>
+            <Select
+              allowClear
+              placeholder="Loại lịch"
+              style={{ width: '100%' }}
+              value={loai}
+              onChange={setLoai}
+              options={optionsOf(LOAI_LICH_BAO_CAO)}
+            />
+          </Col>
+          <Col xs={12} sm={8} md={4}>
+            <Select
+              allowClear
+              placeholder="Khóa"
+              style={{ width: '100%' }}
+              value={daKhoa}
+              onChange={setDaKhoa}
+              options={[
+                { value: 'false', label: 'Đang mở' },
+                { value: 'true', label: 'Đã khóa' },
+              ]}
+            />
+          </Col>
+        </Row>
+
+        <DataTable list={list} columns={columns} rowKey="maLich" scrollX={1000} emptyText="Chưa có lịch nộp nào" />
+      </Card>
+
+      <Modal
+        open={formOpen}
+        title={editing ? 'Cập nhật lịch nộp' : 'Tạo lịch nộp báo cáo'}
+        okText="Lưu"
+        cancelText="Hủy"
+        width={720}
+        confirmLoading={saving}
+        onCancel={() => setFormOpen(false)}
+        onOk={() => form.submit()}
+        forceRender
+      >
+        <Form<LichFormValues> form={form} layout="vertical" onFinish={submit}>
+          <Row gutter={12}>
+            <Col xs={24} md={14}>
+              <Form.Item name="maDot" label="Đợt thực tập" rules={[{ required: true, message: 'Chọn đợt.' }]}>
+                <Select
+                  disabled={Boolean(editing)}
+                  options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={10}>
+              <Form.Item name="loai" label="Loại lịch" rules={[{ required: true, message: 'Chọn loại.' }]}>
+                <Select options={optionsOf(LOAI_LICH_BAO_CAO)} />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="tieuDe" label="Tiêu đề" rules={[{ required: true, message: 'Nhập tiêu đề.' }, { max: 150 }]}>
+            <Input maxLength={150} />
+          </Form.Item>
+          <Row gutter={12}>
+            <Col xs={12} md={8}>
+              <Form.Item name="ngayBatDauNop" label="Bắt đầu nhận bài">
+                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+            <Col xs={12} md={8}>
+              <Form.Item name="hanNop" label="Hạn nộp" rules={[{ required: true, message: 'Chọn hạn nộp.' }]}>
+                <DatePicker showTime style={{ width: '100%' }} format="DD/MM/YYYY HH:mm" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="batBuoc" label="Bắt buộc nộp" valuePropName="checked">
+                <Switch />
+              </Form.Item>
+            </Col>
+          </Row>
+          <Form.Item name="moTa" label="Mô tả">
+            <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+          <Form.Item name="fileMauUrl" label="File mẫu (đường dẫn)">
+            <Input placeholder="https://…" maxLength={255} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  )
+}

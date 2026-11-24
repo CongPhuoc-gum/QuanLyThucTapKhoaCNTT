@@ -1,0 +1,213 @@
+import { CheckOutlined, CloseOutlined, SendOutlined } from '@ant-design/icons'
+import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Tag, Typography } from 'antd'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import { useAuth } from '../../auth/AuthContext'
+import { StatusTag } from '../../components/StatusTag'
+import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN } from '../../constants/labels'
+import { http, toApiError } from '../../lib/http'
+import { R, R_QUAN_LY } from '../../layout/navigation'
+import type { BaiTuyenDung } from '../../types/models'
+
+const { Text, Paragraph } = Typography
+
+interface Props {
+  record: BaiTuyenDung | null
+  onClose: () => void
+  onChanged: () => void
+  onEdit: (record: BaiTuyenDung) => void
+}
+
+/** Xem chi tiết bài tuyển dụng + thao tác duyệt / trả về / đóng / ứng tuyển. */
+export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props) {
+  const { user, hasRole } = useAuth()
+  const { message } = AntdApp.useApp()
+  const [returnOpen, setReturnOpen] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [form] = Form.useForm<{ lyDo: string }>()
+
+  const canApprove = hasRole(...R_QUAN_LY)
+  const isOwner = record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
+  const canEdit = !!record && (isOwner || hasRole(R.Admin)) && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+
+  const act = async (url: string, body: unknown, success: string) => {
+    try {
+      await http.patch(url, body)
+      message.success(success)
+      onChanged()
+      onClose()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const apply = async () => {
+    if (!record) return
+    setApplying(true)
+    try {
+      await http.post('/ung-tuyen', { maBai: record.maBai })
+      message.success('Đã nộp hồ sơ ứng tuyển. Theo dõi kết quả ở mục Hồ sơ ứng tuyển.')
+      onChanged()
+      onClose()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setApplying(false)
+    }
+  }
+
+  return (
+    <Drawer
+      open={Boolean(record)}
+      onClose={onClose}
+      width={720}
+      title={record ? `${record.tenViTri} — ${record.tenDoanhNghiep ?? ''}` : ''}
+      extra={
+        record ? (
+          <Space wrap>
+            {canEdit ? <Button onClick={() => onEdit(record)}>Sửa</Button> : null}
+            {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
+              <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => void apply()}>
+                Ứng tuyển
+              </Button>
+            ) : null}
+            {canApprove && record.trangThaiDuyet === 'ChoDuyet' ? (
+              <>
+                <Button
+                  type="primary"
+                  icon={<CheckOutlined />}
+                  onClick={() => void act(`/bai-tuyen-dung/${record.maBai}/duyet`, {}, 'Đã duyệt bài tuyển dụng')}
+                >
+                  Duyệt
+                </Button>
+                <Button danger icon={<CloseOutlined />} onClick={() => setReturnOpen(true)}>
+                  Trả về
+                </Button>
+              </>
+            ) : null}
+            {canApprove && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
+              <Button onClick={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}>Đóng tuyển</Button>
+            ) : null}
+          </Space>
+        ) : null
+      }
+    >
+      {record ? (
+        <>
+          <Space style={{ marginBottom: 12 }} wrap>
+            <StatusTag map={TRANG_THAI_DUYET_BAI} value={record.trangThaiDuyet} />
+            <StatusTag map={TRANG_THAI_TUYEN} value={record.trangThaiTuyen} />
+            <Tag>Phiên bản {record.phienBan}</Tag>
+          </Space>
+
+          <Descriptions column={2} size="small" bordered>
+            <Descriptions.Item label="Đợt">{record.tenDot ?? record.maDot}</Descriptions.Item>
+            <Descriptions.Item label="Doanh nghiệp">{record.tenDoanhNghiep ?? record.maDoanhNghiep}</Descriptions.Item>
+            <Descriptions.Item label="Số lượng">
+              {record.soLuongConLai}/{record.soLuong} còn lại
+            </Descriptions.Item>
+            <Descriptions.Item label="Hạn nộp">
+              {record.hanNopUngTuyen ? dayjs(record.hanNopUngTuyen).format('DD/MM/YYYY') : '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Địa điểm">{record.diaDiem ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="Loại hình">{record.loaiHinhLamViec ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="Hỗ trợ">{record.mucHoTro ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="Kinh nghiệm tối thiểu">
+              {record.soNamKinhNghiemToiThieu ? `${record.soNamKinhNghiemToiThieu} năm` : 'Không yêu cầu'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Hồ sơ ứng tuyển">{record.soHoSoUngTuyen}</Descriptions.Item>
+            <Descriptions.Item label="Người duyệt">{record.nguoiDuyet ?? '—'}</Descriptions.Item>
+          </Descriptions>
+
+          {record.lyDoTraVe ? (
+            <Paragraph style={{ marginTop: 12 }} type="danger">
+              <Text strong>Lý do trả về: </Text>
+              {record.lyDoTraVe}
+            </Paragraph>
+          ) : null}
+
+          <Text strong style={{ display: 'block', marginTop: 16 }}>
+            Mô tả công việc
+          </Text>
+          <Paragraph className="ojt-pre-wrap">{record.moTaCongViec || '—'}</Paragraph>
+
+          <Text strong style={{ display: 'block' }}>
+            Yêu cầu chung
+          </Text>
+          <Paragraph className="ojt-pre-wrap">{record.yeuCauChung || '—'}</Paragraph>
+
+          <Text strong style={{ display: 'block', marginTop: 8 }}>
+            Yêu cầu kỹ năng
+          </Text>
+          <List
+            size="small"
+            bordered
+            style={{ marginBottom: 12 }}
+            dataSource={record.yeuCauKyNangs}
+            locale={{ emptyText: 'Không yêu cầu kỹ năng cụ thể' }}
+            renderItem={(item) => (
+              <List.Item>
+                <Space>
+                  <Text>{item.tenKyNang ?? item.maDanhMucKyNang}</Text>
+                  {item.mucDoToiThieu ? <Tag>Mức {item.mucDoToiThieu}/5</Tag> : null}
+                  <Tag color={item.batBuoc ? 'red' : 'default'}>{item.batBuoc ? 'Bắt buộc' : 'Ưu tiên'}</Tag>
+                </Space>
+              </List.Item>
+            )}
+          />
+
+          <Text strong style={{ display: 'block' }}>
+            Yêu cầu ngoại ngữ
+          </Text>
+          <List
+            size="small"
+            bordered
+            dataSource={record.yeuCauNgoaiNgus}
+            locale={{ emptyText: 'Không yêu cầu ngoại ngữ' }}
+            renderItem={(item) => (
+              <List.Item>
+                <Space>
+                  <Text>{item.ngonNgu}</Text>
+                  {item.diemToiThieu ? <Tag>Điểm ≥ {item.diemToiThieu}</Tag> : null}
+                  {item.capDoToiThieu ? <Tag>{item.capDoToiThieu}</Tag> : null}
+                  <Tag color={item.batBuoc ? 'red' : 'default'}>{item.batBuoc ? 'Bắt buộc' : 'Ưu tiên'}</Tag>
+                </Space>
+              </List.Item>
+            )}
+          />
+
+          <Modal
+            open={returnOpen}
+            title="Trả về bài tuyển dụng"
+            okText="Trả về"
+            cancelText="Hủy"
+            okButtonProps={{ danger: true }}
+            onCancel={() => setReturnOpen(false)}
+            onOk={() => form.submit()}
+            forceRender
+          >
+            <Form
+              form={form}
+              layout="vertical"
+              onFinish={async (values) => {
+                await act(`/bai-tuyen-dung/${record.maBai}/tra-ve`, { lyDo: values.lyDo }, 'Đã trả về bài tuyển dụng')
+                setReturnOpen(false)
+              }}
+            >
+              <Form.Item
+                name="lyDo"
+                label="Lý do trả về"
+                rules={[
+                  { required: true, message: 'Nhập lý do trả về.' },
+                  { max: 500, message: 'Tối đa 500 ký tự.' },
+                ]}
+              >
+                <Input.TextArea rows={3} maxLength={500} showCount />
+              </Form.Item>
+            </Form>
+          </Modal>
+        </>
+      ) : null}
+    </Drawer>
+  )
+}

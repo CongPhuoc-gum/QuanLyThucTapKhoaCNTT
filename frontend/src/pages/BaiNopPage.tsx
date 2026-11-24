@@ -1,0 +1,316 @@
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Col,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Select,
+  Space,
+  Switch,
+  Tag,
+} from 'antd'
+import type { TableColumnsType } from 'antd'
+import { useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
+import { DataTable } from '../components/DataTable'
+import { PageHeader } from '../components/PageHeader'
+import { StatusTag } from '../components/StatusTag'
+import { TRANG_THAI_DUYET_BAI_NOP, TRANG_THAI_NOP, LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
+import { formatDateTime } from '../lib/format'
+import { useAsync, usePagedList } from '../lib/hooks'
+import { http, toApiError } from '../lib/http'
+import { R } from '../layout/navigation'
+import type { PagedResult } from '../types/api'
+import type { BaiNop, LichBaoCao, PhienOjt } from '../types/models'
+
+interface NopFormValues {
+  maPhien: string
+  maLich: string
+  tenGocFile: string
+  urlFile: string
+}
+
+/** Bài nộp theo lịch (P3.5): mỗi lần nộp là một phiên bản, giảng viên duyệt. */
+export function BaiNopPage() {
+  const { hasRole } = useAuth()
+  const { message } = AntdApp.useApp()
+
+  const [maPhien, setMaPhien] = useState<string | undefined>(undefined)
+  const [maLich, setMaLich] = useState<string | undefined>(undefined)
+  const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)
+
+  const [formOpen, setFormOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<NopFormValues>()
+
+  const [approveTarget, setApproveTarget] = useState<BaiNop | null>(null)
+  const [approveForm] = Form.useForm<{ duyet: boolean; nhanXet?: string }>()
+
+  const phiens = useAsync(() => http.get<PagedResult<PhienOjt>>('/phien-ojt', { page: 1, pageSize: 200 }).then((r) => r.items), [])
+  const lichs = useAsync(() => http.get<PagedResult<LichBaoCao>>('/lich-bao-cao', { page: 1, pageSize: 200 }).then((r) => r.items), [])
+
+  const list = usePagedList<BaiNop>(
+    (page, pageSize) =>
+      http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, maPhien, maLich, trangThaiDuyet }),
+    [maPhien, maLich, trangThaiDuyet],
+  )
+
+  const submit = async (values: NopFormValues) => {
+    setSaving(true)
+    try {
+      await http.post('/bai-nop', {
+        maPhien: values.maPhien,
+        maLich: values.maLich,
+        tenGocFile: values.tenGocFile.trim(),
+        urlFile: values.urlFile.trim(),
+      })
+      message.success('Đã nộp bài. Hệ thống tự ghi nhận đúng hạn / muộn.')
+      setFormOpen(false)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitApprove = async (values: { duyet: boolean; nhanXet?: string }) => {
+    if (!approveTarget) return
+    setSaving(true)
+    try {
+      await http.patch(`/bai-nop/${approveTarget.maBaiNop}/duyet`, {
+        duyet: values.duyet,
+        nhanXet: values.nhanXet?.trim() || null,
+      })
+      message.success(values.duyet ? 'Đã duyệt bài nộp' : 'Đã từ chối bài nộp')
+      setApproveTarget(null)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const columns: TableColumnsType<BaiNop> = [
+    {
+      title: 'Bài nộp',
+      dataIndex: 'tenGocFile',
+      render: (_, record) => (
+        <div>
+          {record.urlFile ? (
+            <a href={record.urlFile} target="_blank" rel="noreferrer">
+              {record.tenGocFile}
+            </a>
+          ) : (
+            record.tenGocFile
+          )}
+          <div className="ojt-muted">
+            {record.tenLich ?? record.maLich}
+            {record.loaiLich ? ` · ${LOAI_LICH_BAO_CAO[record.loaiLich]?.label ?? record.loaiLich}` : ''}
+          </div>
+        </div>
+      ),
+    },
+    ...(hasRole(R.SinhVien)
+      ? []
+      : [
+          {
+            title: 'Sinh viên',
+            key: 'sv',
+            width: 170,
+            render: (_: unknown, record: BaiNop) => (
+              <div>
+                <div>{record.hoTenSinhVien ?? '—'}</div>
+                <div className="ojt-muted">{record.maSoSinhVien ?? ''}</div>
+              </div>
+            ),
+          },
+        ]),
+    {
+      title: 'Phiên bản',
+      dataIndex: 'phienBan',
+      width: 110,
+      render: (value: number, record) => (
+        <Space direction="vertical" size={0}>
+          <Tag color={record.laPhienBanHienTai ? 'blue' : 'default'}>v{value}</Tag>
+          {record.laPhienBanHienTai ? <span className="ojt-muted">hiện tại</span> : null}
+        </Space>
+      ),
+    },
+    { title: 'Ngày nộp', dataIndex: 'ngayNop', width: 170, render: (value: string) => formatDateTime(value) },
+    {
+      title: 'Nộp',
+      dataIndex: 'trangThaiNop',
+      width: 120,
+      render: (value: string) => <StatusTag map={TRANG_THAI_NOP} value={value} />,
+    },
+    {
+      title: 'Duyệt',
+      dataIndex: 'trangThaiDuyet',
+      width: 130,
+      render: (value: string) => <StatusTag map={TRANG_THAI_DUYET_BAI_NOP} value={value} />,
+    },
+    {
+      title: '',
+      key: 'actions',
+      width: 110,
+      render: (_, record) =>
+        hasRole(R.GiangVien, R.Admin) ? (
+          <Button
+            size="small"
+            onClick={() => {
+              approveForm.setFieldsValue({ duyet: true, nhanXet: record.nhanXet ?? undefined })
+              setApproveTarget(record)
+            }}
+          >
+            Duyệt
+          </Button>
+        ) : null,
+    },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title="Bài nộp"
+        description="Sinh viên nộp báo cáo theo lịch; mỗi lần nộp tạo một phiên bản mới, giảng viên duyệt bản hiện tại."
+        extra={
+          <Space wrap>
+            <Button icon={<ReloadOutlined />} onClick={list.reload}>
+              Làm mới
+            </Button>
+            {hasRole(R.SinhVien) ? (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                disabled={!phiens.data?.length || !lichs.data?.length}
+                onClick={() => {
+                  form.resetFields()
+                  form.setFieldsValue({ maPhien: phiens.data?.[0]?.maPhien, maLich: lichs.data?.[0]?.maLich })
+                  setFormOpen(true)
+                }}
+              >
+                Nộp bài
+              </Button>
+            ) : null}
+          </Space>
+        }
+      />
+
+      <Card>
+        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
+          <Col xs={24} sm={12} md={7}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Phiên thực tập"
+              style={{ width: '100%' }}
+              value={maPhien}
+              onChange={setMaPhien}
+              loading={phiens.loading}
+              options={(phiens.data ?? []).map((item) => ({
+                value: item.maPhien,
+                label: `${item.hoTenSinhVien ?? item.maSinhVien} — ${item.tenDoanhNghiep ?? ''}`,
+              }))}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={7}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Lịch nộp"
+              style={{ width: '100%' }}
+              value={maLich}
+              onChange={setMaLich}
+              loading={lichs.loading}
+              options={(lichs.data ?? []).map((item) => ({ value: item.maLich, label: item.tieuDe }))}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={5}>
+            <Select
+              allowClear
+              placeholder="Trạng thái duyệt"
+              style={{ width: '100%' }}
+              value={trangThaiDuyet}
+              onChange={setTrangThaiDuyet}
+              options={optionsOf(TRANG_THAI_DUYET_BAI_NOP)}
+            />
+          </Col>
+        </Row>
+
+        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1050} emptyText="Chưa có bài nộp nào" />
+      </Card>
+
+      <Modal
+        open={formOpen}
+        title="Nộp bài theo lịch"
+        okText="Nộp bài"
+        cancelText="Hủy"
+        confirmLoading={saving}
+        onCancel={() => setFormOpen(false)}
+        onOk={() => form.submit()}
+        forceRender
+      >
+        <Form<NopFormValues> form={form} layout="vertical" onFinish={submit}>
+          <Form.Item name="maPhien" label="Phiên thực tập" rules={[{ required: true, message: 'Chọn phiên.' }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={(phiens.data ?? []).map((item) => ({
+                value: item.maPhien,
+                label: `${item.hoTenSinhVien ?? item.maSinhVien} — ${item.tenDoanhNghiep ?? ''}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="maLich" label="Lịch nộp" rules={[{ required: true, message: 'Chọn lịch nộp.' }]}>
+            <Select
+              showSearch
+              optionFilterProp="label"
+              options={(lichs.data ?? []).map((item) => ({
+                value: item.maLich,
+                label: `${item.tieuDe} (hạn ${formatDateTime(item.hanNop)})`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="tenGocFile" label="Tên file" rules={[{ required: true, message: 'Nhập tên file.' }, { max: 150 }]}>
+            <Input placeholder="BaoCaoThucTap_NguyenVanA.pdf" maxLength={150} />
+          </Form.Item>
+          <Form.Item
+            name="urlFile"
+            label="Đường dẫn file đã tải lên kho"
+            rules={[{ required: true, message: 'Nhập đường dẫn file.' }, { max: 255 }]}
+          >
+            <Input placeholder="/files/abc123.pdf hoặc https://…" maxLength={255} />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(approveTarget)}
+        title={`Duyệt bài nộp: ${approveTarget?.tenGocFile ?? ''}`}
+        okText="Lưu"
+        cancelText="Hủy"
+        confirmLoading={saving}
+        onCancel={() => setApproveTarget(null)}
+        onOk={() => approveForm.submit()}
+        forceRender
+      >
+        <Form form={approveForm} layout="vertical" onFinish={submitApprove} initialValues={{ duyet: true }}>
+          <Form.Item name="duyet" label="Quyết định" valuePropName="checked">
+            <Switch checkedChildren="Duyệt" unCheckedChildren="Không duyệt" />
+          </Form.Item>
+          <Form.Item name="nhanXet" label="Nhận xét">
+            <Input.TextArea rows={3} maxLength={1000} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </div>
+  )
+}
