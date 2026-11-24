@@ -213,7 +213,7 @@ export function DashboardPage() {
     { show: hasRole(R.NhanVienDN), to: '/ung-tuyen', label: 'Xử lý hồ sơ ứng tuyển' },
     { show: hasRole(R.NhanVienDN), to: '/cham-diem-doanh-nghiep', label: 'Chấm điểm quá trình' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng' },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản người dùng' },
+    { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản / Import Excel' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/thong-ke-diem', label: 'Xem thống kê điểm' },
     { show: hasRole(R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon), to: '/thong-ke-diem', label: 'Xem thống kê điểm' },

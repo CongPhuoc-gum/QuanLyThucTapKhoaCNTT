@@ -15,6 +15,7 @@ import {
   Select,
   Space,
   Tag,
+  Tooltip,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
@@ -188,30 +189,34 @@ export function DiemTongKetPage() {
             Chi tiết
           </Button>
           {canChot && record.trangThaiKhoa !== 'DaKhoa' ? (
-            <Button
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => {
-                adjustForm.setFieldsValue({
-                  diemTongDieuChinh: record.diemTongDieuChinh ?? record.diemTongTuDong ?? undefined,
-                  lyDoSuaDiem: record.lyDoSuaDiem ?? undefined,
-                })
-                setDetail(null)
-                setAdjustTarget(record)
-              }}
-            />
+            <Tooltip title="Ghi đè điểm tổng kết (kèm lý do)">
+              <Button
+                size="small"
+                icon={<EditOutlined />}
+                onClick={() => {
+                  adjustForm.setFieldsValue({
+                    diemTongDieuChinh: record.diemTongDieuChinh ?? record.diemTongTuDong ?? undefined,
+                    lyDoSuaDiem: record.lyDoSuaDiem ?? undefined,
+                  })
+                  setDetail(null)
+                  setAdjustTarget(record)
+                }}
+              />
+            </Tooltip>
           ) : null}
           {canKhoa ? (
-            <Button
-              size="small"
-              type={record.trangThaiKhoa === 'DaKhoa' ? 'default' : 'primary'}
-              icon={record.trangThaiKhoa === 'DaKhoa' ? <UnlockOutlined /> : <LockOutlined />}
-              onClick={() => {
-                lockForm.setFieldsValue({ ghiChu: undefined })
-                setDetail(null)
-                setLockTarget(record)
-              }}
-            />
+            <Tooltip title={record.trangThaiKhoa === 'DaKhoa' ? 'Mở khóa để sửa/chốt lại điểm' : 'Khóa điểm và công bố cho sinh viên'}>
+              <Button
+                size="small"
+                type={record.trangThaiKhoa === 'DaKhoa' ? 'default' : 'primary'}
+                icon={record.trangThaiKhoa === 'DaKhoa' ? <UnlockOutlined /> : <LockOutlined />}
+                onClick={() => {
+                  lockForm.setFieldsValue({ ghiChu: undefined })
+                  setDetail(null)
+                  setLockTarget(record)
+                }}
+              />
+            </Tooltip>
           ) : null}
         </Space>
       ),

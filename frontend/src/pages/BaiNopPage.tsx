@@ -156,11 +156,27 @@ export function BaiNopPage() {
       render: (value: string) => <StatusTag map={TRANG_THAI_DUYET_BAI_NOP} value={value} />,
     },
     {
+      title: 'Nhận xét',
+      dataIndex: 'nhanXet',
+      width: 220,
+      render: (value: string | null) =>
+        value ? (
+          <span
+            title={value}
+            style={{ display: 'inline-block', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+          >
+            {value}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    {
       title: '',
       key: 'actions',
       width: 110,
       render: (_, record) =>
-        hasRole(R.GiangVien, R.Admin) ? (
+        hasRole(R.GiangVien, R.GiaoVu, R.Admin) ? (
           <Button
             size="small"
             onClick={() => {
@@ -245,7 +261,7 @@ export function BaiNopPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1050} emptyText="Chưa có bài nộp nào" />
+        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1270} emptyText="Chưa có bài nộp nào" />
       </Card>
 
       <Modal

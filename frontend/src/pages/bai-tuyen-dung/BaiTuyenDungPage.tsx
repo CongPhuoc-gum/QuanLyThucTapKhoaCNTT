@@ -32,8 +32,7 @@ export function BaiTuyenDungPage() {
   const [editing, setEditing] = useState<BaiTuyenDung | null>(null)
   const [formOpen, setFormOpen] = useState(false)
 
-  const canCreate = hasRole(R.NhanVienDN, R.Admin)
-  const canDelete = hasRole(...R_QUAN_LY)
+  const canCreate = hasRole(R.NhanVienDN)
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const list = usePagedList<BaiTuyenDung>(
@@ -115,8 +114,9 @@ export function BaiTuyenDungPage() {
       key: 'actions',
       width: 170,
       render: (_, record) => {
-        const isOwner = user?.maDoanhNghiep === record.maDoanhNghiep
-        const editable = (isOwner || hasRole(R.Admin)) && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+        const isOwner = hasRole(R.NhanVienDN) && user?.maDoanhNghiep === record.maDoanhNghiep
+        const editable = isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+        const deletable = hasRole(...R_QUAN_LY) || isOwner
         return (
           <Space>
             <Button size="small" onClick={() => setDetail(record)}>
@@ -132,7 +132,7 @@ export function BaiTuyenDungPage() {
                 }}
               />
             ) : null}
-            {canDelete ? (
+            {deletable ? (
               <Popconfirm title="Xóa bài tuyển dụng?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
                 <Button size="small" danger icon={<DeleteOutlined />} />
               </Popconfirm>

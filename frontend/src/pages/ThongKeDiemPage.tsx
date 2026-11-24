@@ -14,7 +14,7 @@ import type { DashboardDiem, DotOjt } from '../types/models'
 
 const { Text } = Typography
 
-/** Dashboard Ä‘iá»ƒm cá»§a Ä‘á»£t (P4.6): tiáº¿n Ä‘á»™ chá»‘t/khÃ³a, Ä‘iá»ƒm trung bÃ¬nh, xáº¿p loáº¡i, theo doanh nghiá»‡p. */
+/** Dashboard điểm của đợt (P4.6): tiến độ chốt/khóa, điểm trung bình, xếp loại, theo doanh nghiệp. */
 export function ThongKeDiemPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
@@ -23,7 +23,7 @@ export function ThongKeDiemPage() {
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
 
-  // Máº·c Ä‘á»‹nh chá»n Ä‘á»£t Ä‘áº§u tiÃªn â€” suy ra khi render, khÃ´ng cáº§n effect
+  // Mặc định chọn đợt đầu tiên — suy ra khi render, không cần effect
   const maDot = maDotChon ?? dots.data?.[0]?.maDot
 
   const dashboard = useAsync(async () => {
@@ -42,7 +42,7 @@ export function ThongKeDiemPage() {
       link.download = fileName
       link.click()
       URL.revokeObjectURL(url)
-      message.success('ÄÃ£ xuáº¥t báº£ng Ä‘iá»ƒm CSV')
+      message.success('Đã xuất bảng điểm CSV')
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -58,13 +58,13 @@ export function ThongKeDiemPage() {
   return (
     <div>
       <PageHeader
-        title="Thá»‘ng kÃª Ä‘iá»ƒm"
-        description="Tiáº¿n Ä‘á»™ chá»‘t/cÃ´ng bá»‘ Ä‘iá»ƒm, Ä‘iá»ƒm trung bÃ¬nh, tá»‰ lá»‡ Ä‘áº¡t vÃ  phÃ¢n bá»‘ xáº¿p loáº¡i theo Ä‘á»£t."
+        title="Thống kê điểm"
+        description="Tiến độ chốt/công bố điểm, điểm trung bình, tỉ lệ đạt và phân bố xếp loại theo đợt."
         extra={
           <Space wrap>
             <Select
               style={{ minWidth: 280 }}
-              placeholder="Chá»n Ä‘á»£t thá»±c táº­p"
+              placeholder="Chọn đợt thực tập"
               value={maDot}
               onChange={setMaDotChon}
               loading={dots.loading}
@@ -74,11 +74,11 @@ export function ThongKeDiemPage() {
               }))}
             />
             <Button icon={<ReloadOutlined />} onClick={dashboard.reload} disabled={!maDot}>
-              LÃ m má»›i
+              Làm mới
             </Button>
             {hasRole(...R_QUAN_LY) ? (
               <Button type="primary" icon={<DownloadOutlined />} loading={downloading} onClick={() => void exportCsv()} disabled={!maDot}>
-                Xuáº¥t CSV
+                Xuất CSV
               </Button>
             ) : null}
           </Space>
@@ -87,45 +87,45 @@ export function ThongKeDiemPage() {
 
       {!dots.loading && !dots.data?.length ? (
         <Card>
-          <Empty description="ChÆ°a cÃ³ Ä‘á»£t thá»±c táº­p nÃ o" />
+          <Empty description="Chưa có đợt thực tập nào" />
         </Card>
       ) : dashboard.loading && !data ? (
         <div style={{ padding: 48, textAlign: 'center' }}>
           <Spin />
         </div>
       ) : dashboard.error ? (
-        <Alert type="error" showIcon message="KhÃ´ng táº£i Ä‘Æ°á»£c thá»‘ng kÃª" description={dashboard.error} />
+        <Alert type="error" showIcon message="Không tải được thống kê" description={dashboard.error} />
       ) : !data ? (
         <Card>
-          <Empty description="Chá»n Ä‘á»£t thá»±c táº­p Ä‘á»ƒ xem thá»‘ng kÃª" />
+          <Empty description="Chọn đợt thực tập để xem thống kê" />
         </Card>
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Row gutter={[16, 16]}>
             <Col xs={12} lg={6}>
               <Card>
-                <Statistic title="Tá»•ng sinh viÃªn" value={data.tongSinhVien} />
+                <Statistic title="Tổng sinh viên" value={data.tongSinhVien} />
               </Card>
             </Col>
             <Col xs={12} lg={6}>
               <Card>
-                <Statistic title="ÄÃ£ chá»‘t Ä‘iá»ƒm" value={data.daChot} suffix={`/ ${data.tongSinhVien}`} />
+                <Statistic title="Đã chốt điểm" value={data.daChot} suffix={`/ ${data.tongSinhVien}`} />
                 <Progress percent={tyLeChot} size="small" status={tyLeChot === 100 ? 'success' : 'active'} />
               </Card>
             </Col>
             <Col xs={12} lg={6}>
               <Card>
-                <Statistic title="ÄÃ£ cÃ´ng bá»‘" value={data.daKhoa} />
+                <Statistic title="Đã công bố" value={data.daKhoa} />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  {data.chuaKhoa} chÆ°a cÃ´ng bá»‘
+                  {data.chuaKhoa} chưa công bố
                 </Text>
               </Card>
             </Col>
             <Col xs={12} lg={6}>
               <Card>
-                <Statistic title="Äiá»ƒm trung bÃ¬nh" value={formatScore(data.diemTrungBinh)} />
+                <Statistic title="Điểm trung bình" value={formatScore(data.diemTrungBinh)} />
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  Tá»‰ lá»‡ Ä‘áº¡t: {data.tyLeDat !== null ? `${formatScore(data.tyLeDat)}%` : 'â€”'} ({data.soDat} SV)
+                  Tỉ lệ đạt: {data.tyLeDat !== null ? `${formatScore(data.tyLeDat)}%` : '—'} ({data.soDat} SV)
                 </Text>
               </Card>
             </Col>
@@ -133,9 +133,9 @@ export function ThongKeDiemPage() {
 
           <Row gutter={[16, 16]}>
             <Col xs={24} lg={10}>
-              <Card title="PhÃ¢n bá»‘ xáº¿p loáº¡i">
+              <Card title="Phân bố xếp loại">
                 {data.danhSachXepLoai.length === 0 ? (
-                  <Empty description="ChÆ°a cÃ³ dá»¯ liá»‡u" />
+                  <Empty description="Chưa có dữ liệu" />
                 ) : (
                   <Space direction="vertical" size={10} style={{ width: '100%' }}>
                     {data.danhSachXepLoai.map((item) => {
@@ -156,19 +156,19 @@ export function ThongKeDiemPage() {
             </Col>
 
             <Col xs={24} lg={14}>
-              <Card title="Theo doanh nghiá»‡p">
+              <Card title="Theo doanh nghiệp">
                 <Table
                   rowKey="maDoanhNghiep"
                   size="small"
                   pagination={false}
                   dataSource={data.danhSachDoanhNghiep}
-                  locale={{ emptyText: 'ChÆ°a cÃ³ dá»¯ liá»‡u doanh nghiá»‡p' }}
+                  locale={{ emptyText: 'Chưa có dữ liệu doanh nghiệp' }}
                   columns={[
-                    { title: 'Doanh nghiá»‡p', dataIndex: 'tenDoanhNghiep', render: (v: string | null, r) => v ?? r.maDoanhNghiep },
-                    { title: 'Sinh viÃªn', dataIndex: 'soSinhVien', width: 100, align: 'center' },
-                    { title: 'ÄÃ£ chá»‘t', dataIndex: 'soDaChot', width: 100, align: 'center' },
+                    { title: 'Doanh nghiệp', dataIndex: 'tenDoanhNghiep', render: (v: string | null, r) => v ?? r.maDoanhNghiep },
+                    { title: 'Sinh viên', dataIndex: 'soSinhVien', width: 100, align: 'center' },
+                    { title: 'Đã chốt', dataIndex: 'soDaChot', width: 100, align: 'center' },
                     {
-                      title: 'Äiá»ƒm TB',
+                      title: 'Điểm TB',
                       dataIndex: 'diemTrungBinh',
                       width: 110,
                       align: 'center',
@@ -182,7 +182,7 @@ export function ThongKeDiemPage() {
 
           <Card size="small">
             <Text type="secondary">
-              Tá»•ng sinh viÃªn khÃ´ng tÃ­nh phiÃªn Ä‘Ã£ rÃºt/ngá»«ng. Äiá»ƒm trung bÃ¬nh chá»‰ tÃ­nh cÃ¡c báº£n ghi Ä‘Ã£ Ä‘á»§ Ä‘iá»ƒm.
+              Tổng sinh viên không tính phiên đã rút/ngừng. Điểm trung bình chỉ tính các bản ghi đã đủ điểm.
             </Text>
           </Card>
         </Space>

@@ -1,4 +1,14 @@
-import { DeleteOutlined, EditOutlined, ImportOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  ImportOutlined,
+  InboxOutlined,
+  LockOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  UnlockOutlined,
+} from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -14,8 +24,11 @@ import {
   Row,
   Select,
   Space,
+  Table,
   Tag,
+  Tooltip,
   Typography,
+  Upload,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
@@ -24,10 +37,20 @@ import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_NGUOI_DUNG, VAI_TRO, VAI_TRO_OPTIONS, optionsOf } from '../constants/labels'
-import { formatDate, formatDateTime } from '../lib/format'
+import {
+  NHAN_VAI_TRO_IMPORT,
+  SO_DONG_IMPORT_TOI_DA,
+  docFileNguoiDung,
+  taiFileMauNguoiDung,
+  taoPayloadNguoiDung,
+  xuatKetQuaImport,
+  type DongNguoiDungImport,
+  type KetQuaDocExcel,
+} from '../lib/excelImport'
+import { formatDate } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { useDoanhNghiepOptions } from '../lib/lookups'
+import { taiDoanhNghiepOptions, useDoanhNghiepOptions } from '../lib/lookups'
 import { R } from '../layout/navigation'
 import type { ImportKetQua, PagedResult } from '../types/api'
 import type { NguoiDung } from '../types/models'
@@ -88,10 +111,13 @@ export function NguoiDungPage() {
   const [passwordResult, setPasswordResult] = useState<{ email: string; matKhau: string } | null>(null)
 
   const [importOpen, setImportOpen] = useState(false)
-  const [importText, setImportText] = useState('')
+  const [importFile, setImportFile] = useState<{ ten: string; ketQua: KetQuaDocExcel } | null>(null)
+  const [importDaGui, setImportDaGui] = useState<DongNguoiDungImport[]>([])
   const [importKetQua, setImportKetQua] = useState<ImportKetQua | null>(null)
+  const [dangDocFile, setDangDocFile] = useState(false)
+  const [dangTaiMau, setDangTaiMau] = useState(false)
 
-  const doanhNghieps = useDoanhNghiepOptions(formOpen)
+  const doanhNghieps = useDoanhNghiepOptions(formOpen || importOpen)
 
   const list = usePagedList<NguoiDung>(
     (page, pageSize) =>
@@ -162,6 +188,7 @@ export function NguoiDungPage() {
       chucVu: values.hoSo?.chucVu?.trim() || null,
       maDoanhNghiep: values.hoSo?.maDoanhNghiep || null,
       chucDanh: values.hoSo?.chucDanh?.trim() || null,
+      soSinhVienHuongDanToiDa: values.hoSo?.soSinhVienHuongDanToiDa ?? null,
     }
 
     setSaving(true)
@@ -239,30 +266,104 @@ export function NguoiDungPage() {
     }
   }
 
-  const submitImport = async () => {
-    const lines = importText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-    if (!lines.length) {
-      message.error('Dán dữ liệu CSV trước khi import.')
+  const moImport = () => {
+    setImportFile(null)
+    setImportDaGui([])
+    setImportKetQua(null)
+    setImportOpen(true)
+  }
+
+  const taiMau = async () => {
+    setDangTaiMau(true)
+    try {
+      await taiFileMauNguoiDung()
+      message.success('Đã tải file mẫu. Điền dữ liệu vào sheet “Tai khoan” rồi tải lên lại.')
+    } catch {
+      message.error('Không tạo được file mẫu. Thử lại hoặc dùng trình duyệt khác.')
+    } finally {
+      setDangTaiMau(false)
+    }
+  }
+
+  const docFile = async (file: File) => {
+    if (!/\.xlsx$/i.test(file.name)) {
+      message.error('Chỉ hỗ trợ file Excel .xlsx (Excel 2007 trở lên).')
       return
     }
-    const rows = lines.map((line) => {
-      const [hoTen = '', email = '', vaiTro2 = ''] = line.split(',').map((part) => part.trim())
-      return { hoTen, email, vaiTro: vaiTro2 }
+    if (file.size > 5 * 1024 * 1024) {
+      message.error('File tối đa 5MB.')
+      return
+    }
+    setDangDocFile(true)
+    setImportKetQua(null)
+    setImportDaGui([])
+    try {
+      // Modal vừa mở thì lookup có thể chưa xong — tải trực tiếp để không báo sai
+      // "không tìm thấy doanh nghiệp" cho dòng Nhân viên DN.
+      let danhSachDoanhNghiep = doanhNghieps.data
+      if (!danhSachDoanhNghiep) {
+        try {
+          danhSachDoanhNghiep = await taiDoanhNghiepOptions()
+        } catch {
+          message.error('Không tải được danh sách doanh nghiệp. Thử lại sau.')
+          return
+        }
+      }
+      const ketQua = await docFileNguoiDung(file, danhSachDoanhNghiep)
+      setImportFile({ ten: file.name, ketQua })
+      const soLoi = ketQua.dong.filter((dong) => dong.loi.length).length
+      if (ketQua.loiFile.length) {
+        message.error(ketQua.loiFile[0])
+      } else if (soLoi) {
+        message.warning(`Đã đọc ${ketQua.dong.length} dòng, có ${soLoi} dòng cần sửa.`)
+      } else {
+        message.success(`Đã đọc ${ketQua.dong.length} dòng hợp lệ.`)
+      }
+    } catch {
+      setImportFile(null)
+      message.error('Không đọc được file Excel. Kiểm tra lại định dạng file.')
+    } finally {
+      setDangDocFile(false)
+    }
+  }
+
+  const dongHopLe = importFile?.ketQua.dong.filter((dong) => !dong.loi.length) ?? []
+  const soDongLoi = (importFile?.ketQua.dong.length ?? 0) - dongHopLe.length
+
+  /** Backend đánh số theo danh sách đã gửi; đổi lại thành số dòng thật trong file Excel. */
+  const hienThiLoiImport = (danhSachLoi: string[]) =>
+    danhSachLoi.map((thongBao) => {
+      const khop = /^Dòng (\d+):\s*(.*)$/.exec(thongBao)
+      if (!khop) return thongBao
+      const dongExcel = importDaGui[Number(khop[1]) - 1]?.dong
+      return dongExcel ? `Dòng ${dongExcel} (Excel): ${khop[2]}` : thongBao
     })
-    const invalid = rows.findIndex((row) => !row.hoTen || !row.email || !row.vaiTro)
-    if (invalid >= 0) {
-      message.error(`Dòng ${invalid + 1} thiếu dữ liệu (họ tên, email, vai trò).`)
+
+  const lamLaiImport = () => {
+    setImportFile(null)
+    setImportDaGui([])
+    setImportKetQua(null)
+  }
+
+  const submitImport = async () => {
+    if (!importFile || !dongHopLe.length) {
+      message.error('Chưa có dòng hợp lệ để import.')
       return
     }
     setSaving(true)
     try {
-      const data = await http.post<ImportKetQua>('/nguoi-dung/import', { danhSach: rows })
+      const data = await http.post<ImportKetQua>('/nguoi-dung/import', {
+        tenFile: importFile.ten,
+        danhSach: dongHopLe.map(taoPayloadNguoiDung),
+      })
       setImportKetQua(data)
-      message.success(`Import xong: ${data.thanhCong} thành công, ${data.thatBai} lỗi`)
-      list.reload()
+      setImportDaGui(dongHopLe)
+      if (data.thanhCong > 0) {
+        message.success(`Import xong: ${data.thanhCong} thành công, ${data.thatBai} lỗi`)
+        list.reload()
+      } else {
+        message.warning(`Không tạo được tài khoản nào — ${data.thatBai} dòng lỗi.`)
+      }
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -326,22 +427,30 @@ export function NguoiDungPage() {
       width: 190,
       render: (_, record) => (
         <Space wrap>
-          <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+          <Tooltip title="Sửa thông tin">
+            <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+          </Tooltip>
           {record.trangThai === 'HoatDong' ? (
-            <Button
-              size="small"
-              danger
-              icon={<LockOutlined />}
-              onClick={() => {
-                lockForm.setFieldsValue({ lyDo: '' })
-                setLockTarget(record)
-              }}
-            />
+            <Tooltip title="Khóa tài khoản">
+              <Button
+                size="small"
+                danger
+                icon={<LockOutlined />}
+                onClick={() => {
+                  lockForm.setFieldsValue({ lyDo: '' })
+                  setLockTarget(record)
+                }}
+              />
+            </Tooltip>
           ) : (
-            <Button size="small" icon={<UnlockOutlined />} onClick={() => void moKhoa(record)} />
+            <Tooltip title="Mở khóa tài khoản">
+              <Button size="small" icon={<UnlockOutlined />} onClick={() => void moKhoa(record)} />
+            </Tooltip>
           )}
           <Popconfirm title="Xóa tài khoản?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Tooltip title="Xóa tài khoản">
+              <Button size="small" danger icon={<DeleteOutlined />} />
+            </Tooltip>
           </Popconfirm>
         </Space>
       ),
@@ -357,23 +466,30 @@ export function NguoiDungPage() {
     <div>
       <PageHeader
         title="Tài khoản người dùng"
-        description="Cấp tài khoản cho sinh viên, giảng viên, giáo vụ, doanh nghiệp và quản trị; mật khẩu ban đầu giống nhau cho mọi tài khoản."
+        description="Cấp lẻ cho từng người hoặc import hàng loạt từ Excel (cả lớp, cả khoa); mật khẩu ban đầu giống nhau cho mọi tài khoản."
         extra={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
             </Button>
-            <Button icon={<ImportOutlined />} onClick={() => {
-              setImportOpen(true)
-              setImportKetQua(null)
-            }}>
-              Import
-            </Button>
+            <Tooltip title="Dành cho danh sách lớp/khoa: tải file mẫu .xlsx, điền dữ liệu rồi import hàng loạt">
+              <Button icon={<ImportOutlined />} onClick={moImport}>
+                Import từ Excel
+              </Button>
+            </Tooltip>
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               Cấp tài khoản
             </Button>
           </Space>
         }
+      />
+
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="Cấp tài khoản cho cả lớp/khoa nên dùng “Import từ Excel”"
+        description="Tải file mẫu, điền theo vai trò, tải lên để xem trước rồi import. Dòng lỗi được báo đúng số dòng Excel và bỏ qua, các dòng hợp lệ vẫn được tạo."
       />
 
       <Card>
@@ -666,53 +782,215 @@ export function NguoiDungPage() {
 
       <Modal
         open={importOpen}
-        title="Cấp tài khoản hàng loạt"
-        okText="Import"
-        cancelText="Đóng"
-        confirmLoading={saving}
+        title="Cấp tài khoản hàng loạt từ Excel"
         onCancel={() => setImportOpen(false)}
-        onOk={() => void submitImport()}
-        width={720}
+        width={900}
         forceRender
+        footer={[
+          <Button key="close" onClick={() => setImportOpen(false)}>
+            Đóng
+          </Button>,
+          <Button key="template" icon={<DownloadOutlined />} loading={dangTaiMau} onClick={() => void taiMau()}>
+            Tải file mẫu
+          </Button>,
+          importKetQua ? (
+            <Button
+              key="ket-qua"
+              icon={<DownloadOutlined />}
+              onClick={() =>
+                void xuatKetQuaImport(
+                  importFile?.ten ?? 'import',
+                  importFile?.ketQua.dong ?? [],
+                  importDaGui,
+                  importKetQua,
+                )
+              }
+            >
+              Tải kết quả
+            </Button>
+          ) : (
+            <Button
+              key="import"
+              type="primary"
+              icon={<ImportOutlined />}
+              loading={saving}
+              disabled={!dongHopLe.length || Boolean(importFile?.ketQua.loiFile.length)}
+              onClick={() => void submitImport()}
+            >
+              {importFile?.ketQua.loiFile.length ? 'Cần sửa file trước' : `Import ${dongHopLe.length} dòng`}
+            </Button>
+          ),
+          importKetQua ? (
+            <Button key="lai" onClick={lamLaiImport}>
+              Import file khác
+            </Button>
+          ) : null,
+        ]}
       >
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 12 }}
-          message="Mỗi dòng một tài khoản: Họ tên, Email, Vai trò"
-          description="Ví dụ: Nguyễn Văn A, nguyenvana@sv.ute.udn.vn, SinhVien"
-        />
-        <Input.TextArea
-          rows={10}
-          value={importText}
-          onChange={(event) => setImportText(event.target.value)}
-          placeholder={'Nguyễn Văn A, nguyenvana@sv.ute.udn.vn, SinhVien\nTrần Thị B, tranthib@gv.ute.udn.vn, GiangVien'}
-          disabled={Boolean(importKetQua)}
-        />
-        {importKetQua ? (
-          <Alert
-            style={{ marginTop: 16 }}
-            type={importKetQua.thatBai > 0 ? 'warning' : 'success'}
-            showIcon
-            message={`Tổng ${importKetQua.tongSoDong} dòng · Thành công ${importKetQua.thanhCong} · Thất bại ${importKetQua.thatBai}`}
-            description={
-              importKetQua.loi.length ? (
-                <ul style={{ marginBottom: 0 }}>
-                  {importKetQua.loi.map((loi, index) => (
-                    <li key={index}>{loi}</li>
-                  ))}
-                </ul>
-              ) : (
-                'Import hoàn tất. Mật khẩu ban đầu dùng chung theo cấu hình.'
-              )
-            }
-          />
-        ) : null}
         {!importKetQua ? (
-          <Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-            Import dùng mật khẩu mặc định của hệ thống. Ngày tạo: {formatDateTime(dayjs().toISOString())}
-          </Paragraph>
-        ) : null}
+          <>
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message="Quy trình: tải file mẫu → điền dữ liệu → tải file lên → kiểm tra → import"
+              description={
+                <span>
+                  Mỗi dòng là một tài khoản. Cột có dấu (*) là bắt buộc; hồ sơ điền theo vai trò. Tối đa{' '}
+                  {SO_DONG_IMPORT_TOI_DA} dòng/lần, file .xlsx không quá 5MB. Mật khẩu ban đầu dùng chung theo cấu
+                  hình hệ thống.
+                </span>
+              }
+            />
+
+            <Upload.Dragger
+              accept=".xlsx"
+              maxCount={1}
+              showUploadList={false}
+              disabled={dangDocFile}
+              beforeUpload={(file) => {
+                void docFile(file as File)
+                return false
+              }}
+              style={{ marginBottom: 12 }}
+            >
+              <p className="ant-upload-drag-icon">
+                <InboxOutlined />
+              </p>
+              <p className="ant-upload-text">Nhấn hoặc kéo thả file Excel vào đây</p>
+              <p className="ant-upload-hint">
+                Hỗ trợ .xlsx · {dangDocFile ? 'Đang đọc file…' : 'Chọn file để xem trước trước khi import'}
+              </p>
+            </Upload.Dragger>
+
+            {importFile ? (
+              <>
+                <Space wrap style={{ marginBottom: 12 }}>
+                  <Tag color="blue">{importFile.ten}</Tag>
+                  {importFile.ketQua.tenSheet ? <Tag>Sheet: {importFile.ketQua.tenSheet}</Tag> : null}
+                  {importFile.ketQua.loiFile.length ? (
+                    <Tag color="red">{importFile.ketQua.dong.length} dòng · file chưa hợp lệ</Tag>
+                  ) : (
+                    <Tag color="green">{dongHopLe.length} hợp lệ</Tag>
+                  )}
+                  {soDongLoi ? <Tag color="red">{soDongLoi} dòng lỗi (bỏ qua)</Tag> : null}
+                </Space>
+
+                {importFile.ketQua.loiFile.length ? (
+                  <Alert
+                    type="error"
+                    showIcon
+                    style={{ marginBottom: 12 }}
+                    message="File chưa dùng được"
+                    description={
+                      <ul style={{ marginBottom: 0 }}>
+                        {importFile.ketQua.loiFile.map((loi, index) => (
+                          <li key={index}>{loi}</li>
+                        ))}
+                      </ul>
+                    }
+                  />
+                ) : null}
+
+                <Table<DongNguoiDungImport>
+                  size="small"
+                  rowKey="dong"
+                  dataSource={importFile.ketQua.dong}
+                  pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }}
+                  scroll={{ x: 760, y: 300 }}
+                  rowClassName={(record) => (record.loi.length ? 'ojt-row-loi' : '')}
+                  columns={[
+                    { title: 'Dòng', dataIndex: 'dong', width: 70 },
+                    {
+                      title: 'Họ tên / Email',
+                      key: 'nguoiDung',
+                      render: (_, record) => (
+                        <div>
+                          <div style={{ fontWeight: 600 }}>{record.hoTen || <Text type="danger">(thiếu họ tên)</Text>}</div>
+                          <div className="ojt-muted">{record.email || '(thiếu email)'}</div>
+                        </div>
+                      ),
+                    },
+                    {
+                      title: 'Vai trò',
+                      key: 'vaiTro',
+                      width: 150,
+                      render: (_, record) =>
+                        record.vaiTro ? (
+                          <Tag color="blue">{NHAN_VAI_TRO_IMPORT[record.vaiTro] ?? record.vaiTro}</Tag>
+                        ) : (
+                          <Text type="danger">{record.vaiTroNhap || '(thiếu)'}</Text>
+                        ),
+                    },
+                    {
+                      title: 'Mã hồ sơ',
+                      key: 'hoSo',
+                      width: 150,
+                      render: (_, record) => {
+                        const ma =
+                          record.hoSo.maSoSinhVien ?? record.hoSo.maSoGiangVien ?? record.hoSo.maSoCanBo ?? ''
+                        if (ma) return ma
+                        if (record.vaiTro === 'NhanVienDN') return record.tenDoanhNghiep ?? 'Nhân viên DN'
+                        return '—'
+                      },
+                    },
+                    {
+                      title: 'Kiểm tra',
+                      key: 'kiemTra',
+                      width: 220,
+                      render: (_, record) =>
+                        record.loi.length ? (
+                          <Tooltip
+                            title={
+                              <ul style={{ marginBottom: 0, paddingLeft: 16 }}>
+                                {record.loi.map((loi, index) => (
+                                  <li key={index}>{loi}</li>
+                                ))}
+                              </ul>
+                            }
+                          >
+                            <Tag color="red">{record.loi.length} lỗi</Tag>
+                          </Tooltip>
+                        ) : (
+                          <Tag color="green">Hợp lệ</Tag>
+                        ),
+                    },
+                  ]}
+                />
+              </>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Alert
+              type={importKetQua.thatBai > 0 ? 'warning' : 'success'}
+              showIcon
+              message={`Tổng ${importKetQua.tongSoDong} dòng · Thành công ${importKetQua.thanhCong} · Thất bại ${importKetQua.thatBai}`}
+              description={
+                importKetQua.loi.length ? (
+                  <ul style={{ marginBottom: 0, maxHeight: 220, overflow: 'auto' }}>
+                    {hienThiLoiImport(importKetQua.loi).map((loi, index) => (
+                      <li key={index}>{loi}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  'Import hoàn tất. Người dùng dùng mật khẩu ban đầu chung và phải đổi ở lần đăng nhập đầu tiên.'
+                )
+              }
+            />
+            <Alert
+              style={{ marginTop: 12 }}
+              type="info"
+              showIcon
+              message={`Đã gửi ${importDaGui.length} dòng hợp lệ · Tạo mới ${importKetQua.thanhCong} · Lỗi ${importKetQua.thatBai}`}
+              description={
+                soDongLoi
+                  ? `${soDongLoi} dòng lỗi trong file chưa được gửi lên. Tải file kết quả để xem chi tiết, sửa lại rồi import tiếp.`
+                  : 'Tải file kết quả để lưu danh sách tài khoản đã xử lý.'
+              }
+            />
+          </>
+        )}
       </Modal>
     </div>
   )

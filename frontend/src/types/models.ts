@@ -68,6 +68,7 @@ export interface HoSoNguoiDung {
   maDoanhNghiep?: string | null
   tenDoanhNghiep?: string | null
   chucDanh?: string | null
+  soSinhVienHuongDanToiDa?: number | null
 }
 
 export interface NguoiDung {

@@ -91,7 +91,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/lich-bao-cao',
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa],
+        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
       },
       {
         path: '/bai-nop',
@@ -103,7 +103,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/to-trinh',
         label: 'Tờ trình DN ngoài',
         icon: <BankOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, ...R_QUAN_LY],
       },
     ],
   },
@@ -133,7 +133,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/diem-tong-ket',
         label: 'Điểm tổng kết',
         icon: <TrophyOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa],
+        roles: [R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
       },
       {
         path: '/thong-ke-diem',
@@ -153,7 +153,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'ho-so',
     label: 'Hồ sơ & quản trị',
     items: [
-      { path: '/ho-so', label: 'Hồ sơ cá nhân (SV)', icon: <UserOutlined />, roles: [R.SinhVien] },
+      { path: '/ho-so', label: 'Hồ sơ sinh viên', icon: <UserOutlined />, roles: [R.SinhVien] },
       {
         path: '/xac-minh-chung-chi',
         label: 'Xác minh chứng chỉ',

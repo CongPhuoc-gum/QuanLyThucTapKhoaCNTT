@@ -41,6 +41,11 @@ a {
   font-size: 12px;
 }
 
+/* Dòng lỗi trong bảng xem trước file import */
+.ojt-row-loi > td {
+  background: #fef2f2 !important;
+}
+
 /* Khối JSON trong trang nhật ký hệ thống */
 .ojt-json-block {
   margin: 8px 0 0;

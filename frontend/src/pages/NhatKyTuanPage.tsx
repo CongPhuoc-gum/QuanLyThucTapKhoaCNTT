@@ -232,7 +232,7 @@ export function NhatKyTuanPage() {
               </Popconfirm>
             </>
           ) : null}
-          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.NhanVienDN, R.Admin) ? (
+          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.NhanVienDN) ? (
             <Button
               size="small"
               type="primary"
@@ -244,7 +244,7 @@ export function NhatKyTuanPage() {
               Duyệt
             </Button>
           ) : null}
-          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.GiangVien, R.Admin) ? (
+          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.GiangVien) ? (
             <Button
               size="small"
               onClick={() => {
@@ -255,7 +255,7 @@ export function NhatKyTuanPage() {
               Duyệt thay
             </Button>
           ) : null}
-          {hasRole(R.GiangVien, R.Admin) ? (
+          {hasRole(R.GiangVien) ? (
             <Button
               size="small"
               onClick={() => {

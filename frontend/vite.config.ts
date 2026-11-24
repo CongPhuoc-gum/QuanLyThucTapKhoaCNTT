@@ -20,5 +20,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    // exceljs (~1MB) chỉ tải khi mở chức năng import Excel, không nằm trong bundle đầu vào
+    chunkSizeWarningLimit: 1200,
   },
 })

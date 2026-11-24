@@ -89,7 +89,7 @@ export default function App() {
               <Route
                 path="/lich-bao-cao"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
                     <LichBaoCaoPage />
                   </RequireRole>
                 }
@@ -105,7 +105,7 @@ export default function App() {
               <Route
                 path="/to-trinh"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.SinhVien, ...R_QUAN_LY]}>
                     <ToTrinhPage />
                   </RequireRole>
                 }
@@ -139,7 +139,7 @@ export default function App() {
               <Route
                 path="/diem-tong-ket"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}>
                     <DiemTongKetPage />
                   </RequireRole>
                 }

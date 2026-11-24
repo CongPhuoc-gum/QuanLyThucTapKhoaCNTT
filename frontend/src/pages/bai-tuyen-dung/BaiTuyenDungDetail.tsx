@@ -27,8 +27,8 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const [form] = Form.useForm<{ lyDo: string }>()
 
   const canApprove = hasRole(...R_QUAN_LY)
-  const isOwner = record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
-  const canEdit = !!record && (isOwner || hasRole(R.Admin)) && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+  const isOwner = hasRole(R.NhanVienDN) && !!record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
+  const canEdit = !!record && isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
 
   const act = async (url: string, body: unknown, success: string) => {
     try {
@@ -85,7 +85,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
                 </Button>
               </>
             ) : null}
-            {canApprove && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
+            {isOwner && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
               <Button onClick={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}>Đóng tuyển</Button>
             ) : null}
           </Space>

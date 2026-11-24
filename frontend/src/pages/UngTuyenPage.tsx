@@ -59,7 +59,7 @@ export function UngTuyenPage() {
   const [pvForm] = Form.useForm<MoiPvValues>()
   const [resultForm] = Form.useForm<KetQuaValues>()
 
-  const canDecide = hasRole(R.NhanVienDN, R.Admin)
+  const canDecide = hasRole(R.NhanVienDN)
 
   const list = usePagedList<HoSoUngTuyen>(
     (page, pageSize) =>
