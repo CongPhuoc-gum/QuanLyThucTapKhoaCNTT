@@ -25,7 +25,7 @@ public class DotOjtService : IDotOjtService
     public async Task<PagedResult<DotOjtResponse>> DanhSachAsync(DotOjtQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.PageSize is < 1 or > 200 ? 20 : query.PageSize;
+        var pageSize = query.PageSize < 1 ? 20 : Math.Min(query.PageSize, 200);
 
         var q = _db.DotOjts.AsNoTracking().AsQueryable();
 
