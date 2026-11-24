@@ -43,6 +43,7 @@
     container_name: ojt_api
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Swagger__Enabled: "true"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=ojt;Username=postgres;Password=postgres"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379"
