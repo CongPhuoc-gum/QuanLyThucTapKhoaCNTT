@@ -43,6 +43,12 @@ export const COT_IMPORT_NGUOI_DUNG: CotImportNguoiDung[] = [
   { key: 'boPhan', header: 'Bộ phận', width: 20 },
   { key: 'chucVu', header: 'Chức vụ', width: 18 },
   { key: 'tenDoanhNghiep', header: 'Doanh nghiệp (tên hoặc mã)', width: 30, goiY: 'Bắt buộc với vai trò Nhân viên DN' },
+  {
+    key: 'vaiTroNoiBo',
+    header: 'Loại nhân viên (HR/Mentor)',
+    width: 22,
+    goiY: 'HR / Mentor / Cả hai — bỏ trống = Cả hai',
+  },
   { key: 'chucDanh', header: 'Chức danh', width: 18 },
   { key: 'soSinhVienHuongDanToiDa', header: 'SV hướng dẫn tối đa', width: 16 },
 ]
@@ -98,6 +104,7 @@ export interface HoSoImport {
   maDoanhNghiep: string | null
   chucDanh: string | null
   soSinhVienHuongDanToiDa: number | null
+  vaiTroNoiBo: string | null
 }
 
 export interface DongNguoiDungImport {
@@ -197,6 +204,16 @@ function chuanHoaGioiTinh(value: string): string | null {
   if (chuan === 'nam') return 'Nam'
   if (chuan === 'nu') return 'Nu'
   if (chuan === 'khac') return 'Khac'
+  return null
+}
+
+/** Loại nhân viên doanh nghiệp: HR / Mentor / CaHai (bỏ trống = CaHai). */
+function chuanHoaVaiTroNoiBo(value: string): string | null {
+  const chuan = chuanHoa(value)
+  if (!chuan) return null
+  if (chuan === 'hr' || chuan === 'tuyendung' || chuan === 'nhansu') return 'HR'
+  if (chuan === 'mentor' || chuan === 'huongdan') return 'Mentor'
+  if (chuan === 'cahai' || chuan === 'both' || chuan === 'hrmentor' || chuan === 'mentorhr') return 'CaHai'
   return null
 }
 
@@ -361,6 +378,12 @@ export async function docFileNguoiDung(
       }
     }
 
+    const vaiTroNoiBoNhap = docCot(row, 'vaiTroNoiBo')
+    const vaiTroNoiBo = chuanHoaVaiTroNoiBo(vaiTroNoiBoNhap)
+    if (vaiTroNoiBoNhap && !vaiTroNoiBo) {
+      loi.push('Loại nhân viên phải là HR, Mentor hoặc Cả hai.')
+    }
+
     ketQua.push({
       dong: r,
       hoTen,
@@ -391,6 +414,7 @@ export async function docFileNguoiDung(
         maDoanhNghiep,
         chucDanh: docCot(row, 'chucDanh') || null,
         soSinhVienHuongDanToiDa,
+        vaiTroNoiBo,
       },
       loi,
     })

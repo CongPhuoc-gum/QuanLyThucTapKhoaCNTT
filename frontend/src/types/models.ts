@@ -16,6 +16,9 @@ export interface LoginResponse {
   maSinhVien: string | null
   maGiangVien: string | null
   maDoanhNghiep: string | null
+  maNhanVien?: string | null
+  /** Vai trò nội bộ doanh nghiệp: HR | Mentor | CaHai */
+  vaiTroNoiBo?: string | null
   phaiDoiMatKhau: boolean
   hanDoiMatKhau: string | null
   soNgayConLaiDoiMatKhau: number | null
@@ -36,6 +39,8 @@ export interface ThongTinNguoiDung {
   maSinhVien: string | null
   maGiangVien: string | null
   maDoanhNghiep: string | null
+  maNhanVien?: string | null
+  vaiTroNoiBo?: string | null
   hanDoiMatKhau: string | null
   soNgayConLaiDoiMatKhau: number | null
   quaHanDoiMatKhau: boolean
@@ -69,6 +74,8 @@ export interface HoSoNguoiDung {
   tenDoanhNghiep?: string | null
   chucDanh?: string | null
   soSinhVienHuongDanToiDa?: number | null
+  /** HR | Mentor | CaHai (nhân viên doanh nghiệp) */
+  vaiTroNoiBo?: string | null
 }
 
 export interface NguoiDung {
@@ -139,6 +146,8 @@ export interface BaiTuyenDung {
   tenDot?: string | null
   maDoanhNghiep: string
   tenDoanhNghiep?: string | null
+  maHrPhuTrach?: string | null
+  tenHrPhuTrach?: string | null
   tenViTri: string
   moTaCongViec: string | null
   yeuCauChung: string | null
@@ -153,6 +162,7 @@ export interface BaiTuyenDung {
   moTaKinhNghiem: string | null
   trangThaiDuyet: string
   nguoiDuyet: string | null
+  tenNguoiDuyet?: string | null
   ngayDuyet: string | null
   lyDoTraVe: string | null
   trangThaiTuyen: string
@@ -181,6 +191,10 @@ export interface HoSoUngTuyen {
   tieuDeHoSo?: string | null
   viTriMongMuon?: string | null
   urlFileCv?: string | null
+  maMentor?: string | null
+  tenMentor?: string | null
+  emailMentor?: string | null
+  ngayGanMentor?: string | null
   trangThai: string
   ngayNop: string | null
   ngayPhongVan: string | null

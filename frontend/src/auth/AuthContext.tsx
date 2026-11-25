@@ -27,6 +27,8 @@ function mergeProfile(current: LoginResponse, profile: ThongTinNguoiDung): Login
     maSinhVien: profile.maSinhVien,
     maGiangVien: profile.maGiangVien,
     maDoanhNghiep: profile.maDoanhNghiep,
+    maNhanVien: profile.maNhanVien,
+    vaiTroNoiBo: profile.vaiTroNoiBo,
     phaiDoiMatKhau: profile.phaiDoiMatKhau,
     hanDoiMatKhau: profile.hanDoiMatKhau,
     soNgayConLaiDoiMatKhau: profile.soNgayConLaiDoiMatKhau,

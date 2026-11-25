@@ -151,7 +151,7 @@ export default function App() {
               <Route
                 path="/cham-diem-doanh-nghiep"
                 element={
-                  <RequireRole roles={[R.NhanVienDN, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.NhanVienDN, ...R_QUAN_LY]} noiBo={['Mentor', 'CaHai']}>
                     <ChamDiemDoanhNghiepPage />
                   </RequireRole>
                 }

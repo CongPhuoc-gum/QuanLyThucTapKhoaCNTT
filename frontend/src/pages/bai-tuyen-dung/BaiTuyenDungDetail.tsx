@@ -29,7 +29,11 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const [form] = Form.useForm<{ lyDo: string }>()
 
   const canApprove = hasRole(...R_QUAN_LY)
-  const isOwner = hasRole(R.NhanVienDN) && !!record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
+  const isOwner =
+    hasRole(R.NhanVienDN) &&
+    (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai') &&
+    !!record?.maDoanhNghiep &&
+    user?.maDoanhNghiep === record.maDoanhNghiep
   const canEdit = !!record && isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
   const canClose =
     !!record &&
@@ -123,6 +127,9 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
             <Descriptions.Item label="Đợt">{record.tenDot ?? record.maDot}</Descriptions.Item>
             <Descriptions.Item label="Doanh nghiệp">{record.tenDoanhNghiep ?? record.maDoanhNghiep}</Descriptions.Item>
+            {record.tenHrPhuTrach ? (
+              <Descriptions.Item label="HR phụ trách">{record.tenHrPhuTrach}</Descriptions.Item>
+            ) : null}
             <Descriptions.Item label="Số lượng">
               {record.soLuongConLai}/{record.soLuong} còn lại
             </Descriptions.Item>
@@ -136,7 +143,9 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
               {record.soNamKinhNghiemToiThieu ? `${record.soNamKinhNghiemToiThieu} năm` : 'Không yêu cầu'}
             </Descriptions.Item>
             <Descriptions.Item label="Hồ sơ ứng tuyển">{record.soHoSoUngTuyen}</Descriptions.Item>
-            <Descriptions.Item label="Người duyệt">{record.nguoiDuyet ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="Người duyệt">
+              {record.tenNguoiDuyet ?? (record.nguoiDuyet ? 'Cán bộ giáo vụ' : '-')}
+            </Descriptions.Item>
           </Descriptions>
 
           {record.lyDoTraVe ? (

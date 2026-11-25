@@ -61,8 +61,13 @@ function duocDuyetThay(record: NhatKyTuan): boolean {
 
 /** Nhật ký tuần (P3.2–P3.3): sinh viên nộp, mentor duyệt, giảng viên duyệt thay và đánh giá. */
 export function NhatKyTuanPage() {
-  const { hasRole } = useAuth()
+  const { hasRole, user } = useAuth()
   const { message } = AntdApp.useApp()
+
+  // Mentor (hoặc CaHai) mới được duyệt nhật ký; HR thuần chỉ theo dõi.
+  const laMentorNoiBo =
+    hasRole(R.NhanVienDN) &&
+    (!user?.vaiTroNoiBo || user.vaiTroNoiBo === 'Mentor' || user.vaiTroNoiBo === 'CaHai')
 
   const [maPhien, setMaPhien] = useState<string | undefined>(undefined)
   const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)
@@ -242,7 +247,7 @@ export function NhatKyTuanPage() {
               </Popconfirm>
             </>
           ) : null}
-          {record.trangThaiDuyet === 'ChoDuyet' && hasRole(R.NhanVienDN) ? (
+          {record.trangThaiDuyet === 'ChoDuyet' && laMentorNoiBo ? (
             <Button
               size="small"
               type="primary"

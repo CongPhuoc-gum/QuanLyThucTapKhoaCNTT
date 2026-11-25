@@ -36,7 +36,7 @@ import { useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
-import { TRANG_THAI_NGUOI_DUNG, VAI_TRO, VAI_TRO_OPTIONS, optionsOf } from '../constants/labels'
+import { TRANG_THAI_NGUOI_DUNG, VAI_TRO, VAI_TRO_NOI_BO, VAI_TRO_NOI_BO_OPTIONS, VAI_TRO_OPTIONS, optionsOf } from '../constants/labels'
 import {
   NHAN_VAI_TRO_IMPORT,
   SO_DONG_IMPORT_TOI_DA,
@@ -75,6 +75,7 @@ interface HoSoFormValues {
   maDoanhNghiep?: string
   chucDanh?: string
   soSinhVienHuongDanToiDa?: number | null
+  vaiTroNoiBo?: string
 }
 
 interface NguoiDungFormValues {
@@ -165,6 +166,7 @@ export function NguoiDungPage() {
         chucVu: record.hoSo?.chucVu ?? undefined,
         maDoanhNghiep: record.hoSo?.maDoanhNghiep ?? undefined,
         chucDanh: record.hoSo?.chucDanh ?? undefined,
+        vaiTroNoiBo: record.hoSo?.vaiTroNoiBo ?? undefined,
       },
     })
     setFormOpen(true)
@@ -189,6 +191,7 @@ export function NguoiDungPage() {
       maDoanhNghiep: values.hoSo?.maDoanhNghiep || null,
       chucDanh: values.hoSo?.chucDanh?.trim() || null,
       soSinhVienHuongDanToiDa: values.hoSo?.soSinhVienHuongDanToiDa ?? null,
+      vaiTroNoiBo: values.hoSo?.vaiTroNoiBo || null,
     }
 
     setSaving(true)
@@ -386,7 +389,14 @@ export function NguoiDungPage() {
       title: 'Vai trò',
       dataIndex: 'vaiTro',
       width: 180,
-      render: (value: string) => <StatusTag map={VAI_TRO} value={value} />,
+      render: (value: string, record) => (
+        <Space direction="vertical" size={2}>
+          <StatusTag map={VAI_TRO} value={value} />
+          {value === R.NhanVienDN && record.hoSo?.vaiTroNoiBo ? (
+            <StatusTag map={VAI_TRO_NOI_BO} value={record.hoSo.vaiTroNoiBo} />
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: 'Mã hồ sơ',
@@ -729,6 +739,20 @@ export function NguoiDungPage() {
               </Row>
             ) : null}
 
+            {isNhanVien ? (
+              <Row gutter={12}>
+                <Col xs={24} md={10}>
+                  <Form.Item
+                    name={['hoSo', 'vaiTroNoiBo']}
+                    label="Loại nhân viên"
+                    extra="HR đăng bài và lọc hồ sơ; Mentor hướng dẫn, duyệt nhật ký và chấm điểm."
+                  >
+                    <Select allowClear placeholder="Cả hai (mặc định)" options={VAI_TRO_NOI_BO_OPTIONS} />
+                  </Form.Item>
+                </Col>
+              </Row>
+            ) : null}
+
             {([R.Admin, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon] as string[]).includes(vaiTroDangChon as string) ? (
               <Text type="secondary">Vai trò này không có hồ sơ nghiệp vụ riêng.</Text>
             ) : null}
@@ -930,7 +954,10 @@ export function NguoiDungPage() {
                         const ma =
                           record.hoSo.maSoSinhVien ?? record.hoSo.maSoGiangVien ?? record.hoSo.maSoCanBo ?? ''
                         if (ma) return ma
-                        if (record.vaiTro === 'NhanVienDN') return record.tenDoanhNghiep ?? 'Nhân viên DN'
+                        if (record.vaiTro === 'NhanVienDN') {
+                          const nhanVien = record.tenDoanhNghiep ?? 'Nhân viên DN'
+                          return record.hoSo.vaiTroNoiBo ? `${nhanVien} · ${record.hoSo.vaiTroNoiBo}` : nhanVien
+                        }
                         return '—'
                       },
                     },

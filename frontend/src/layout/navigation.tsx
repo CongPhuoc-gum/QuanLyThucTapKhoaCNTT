@@ -51,6 +51,11 @@ export interface NavItem {
   icon: ReactNode
   /** Rỗng = mọi vai trò đã đăng nhập. */
   roles: string[]
+  /**
+   * Giới hạn thêm theo loại nhân viên doanh nghiệp (HR / Mentor / CaHai).
+   * Chỉ áp dụng cho tài khoản NhanVienDN; vai trò khác bỏ qua điều kiện này.
+   */
+  noiBo?: string[]
 }
 
 export interface NavGroup {
@@ -147,6 +152,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Chấm điểm quá trình',
         icon: <CheckSquareOutlined />,
         roles: [R.NhanVienDN, ...R_QUAN_LY],
+        noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/cham-diem-san-pham',

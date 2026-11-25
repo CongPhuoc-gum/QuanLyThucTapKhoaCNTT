@@ -26,9 +26,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { APP_NAME } from '../config'
-import { meta, VAI_TRO } from '../constants/labels'
+import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { http } from '../lib/http'
-import { NAV_GROUPS, findNavItem } from './navigation'
+import { NAV_GROUPS, R, findNavItem } from './navigation'
 
 const { Header, Sider, Content } = Layout
 const { Text } = Typography
@@ -51,6 +51,8 @@ export function AppLayout() {
 
   const currentNav = findNavItem(location.pathname)
   const roleMeta = meta(VAI_TRO, user?.vaiTro)
+  const noiBoMeta = meta(VAI_TRO_NOI_BO, user?.vaiTroNoiBo)
+  const laNhanVienDn = user?.vaiTro === R.NhanVienDN
 
   const menuItems = useMemo(
     () =>
@@ -60,9 +62,13 @@ export function AppLayout() {
         label: group.label,
         children: group.items
           .filter((item) => item.roles.length === 0 || hasRole(...item.roles))
+          .filter((item) => {
+            if (!item.noiBo || !laNhanVienDn) return true
+            return item.noiBo.includes(user?.vaiTroNoiBo ?? '')
+          })
           .map((item) => ({ key: item.path, icon: item.icon, label: <Link to={item.path}>{item.label}</Link> })),
       })).filter((group) => group.children.length > 0),
-    [hasRole],
+    [hasRole, laNhanVienDn, user?.vaiTroNoiBo],
   )
 
   const selectedKey = useMemo(() => {
@@ -246,6 +252,11 @@ export function AppLayout() {
                     <Tag color={roleMeta.color} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
                       {roleMeta.label}
                     </Tag>
+                    {laNhanVienDn && user?.vaiTroNoiBo ? (
+                      <Tag color={noiBoMeta.color} style={{ marginInlineStart: 4, fontSize: 11, lineHeight: '16px' }}>
+                        {noiBoMeta.label}
+                      </Tag>
+                    ) : null}
                   </span>
                 )}
               </Space>

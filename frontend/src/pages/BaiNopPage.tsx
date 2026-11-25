@@ -36,7 +36,7 @@ interface NopFormValues {
 
 /** Bài nộp theo lịch (P3.5): mỗi lần nộp là một phiên bản, GV/mentor xem và chấm điểm. */
 export function BaiNopPage() {
-  const { hasRole } = useAuth()
+  const { hasRole, user } = useAuth()
   const { message } = AntdApp.useApp()
 
   const [maPhien, setMaPhien] = useState<string | undefined>(undefined)
@@ -95,6 +95,11 @@ export function BaiNopPage() {
       setSaving(false)
     }
   }
+
+  const coTheCham =
+    hasRole(R.GiangVien) ||
+    (hasRole(R.NhanVienDN) &&
+      (!user?.vaiTroNoiBo || user.vaiTroNoiBo === 'Mentor' || user.vaiTroNoiBo === 'CaHai'))
 
   const columns: TableColumnsType<BaiNop> = [
     {
@@ -171,23 +176,26 @@ export function BaiNopPage() {
           '—'
         ),
     },
-    {
-      title: '',
-      key: 'actions',
-      width: 120,
-      render: (_, record) =>
-        hasRole(R.GiangVien, R.NhanVienDN) ? (
-          <Button
-            size="small"
-            onClick={() => {
-              chamForm.setFieldsValue({ diem: record.diem ?? 8, nhanXet: record.nhanXet ?? undefined })
-              setChamTarget(record)
-            }}
-          >
-            {record.diem === null || record.diem === undefined ? 'Chấm điểm' : 'Sửa điểm'}
-          </Button>
-        ) : null,
-    },
+    ...(coTheCham
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            width: 120,
+            render: (_: unknown, record: BaiNop) => (
+              <Button
+                size="small"
+                onClick={() => {
+                  chamForm.setFieldsValue({ diem: record.diem ?? 8, nhanXet: record.nhanXet ?? undefined })
+                  setChamTarget(record)
+                }}
+              >
+                {record.diem === null || record.diem === undefined ? 'Chấm điểm' : 'Sửa điểm'}
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (

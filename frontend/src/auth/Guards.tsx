@@ -31,8 +31,22 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 /** Chặn truy cập theo vai trò (kiểm tra thêm ở backend là chính). */
-export function RequireRole({ roles, children }: { roles: string[]; children: ReactNode }) {
-  const { hasRole } = useAuth()
+export function RequireRole({
+  roles,
+  noiBo,
+  children,
+}: {
+  roles: string[]
+  /** Giới hạn thêm theo loại nhân viên DN (HR / Mentor / CaHai); bỏ qua với vai trò khác. */
+  noiBo?: string[]
+  children: ReactNode
+}) {
+  const { user, hasRole } = useAuth()
   if (!hasRole(...roles)) return <Navigate to="/403" replace />
+
+  if (noiBo && user?.vaiTro === 'NhanVienDN' && !noiBo.includes(user.vaiTroNoiBo ?? 'CaHai')) {
+    return <Navigate to="/403" replace />
+  }
+
   return <>{children}</>
 }

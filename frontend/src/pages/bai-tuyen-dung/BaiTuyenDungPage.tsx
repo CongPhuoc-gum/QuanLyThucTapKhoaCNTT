@@ -41,7 +41,9 @@ export function BaiTuyenDungPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [themBai, setThemBai] = useState<BaiTuyenDung | null>(null)
 
-  const canCreate = hasRole(R.NhanVienDN)
+  const laHrDn =
+    hasRole(R.NhanVienDN) && (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai')
+  const canCreate = laHrDn
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const list = usePagedList<BaiTuyenDung>(
@@ -133,7 +135,7 @@ export function BaiTuyenDungPage() {
       key: 'actions',
       width: 220,
       render: (_, record) => {
-        const isOwner = hasRole(R.NhanVienDN) && user?.maDoanhNghiep === record.maDoanhNghiep
+        const isOwner = laHrDn && user?.maDoanhNghiep === record.maDoanhNghiep
         const editable = isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
         const deletable = hasRole(...R_QUAN_LY) || isOwner
         const coTheThemSinhVien =
