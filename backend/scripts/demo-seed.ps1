@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 # demo-seed.ps1 - Tao du lieu demo cho giao dien (CHI dung cho moi truong dev).
 #
 # Chay sau khi da nap schema.sql + seed.sql va API dang chay:
@@ -18,7 +18,8 @@
 [CmdletBinding()]
 param(
     [string]$BaseUrl = 'http://localhost:5080',
-    [string]$AdminMatKhau = 'Abc123456@'
+    [string]$AdminMatKhau = 'Abc123456@',
+    [string]$NgayPhongVan = '2026-11-20T09:00:00'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -144,7 +145,7 @@ else { Write-Host '  [..] Bai 2 da ton tai, bo qua tao moi.' -ForegroundColor Da
 
 if ($bai2 -and $bai2.trangThaiDuyet -eq 'ChoDuyet') {
     Goi 'PATCH' "/bai-tuyen-dung/$($bai2.maBai)/tra-ve" $admin.accessToken @{
-        lyDo = 'Bo sung mo ta cong viec chi tiet hon.'
+        lyDo = 'Bổ sung mô tả công việc chi tiết hơn.'
     } | Out-Null
 }
 
@@ -183,7 +184,7 @@ if ($bai1) {
 }
 if ($hoSo -and $hoSo.trangThai -eq 'ChoDuyet') {
     Goi 'PATCH' "/ung-tuyen/$($hoSo.maHoSo)/moi-phong-van" $hr.accessToken @{
-        ngayPhongVan = '2026-12-05T09:00:00'
+        ngayPhongVan = $NgayPhongVan
         hinhThuc     = 'ONLINE'
         ghiChu       = 'Phong van qua Google Meet, 30 phut.'
     } | Out-Null
@@ -337,7 +338,7 @@ if ($phien) {
         if ($null -eq $diemCuaSv.diemTongDieuChinh) {
             Goi 'PATCH' "/diem-tong-ket/$($diemCuaSv.maDiem)/dieu-chinh" $gv.accessToken @{
                 diemTongDieuChinh = 87.5
-                lyDoSuaDiem       = 'Cong diem tinh than hoc hoi va dong gop cho nhom.'
+                lyDoSuaDiem       = 'Cộng điểm tinh thần học hỏi và đóng góp tích cực cho nhóm.'
             } | Out-Null
         }
         Goi 'PATCH' "/diem-tong-ket/$($diemCuaSv.maDiem)/khoa" $admin.accessToken @{

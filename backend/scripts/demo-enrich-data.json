@@ -1,0 +1,241 @@
+{
+  "sv001": {
+    "cvTitle": "CV Backend .NET",
+    "viTriMongMuon": "Thực tập sinh Backend .NET",
+    "thuGioiThieu": "Sinh viên năm cuối ngành Công nghệ thông tin, yêu thích phát triển backend với ASP.NET Core và cơ sở dữ liệu quan hệ. Mong muốn thực tập trong môi trường chuyên nghiệp để vận dụng kiến thức vào sản phẩm thực tế, học hỏi quy trình phát triển phần mềm và trở thành lập trình viên .NET vững vàng.",
+    "kyNangMaDanhMuc": "90000000-0000-0000-0000-000000000001",
+    "kyNangMucDo": 8,
+    "kyNangMoTa": "Đã hoàn thành 3 dự án ASP.NET Core, quen với EF Core, REST API và unit test."
+  },
+  "postings": [
+    {
+      "key": "frontend",
+      "body": {
+        "maDot": "ffffffff-0000-0000-0000-000000000001",
+        "tenViTri": "Thực tập sinh Frontend React (đợt 2)",
+        "moTaCongViec": "Xây dựng giao diện quản trị bằng React + TypeScript, phối hợp với backend để hoàn thiện tính năng và tối ưu trải nghiệm người dùng.",
+        "yeuCauChung": "Nắm vững React, TypeScript, HTML/CSS; có tinh thần học hỏi, cẩn thận và làm việc nhóm tốt.",
+        "soLuong": 2,
+        "hanNopUngTuyen": "2026-12-31",
+        "diaDiem": "Tầng 5, 48 Cao Thắng, Hải Châu, Đà Nẵng",
+        "loaiHinhLamViec": "Toàn thời gian",
+        "mucHoTro": "3.000.000 VNĐ/tháng",
+        "soNamKinhNghiemToiThieu": 0,
+        "moTaKinhNghiem": "Không yêu cầu kinh nghiệm, ưu tiên sinh viên đã làm đồ án React.",
+        "yeuCauKyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000002", "mucDoToiThieu": 3, "batBuoc": true }
+        ],
+        "yeuCauNgoaiNgus": []
+      }
+    },
+    {
+      "key": "data",
+      "body": {
+        "maDot": "ffffffff-0000-0000-0000-000000000001",
+        "tenViTri": "Thực tập sinh Phân tích dữ liệu",
+        "moTaCongViec": "Thu thập, làm sạch dữ liệu và xây dựng báo cáo dashboard phục vụ công tác quản trị của khoa và doanh nghiệp.",
+        "yeuCauChung": "Biết SQL, Excel; có tư duy phân tích, cẩn thận và trình bày thông tin rõ ràng.",
+        "soLuong": 2,
+        "hanNopUngTuyen": "2026-12-31",
+        "diaDiem": "48 Cao Thắng, Hải Châu, Đà Nẵng",
+        "loaiHinhLamViec": "Toàn thời gian",
+        "mucHoTro": "3.000.000 VNĐ/tháng",
+        "soNamKinhNghiemToiThieu": 0,
+        "moTaKinhNghiem": "Ưu tiên sinh viên có kiến thức SQL và đã làm bài tập lớn về dữ liệu.",
+        "yeuCauKyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDoToiThieu": 2, "batBuoc": false }
+        ],
+        "yeuCauNgoaiNgus": [
+          { "ngonNgu": "Tiếng Anh", "diemToiThieu": 80, "capDoToiThieu": "B1", "batBuoc": false }
+        ]
+      }
+    }
+  ],
+  "applicants": [
+    {
+      "email": "22115141122101@sv.ute.udn.vn",
+      "hoTen": "Phan Quang Hoàng Anh",
+      "postingKey": "backend",
+      "action": "none",
+      "cv": {
+        "tieuDe": "CV Backend .NET — Phan Quang Hoàng Anh",
+        "viTriMongMuon": "Thực tập sinh Backend .NET",
+        "thuGioiThieu": "Sinh viên năm cuối ngành CNTT, đã hoàn thành đồ án quản lý sinh viên bằng ASP.NET Core. Mong muốn học hỏi quy trình phát triển backend chuyên nghiệp và đóng góp vào sản phẩm thực tế."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001", "mucDo": 8, "soNam": 1.5, "moTa": "Đã làm 3 đồ án ASP.NET Core, quen EF Core và REST API." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDo": 7, "soNam": 1, "moTa": "Thiết kế bảng, viết truy vấn và migration." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000004", "mucDo": 7, "soNam": 2, "moTa": "Đọc hiểu tài liệu kỹ thuật tiếng Anh." }
+        ],
+        "kinhNghiems": [
+          {
+            "tenCongTy": "Công ty TNHH Phần mềm Sông Hàn",
+            "viTriLamViec": "Thực tập sinh Backend",
+            "linhVuc": "Công nghệ thông tin",
+            "tuNgay": "2026-06-01",
+            "denNgay": "2026-08-15",
+            "moTaCongViec": "Xây dựng module quản lý người dùng bằng ASP.NET Core, viết API và unit test."
+          }
+        ],
+        "chungChis": [
+          { "tenChungChi": "TOEIC 650", "ngonNgu": "Tiếng Anh", "capDo": "B1", "ngayCap": "2025-12-10", "noiCap": "IIG Việt Nam" }
+        ]
+      }
+    },
+    {
+      "email": "22115141122102@sv.ute.udn.vn",
+      "hoTen": "Nguyễn Đình Đức",
+      "postingKey": "backend",
+      "action": "invite",
+      "interviewAt": "2026-11-27T09:00:00",
+      "ghiChu": "Phỏng vấn online qua Google Meet, 30 phút.",
+      "cv": {
+        "tieuDe": "CV Backend .NET — Nguyễn Đình Đức",
+        "viTriMongMuon": "Thực tập sinh Backend .NET",
+        "thuGioiThieu": "Có kinh nghiệm làm việc nhóm, quen với C#, SQL và Git. Mong muốn tham gia dự án thực tế để rèn luyện kỹ năng phát triển API và làm việc với cơ sở dữ liệu."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001", "mucDo": 6, "soNam": 1, "moTa": "Nắm cú pháp C#, LINQ và lập trình hướng đối tượng." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDo": 6, "soNam": 0.5, "moTa": "Viết truy vấn SQL cơ bản, hiểu khoá ngoại và index." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000005", "mucDo": 8, "soNam": 2, "moTa": "Thành viên nhóm phát triển CLB Tin học." }
+        ],
+        "kinhNghiems": [
+          {
+            "tenCongTy": "CLB Tin học UTE",
+            "viTriLamViec": "Thành viên nhóm phát triển",
+            "linhVuc": "Giáo dục",
+            "tuNgay": "2025-09-01",
+            "denNgay": "2026-08-31",
+            "moTaCongViec": "Tham gia dự án website quản lý sự kiện, phụ trách API và cơ sở dữ liệu."
+          }
+        ],
+        "chungChis": [
+          { "tenChungChi": "SQL cơ bản (HackerRank)", "ngonNgu": "Tiếng Anh", "capDo": "Intermediate", "ngayCap": "2026-03-15", "noiCap": "HackerRank" }
+        ]
+      }
+    },
+    {
+      "email": "22115141122103@sv.ute.udn.vn",
+      "hoTen": "Nguyễn Thị Thanh Dung",
+      "postingKey": "backend",
+      "action": "accept",
+      "interviewAt": "2026-11-26T14:00:00",
+      "ketQua": "Đạt yêu cầu, nhận sinh viên thực tập.",
+      "createPhase": true,
+      "cv": {
+        "tieuDe": "CV Backend .NET — Nguyễn Thị Thanh Dung",
+        "viTriMongMuon": "Thực tập sinh Backend .NET",
+        "thuGioiThieu": "Đã hoàn thành các môn cơ sở dữ liệu và lập trình web, chăm chỉ và cẩn thận. Mong muốn được hướng dẫn để xây dựng API, viết kiểm thử và tham gia review code."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001", "mucDo": 7, "soNam": 1.5, "moTa": "Làm đồ án quản lý thư viện bằng ASP.NET Core MVC." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDo": 7, "soNam": 1, "moTa": "Thành thạo SELECT, JOIN và thiết kế lược đồ quan hệ." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000004", "mucDo": 7, "soNam": 3, "moTa": "Đọc tài liệu chuyên ngành và viết email trao đổi." }
+        ],
+        "kinhNghiems": [
+          {
+            "tenCongTy": "Trung tâm Công nghệ thông tin — Đại học Đà Nẵng",
+            "viTriLamViec": "Cộng tác viên kiểm thử",
+            "linhVuc": "Giáo dục",
+            "tuNgay": "2026-03-01",
+            "denNgay": "2026-08-30",
+            "moTaCongViec": "Kiểm thử chức năng hệ thống nội bộ, viết test case và báo lỗi."
+          }
+        ],
+        "chungChis": [
+          { "tenChungChi": "TOEIC 700", "ngonNgu": "Tiếng Anh", "capDo": "B1", "ngayCap": "2026-01-20", "noiCap": "IIG Việt Nam" }
+        ]
+      }
+    },
+    {
+      "email": "22115141122104@sv.ute.udn.vn",
+      "hoTen": "Nguyễn Huỳnh Nhật Duy",
+      "postingKey": "backend",
+      "action": "reject",
+      "interviewAt": "2026-11-26T15:00:00",
+      "ketQua": "Chưa phù hợp với yêu cầu công việc ở thời điểm hiện tại.",
+      "lyDoTuChoi": "Kinh nghiệm thực tế với ASP.NET Core chưa đáp ứng yêu cầu của vị trí.",
+      "cv": {
+        "tieuDe": "CV Backend .NET — Nguyễn Huỳnh Nhật Duy",
+        "viTriMongMuon": "Thực tập sinh Backend .NET",
+        "thuGioiThieu": "Quan tâm đến phát triển backend, đã xây dựng một số API nhỏ trong đồ án môn học. Mong muốn có cơ hội học hỏi và phát triển trong môi trường doanh nghiệp."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000001", "mucDo": 6, "soNam": 0.5, "moTa": "Đã viết API CRUD đơn giản trong đồ án môn học." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDo": 5, "soNam": 0.5, "moTa": "Biết tạo bảng và truy vấn cơ bản." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000005", "mucDo": 6, "soNam": 1, "moTa": "Làm việc nhóm trong đồ án môn học." }
+        ],
+        "kinhNghiems": [],
+        "chungChis": [
+          { "tenChungChi": "Chứng chỉ Lập trình cơ bản", "capDo": "Cơ bản", "ngayCap": "2025-11-01", "noiCap": "Trung tâm CNTT ĐHĐN" }
+        ]
+      }
+    },
+    {
+      "email": "22115141122105@sv.ute.udn.vn",
+      "hoTen": "Nguyễn Thanh Hùng",
+      "postingKey": "frontend",
+      "action": "none",
+      "cv": {
+        "tieuDe": "CV Frontend React — Nguyễn Thanh Hùng",
+        "viTriMongMuon": "Thực tập sinh Frontend React",
+        "thuGioiThieu": "Yêu thích React và TypeScript, đã làm website quản lý sinh viên bằng React. Mong muốn thực tập để nâng cao kỹ năng xây dựng giao diện, tối ưu trải nghiệm người dùng và phối hợp với backend."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000002", "mucDo": 8, "soNam": 2, "moTa": "Thành thạo React hooks, component và state management cơ bản." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000004", "mucDo": 6, "soNam": 2, "moTa": "Đọc tài liệu React và viết giao diện theo thiết kế." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000005", "mucDo": 7, "soNam": 2, "moTa": "Phối hợp với nhóm backend trong đồ án." }
+        ],
+        "kinhNghiems": [
+          {
+            "tenCongTy": "Freelance",
+            "viTriLamViec": "Frontend Developer",
+            "linhVuc": "Công nghệ thông tin",
+            "tuNgay": "2026-01-01",
+            "denNgay": "2026-08-31",
+            "moTaCongViec": "Xây dựng website bán hàng bằng React + TypeScript, tối ưu giao diện mobile."
+          }
+        ],
+        "chungChis": [
+          { "tenChungChi": "Meta Front-End Developer", "ngonNgu": "Tiếng Anh", "capDo": "Chuyên nghiệp", "ngayCap": "2026-05-01", "noiCap": "Coursera" }
+        ]
+      }
+    },
+    {
+      "email": "22115141122111@sv.ute.udn.vn",
+      "hoTen": "Nguyễn Thanh Luật",
+      "postingKey": "data",
+      "action": "none",
+      "cv": {
+        "tieuDe": "CV Phân tích dữ liệu — Nguyễn Thanh Luật",
+        "viTriMongMuon": "Thực tập sinh Phân tích dữ liệu",
+        "thuGioiThieu": "Có kiến thức SQL, Excel và thống kê, thích phân tích dữ liệu và xây dựng báo cáo. Mong muốn thực tập để vận dụng kỹ năng vào bài toán thực tế của khoa và doanh nghiệp."
+      },
+      "hoSo": {
+        "kyNangs": [
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000003", "mucDo": 8, "soNam": 1.5, "moTa": "Thành thạo SQL, JOIN, GROUP BY và xử lý dữ liệu lớn." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000004", "mucDo": 7, "soNam": 3, "moTa": "Đọc tài liệu phân tích dữ liệu tiếng Anh." },
+          { "maDanhMucKyNang": "90000000-0000-0000-0000-000000000005", "mucDo": 8, "soNam": 2, "moTa": "Trình bày báo cáo nhóm và phối hợp thu thập dữ liệu." }
+        ],
+        "kinhNghiems": [
+          {
+            "tenCongTy": "Công ty CP Bưu chính Viettel",
+            "viTriLamViec": "Thực tập sinh phân tích dữ liệu",
+            "linhVuc": "Bưu chính - Logistics",
+            "tuNgay": "2026-06-01",
+            "denNgay": "2026-08-31",
+            "moTaCongViec": "Làm sạch dữ liệu đơn hàng, xây dựng báo cáo dashboard bằng Excel và SQL."
+          }
+        ],
+        "chungChis": [
+          { "tenChungChi": "Google Data Analytics", "ngonNgu": "Tiếng Anh", "capDo": "Chuyên nghiệp", "ngayCap": "2026-04-15", "noiCap": "Coursera" }
+        ]
+      }
+    }
+  ]
+}

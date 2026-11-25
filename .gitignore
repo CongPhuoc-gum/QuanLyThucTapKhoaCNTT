@@ -42,6 +42,7 @@ $RECYCLE.BIN/
 pgdata/
 redisdata/
 miniodata/
+backups/
 *.bak
 *.sql.bak
 appsettings.Development.json
