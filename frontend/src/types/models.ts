@@ -197,6 +197,8 @@ export interface HoSoUngTuyen {
   tieuDeHoSo?: string | null
   viTriMongMuon?: string | null
   urlFileCv?: string | null
+  coFileCv: boolean
+  tenFileCv?: string | null
   maMentor?: string | null
   tenMentor?: string | null
   emailMentor?: string | null
@@ -416,6 +418,9 @@ export interface HoSoCaNhan {
   viTriMongMuon: string | null
   thuGioiThieu: string | null
   urlFileCv: string | null
+  coFileCv: boolean
+  tenFileCv: string | null
+  kichThuocFileCv: number | null
   kyNangs: KyNangSinhVien[]
   kinhNghiems: KinhNghiem[]
   chungChis: ChungChi[]

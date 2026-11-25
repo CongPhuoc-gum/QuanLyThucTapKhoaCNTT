@@ -89,7 +89,14 @@ public class HoSoUngTuyenResponse
     public string? MaHoSoCaNhan { get; set; }
     public string? TieuDeHoSo { get; set; }
     public string? ViTriMongMuon { get; set; }
+
+    /// <summary>Link CV bên ngoài (dữ liệu cũ).</summary>
     public string? UrlFileCv { get; set; }
+
+    /// <summary>Hồ sơ có file PDF đính kèm hay không.</summary>
+    public bool CoFileCv { get; set; }
+
+    public string? TenFileCv { get; set; }
 
     /// <summary>Mentor được HR gán phụ trách.</summary>
     public string? MaMentor { get; set; }

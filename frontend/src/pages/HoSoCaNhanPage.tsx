@@ -1,4 +1,12 @@
-import { DeleteOutlined, EditOutlined, FileTextOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import {
+  CloudUploadOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+} from '@ant-design/icons'
 import {
   App as AntdApp,
   Button,
@@ -14,12 +22,15 @@ import {
   Space,
   Tag,
   Typography,
+  Upload,
 } from 'antd'
 import { useEffect, useState } from 'react'
+import { CvMucModal, type LoaiMucCv, type MucCv } from '../components/CvMucModal'
 import { PageHeader } from '../components/PageHeader'
-import { formatDate, formatDateTime } from '../lib/format'
+import { taiFileApi } from '../lib/download'
+import { formatBytes, formatDate, formatDateTime } from '../lib/format'
 import { http, toApiError } from '../lib/http'
-import type { ChungChi, HoSoCaNhan, KinhNghiem, KyNangSinhVien } from '../types/models'
+import type { ChungChi, DanhMucKyNang, HoSoCaNhan, KinhNghiem, KyNangSinhVien } from '../types/models'
 
 const { Text, Paragraph, Title } = Typography
 
@@ -33,9 +44,11 @@ interface FormValues {
   maChungChis: string[]
 }
 
+const KICH_THUOC_CV_TOI_DA = 5 * 1024 * 1024
+
 /**
  * Hồ sơ ứng tuyển (CV) của sinh viên: mỗi sinh viên tạo nhiều hồ sơ,
- * chọn kỹ năng / kinh nghiệm / chứng chỉ đã khai trong hồ sơ cá nhân.
+ * đính kèm file PDF hoặc xây dựng nội dung ngay trên web.
  */
 export function HoSoCaNhanPage() {
   const { message } = AntdApp.useApp()
@@ -45,11 +58,19 @@ export function HoSoCaNhanPage() {
   const [kyNangs, setKyNangs] = useState<KyNangSinhVien[]>([])
   const [kinhNghiems, setKinhNghiems] = useState<KinhNghiem[]>([])
   const [chungChis, setChungChis] = useState<ChungChi[]>([])
+  const [danhMucKyNangs, setDanhMucKyNangs] = useState<DanhMucKyNang[]>([])
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [moForm, setMoForm] = useState(false)
   const [dangSua, setDangSua] = useState<HoSoCaNhan | null>(null)
+  const [fileMoi, setFileMoi] = useState<File | null>(null)
+  const [xoaFile, setXoaFile] = useState(false)
+  const [dangTai, setDangTai] = useState<string | null>(null)
+
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [quickLoai, setQuickLoai] = useState<LoaiMucCv>('ky-nang')
+  const [quickEditing, setQuickEditing] = useState<MucCv | null>(null)
 
   const taiDanhSach = async () => {
     try {
@@ -64,14 +85,16 @@ export function HoSoCaNhanPage() {
 
   const taiDuLieuChon = async () => {
     try {
-      const [kn, kinhNghiem, chungChi] = await Promise.all([
+      const [kn, kinhNghiem, chungChi, danhMuc] = await Promise.all([
         http.get<KyNangSinhVien[]>('/ho-so-sinh-vien/ky-nang'),
         http.get<KinhNghiem[]>('/ho-so-sinh-vien/kinh-nghiem'),
         http.get<ChungChi[]>('/ho-so-sinh-vien/chung-chi'),
+        http.get<DanhMucKyNang[]>('/bai-tuyen-dung/ky-nang'),
       ])
       setKyNangs(kn)
       setKinhNghiems(kinhNghiem)
       setChungChis(chungChi)
+      setDanhMucKyNangs(danhMuc)
     } catch (err) {
       message.error(toApiError(err).message)
     }
@@ -86,6 +109,8 @@ export function HoSoCaNhanPage() {
 
   const moTaoMoi = () => {
     setDangSua(null)
+    setFileMoi(null)
+    setXoaFile(false)
     form.resetFields()
     form.setFieldsValue({ maKyNangs: [], maKinhNghiems: [], maChungChis: [] })
     setMoForm(true)
@@ -93,6 +118,8 @@ export function HoSoCaNhanPage() {
 
   const moSua = (hoSo: HoSoCaNhan) => {
     setDangSua(hoSo)
+    setFileMoi(null)
+    setXoaFile(false)
     form.setFieldsValue({
       tieuDe: hoSo.tieuDe,
       viTriMongMuon: hoSo.viTriMongMuon ?? undefined,
@@ -110,19 +137,42 @@ export function HoSoCaNhanPage() {
     const body = {
       tieuDe: values.tieuDe.trim(),
       viTriMongMuon: values.viTriMongMuon?.trim() || null,
-      urlFileCv: values.urlFileCv?.trim() || null,
+      // undefined = giữ nguyên link cũ (dữ liệu cũ); chuỗi rỗng = bỏ link.
+      urlFileCv: dangSua?.urlFileCv ? (values.urlFileCv?.trim() ?? '') : undefined,
       thuGioiThieu: values.thuGioiThieu?.trim() || null,
       maKyNangs: values.maKyNangs ?? [],
       maKinhNghiems: values.maKinhNghiems ?? [],
       maChungChis: values.maChungChis ?? [],
     }
+
     try {
+      let maHoSo = dangSua?.maHoSoCaNhan
       if (dangSua) {
         await http.put(`/ho-so-ca-nhan/${dangSua.maHoSoCaNhan}`, body)
-        message.success('Đã cập nhật hồ sơ ứng tuyển')
       } else {
-        await http.post('/ho-so-ca-nhan', body)
-        message.success('Đã tạo hồ sơ ứng tuyển')
+        const created = await http.post<HoSoCaNhan>('/ho-so-ca-nhan', body)
+        maHoSo = created.maHoSoCaNhan
+      }
+
+      let loiFile: string | null = null
+      if (maHoSo) {
+        try {
+          if (fileMoi) {
+            const formData = new FormData()
+            formData.append('file', fileMoi)
+            await http.post(`/ho-so-ca-nhan/${maHoSo}/file-cv`, formData)
+          } else if (xoaFile && dangSua?.coFileCv) {
+            await http.del(`/ho-so-ca-nhan/${maHoSo}/file-cv`)
+          }
+        } catch (err) {
+          loiFile = toApiError(err).message
+        }
+      }
+
+      if (loiFile) {
+        message.warning(`Đã lưu hồ sơ nhưng file CV chưa cập nhật: ${loiFile}`)
+      } else {
+        message.success(dangSua ? 'Đã cập nhật hồ sơ ứng tuyển' : 'Đã tạo hồ sơ ứng tuyển')
       }
       setMoForm(false)
       await taiDanhSach()
@@ -143,11 +193,62 @@ export function HoSoCaNhanPage() {
     }
   }
 
+  const taiCv = async (hoSo: HoSoCaNhan) => {
+    setDangTai(hoSo.maHoSoCaNhan)
+    try {
+      await taiFileApi(`/ho-so-ca-nhan/${hoSo.maHoSoCaNhan}/file-cv`, undefined, hoSo.tenFileCv ?? 'cv.pdf')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setDangTai(null)
+    }
+  }
+
+  const chonFile = (file: File) => {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      message.error('Chỉ chấp nhận file PDF (.pdf).')
+      return Upload.LIST_IGNORE
+    }
+    if (file.size > KICH_THUOC_CV_TOI_DA) {
+      message.error('File CV tối đa 5 MB.')
+      return Upload.LIST_IGNORE
+    }
+    setFileMoi(file)
+    setXoaFile(false)
+    return false
+  }
+
+  const timMuc = (loai: LoaiMucCv, maMuc: string): MucCv | null => {
+    if (loai === 'ky-nang') return kyNangs.find((item) => item.maKyNang === maMuc) ?? null
+    if (loai === 'kinh-nghiem') return kinhNghiems.find((item) => item.maKinhNghiem === maMuc) ?? null
+    return chungChis.find((item) => item.maChungChi === maMuc) ?? null
+  }
+
+  const moNhanh = (loai: LoaiMucCv, maMuc?: string) => {
+    const editing = maMuc ? timMuc(loai, maMuc) : null
+    if (loai === 'chung-chi' && editing && (editing as ChungChi).trangThaiXacMinh === 'DaXacMinh') {
+      message.info('Chứng chỉ đã được xác minh nên không sửa được. Bỏ chọn mục này nếu muốn thay chứng chỉ khác.')
+      return
+    }
+    setQuickLoai(loai)
+    setQuickEditing(editing)
+    setQuickOpen(true)
+  }
+
+  const mucDaLuu = async (loai: LoaiMucCv, maMuc: string) => {
+    setQuickOpen(false)
+    await taiDuLieuChon()
+
+    const field = loai === 'ky-nang' ? 'maKyNangs' : loai === 'kinh-nghiem' ? 'maKinhNghiems' : 'maChungChis'
+    const hienTai = (form.getFieldValue(field) as string[] | undefined) ?? []
+    if (!hienTai.includes(maMuc)) form.setFieldValue(field, [...hienTai, maMuc])
+  }
+
   return (
     <div>
       <PageHeader
         title="CV ứng tuyển"
-        description="Tạo nhiều hồ sơ với nội dung khác nhau, chọn một hồ sơ khi ứng tuyển vào bài tuyển dụng."
+        description="Tạo nhiều hồ sơ với nội dung khác nhau, đính kèm PDF hoặc nhập trực tiếp kỹ năng, kinh nghiệm, chứng chỉ."
         extra={
           <Space wrap>
             <Button
@@ -213,11 +314,30 @@ export function HoSoCaNhanPage() {
                     </Text>
                   ) : null}
 
-                  {hoSo.urlFileCv ? (
+                  {hoSo.coFileCv ? (
+                    <Space wrap size={6}>
+                      <FileTextOutlined />
+                      <Text>{hoSo.tenFileCv ?? 'cv.pdf'}</Text>
+                      {hoSo.kichThuocFileCv ? <Text type="secondary">({formatBytes(hoSo.kichThuocFileCv)})</Text> : null}
+                      <Button
+                        size="small"
+                        type="link"
+                        icon={<DownloadOutlined />}
+                        loading={dangTai === hoSo.maHoSoCaNhan}
+                        onClick={() => void taiCv(hoSo)}
+                      >
+                        Tải PDF
+                      </Button>
+                    </Space>
+                  ) : hoSo.urlFileCv ? (
                     <a href={hoSo.urlFileCv} target="_blank" rel="noreferrer">
-                      <FileTextOutlined /> Xem file CV đính kèm
+                      <FileTextOutlined /> Xem link CV cũ
                     </a>
-                  ) : null}
+                  ) : (
+                    <Text type="secondary">
+                      <FileTextOutlined /> Chưa đính kèm file PDF
+                    </Text>
+                  )}
 
                   {hoSo.thuGioiThieu ? (
                     <Paragraph type="secondary" ellipsis={{ rows: 3, expandable: true, symbol: 'Xem thêm' }} style={{ marginBottom: 0 }}>
@@ -293,7 +413,7 @@ export function HoSoCaNhanPage() {
         confirmLoading={saving}
         onCancel={() => setMoForm(false)}
         onOk={() => form.submit()}
-        width={720}
+        width={760}
         forceRender
       >
         <Form<FormValues> form={form} layout="vertical" onFinish={luu}>
@@ -314,16 +434,59 @@ export function HoSoCaNhanPage() {
             </Col>
           </Row>
 
-          <Form.Item
-            name="urlFileCv"
-            label="Đường dẫn file CV (PDF)"
-            rules={[
-              { max: 255, message: 'Tối đa 255 ký tự.' },
-              { pattern: /^https?:\/\//i, message: 'Đường dẫn phải bắt đầu bằng http:// hoặc https://' },
-            ]}
-          >
-            <Input placeholder="https://drive.google.com/…" maxLength={255} />
+          <Form.Item label="File CV (PDF, tối đa 5 MB)">
+            <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              {fileMoi ? (
+                <Space wrap>
+                  <FileTextOutlined />
+                  <Text>{fileMoi.name}</Text>
+                  <Text type="secondary">({formatBytes(fileMoi.size)})</Text>
+                  <Button size="small" type="link" danger onClick={() => setFileMoi(null)}>
+                    Bỏ chọn
+                  </Button>
+                </Space>
+              ) : dangSua?.coFileCv && !xoaFile ? (
+                <Space wrap>
+                  <FileTextOutlined />
+                  <Text>{dangSua.tenFileCv ?? 'cv.pdf'}</Text>
+                  {dangSua.kichThuocFileCv ? <Text type="secondary">({formatBytes(dangSua.kichThuocFileCv)})</Text> : null}
+                  <Button size="small" onClick={() => void taiCv(dangSua)} loading={dangTai === dangSua.maHoSoCaNhan}>
+                    Tải về
+                  </Button>
+                  <Button size="small" danger onClick={() => setXoaFile(true)}>
+                    Xóa file
+                  </Button>
+                </Space>
+              ) : xoaFile ? (
+                <Space wrap>
+                  <Text type="warning">File PDF sẽ bị xóa khi lưu hồ sơ.</Text>
+                  <Button size="small" type="link" onClick={() => setXoaFile(false)}>
+                    Hoàn tác
+                  </Button>
+                </Space>
+              ) : (
+                <Text type="secondary">Chưa có file PDF. Bạn có thể tải file lên hoặc chỉ dùng nội dung nhập trên web.</Text>
+              )}
+
+              <Upload accept=".pdf,application/pdf" showUploadList={false} beforeUpload={chonFile} maxCount={1}>
+                <Button icon={<CloudUploadOutlined />}>{fileMoi || (dangSua?.coFileCv && !xoaFile) ? 'Chọn file khác' : 'Chọn file PDF'}</Button>
+              </Upload>
+            </Space>
           </Form.Item>
+
+          {dangSua?.urlFileCv ? (
+            <Form.Item
+              name="urlFileCv"
+              label="Link CV cũ (không bắt buộc)"
+              extra="Để trống nếu muốn bỏ link cũ và chỉ dùng file PDF / nội dung trên web."
+              rules={[
+                { max: 255, message: 'Tối đa 255 ký tự.' },
+                { pattern: /^https?:\/\//i, message: 'Đường dẫn phải bắt đầu bằng http:// hoặc https://' },
+              ]}
+            >
+              <Input placeholder="https://drive.google.com/…" maxLength={255} />
+            </Form.Item>
+          ) : null}
 
           <Form.Item
             name="thuGioiThieu"
@@ -333,39 +496,108 @@ export function HoSoCaNhanPage() {
             <Input.TextArea rows={4} maxLength={2000} showCount placeholder="Giới thiệu ngắn về bản thân, điểm mạnh, mục tiêu thực tập…" />
           </Form.Item>
 
-          <Form.Item name="maKyNangs" label="Kỹ năng đính kèm">
+          <Form.Item
+            name="maKyNangs"
+            label={
+              <Space size={4}>
+                <span>Kỹ năng đính kèm</span>
+                <Button type="link" size="small" icon={<PlusOutlined />} style={{ padding: 0 }} onClick={() => moNhanh('ky-nang')}>
+                  Thêm
+                </Button>
+              </Space>
+            }
+          >
             <Select
               mode="multiple"
               allowClear
-              placeholder={kyNangs.length ? 'Chọn kỹ năng đã khai trong hồ sơ cá nhân' : 'Bạn chưa khai kỹ năng nào'}
+              placeholder={kyNangs.length ? 'Chọn kỹ năng (bấm vào thẻ để sửa)' : 'Bạn chưa khai kỹ năng nào — bấm Thêm'}
               options={kyNangs.map((item) => ({
                 value: item.maKyNang,
                 label: `${item.tenKyNang ?? item.maDanhMucKyNang}${item.mucDo ? ` · ${item.mucDo}/10` : ''}`,
               }))}
+              tagRender={({ label, value, closable, onClose }) => (
+                <Tag
+                  color="blue"
+                  bordered={false}
+                  closable={closable}
+                  onClose={onClose}
+                  onClick={() => moNhanh('ky-nang', String(value))}
+                  style={{ marginInlineEnd: 4, cursor: 'pointer' }}
+                  title="Bấm để sửa"
+                >
+                  {label}
+                </Tag>
+              )}
             />
           </Form.Item>
 
-          <Form.Item name="maKinhNghiems" label="Kinh nghiệm đính kèm">
+          <Form.Item
+            name="maKinhNghiems"
+            label={
+              <Space size={4}>
+                <span>Kinh nghiệm đính kèm</span>
+                <Button type="link" size="small" icon={<PlusOutlined />} style={{ padding: 0 }} onClick={() => moNhanh('kinh-nghiem')}>
+                  Thêm
+                </Button>
+              </Space>
+            }
+          >
             <Select
               mode="multiple"
               allowClear
-              placeholder={kinhNghiems.length ? 'Chọn kinh nghiệm đã khai' : 'Bạn chưa khai kinh nghiệm nào'}
+              placeholder={kinhNghiems.length ? 'Chọn kinh nghiệm (bấm vào thẻ để sửa)' : 'Bạn chưa khai kinh nghiệm nào — bấm Thêm'}
               options={kinhNghiems.map((item) => ({
                 value: item.maKinhNghiem,
                 label: [item.viTriLamViec, item.tenCongTy].filter(Boolean).join(' — ') || item.maKinhNghiem,
               }))}
+              tagRender={({ label, value, closable, onClose }) => (
+                <Tag
+                  color="green"
+                  bordered={false}
+                  closable={closable}
+                  onClose={onClose}
+                  onClick={() => moNhanh('kinh-nghiem', String(value))}
+                  style={{ marginInlineEnd: 4, cursor: 'pointer' }}
+                  title="Bấm để sửa"
+                >
+                  {label}
+                </Tag>
+              )}
             />
           </Form.Item>
 
-          <Form.Item name="maChungChis" label="Chứng chỉ đính kèm">
+          <Form.Item
+            name="maChungChis"
+            label={
+              <Space size={4}>
+                <span>Chứng chỉ đính kèm</span>
+                <Button type="link" size="small" icon={<PlusOutlined />} style={{ padding: 0 }} onClick={() => moNhanh('chung-chi')}>
+                  Thêm
+                </Button>
+              </Space>
+            }
+          >
             <Select
               mode="multiple"
               allowClear
-              placeholder={chungChis.length ? 'Chọn chứng chỉ đã khai' : 'Bạn chưa khai chứng chỉ nào'}
+              placeholder={chungChis.length ? 'Chọn chứng chỉ (bấm vào thẻ để sửa)' : 'Bạn chưa khai chứng chỉ nào — bấm Thêm'}
               options={chungChis.map((item) => ({
                 value: item.maChungChi,
                 label: [item.tenChungChi, item.capDo].filter(Boolean).join(' · ') || item.maChungChi,
               }))}
+              tagRender={({ label, value, closable, onClose }) => (
+                <Tag
+                  color="gold"
+                  bordered={false}
+                  closable={closable}
+                  onClose={onClose}
+                  onClick={() => moNhanh('chung-chi', String(value))}
+                  style={{ marginInlineEnd: 4, cursor: 'pointer' }}
+                  title="Bấm để sửa"
+                >
+                  {label}
+                </Tag>
+              )}
             />
           </Form.Item>
 
@@ -373,10 +605,20 @@ export function HoSoCaNhanPage() {
             Lưu ý
           </Title>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            Kỹ năng, kinh nghiệm và chứng chỉ lấy từ mục Hồ sơ sinh viên. Muốn bổ sung thì cập nhật ở trang Hồ sơ sinh viên trước.
+            Kỹ năng, kinh nghiệm và chứng chỉ dùng chung với mục Hồ sơ sinh viên. Bấm “Thêm” hoặc bấm vào thẻ đã chọn để
+            thêm/sửa ngay tại đây.
           </Text>
         </Form>
       </Modal>
+
+      <CvMucModal
+        open={quickOpen}
+        loai={quickLoai}
+        editing={quickEditing}
+        danhMucKyNangs={danhMucKyNangs}
+        onCancel={() => setQuickOpen(false)}
+        onSaved={(loai, maMuc) => void mucDaLuu(loai, maMuc)}
+      />
     </div>
   )
 }

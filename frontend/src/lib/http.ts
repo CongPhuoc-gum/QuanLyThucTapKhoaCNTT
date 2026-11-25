@@ -133,12 +133,16 @@ export const http = {
     const response = await client.delete<ApiResponse<T>>(url, { params })
     return unwrap(response.data)
   },
-  /** Tải file (CSV) kèm token. */
-  async download(url: string, params?: Params): Promise<{ blob: Blob; fileName: string }> {
+  /** Tải file (CSV, PDF) kèm token. */
+  async download(
+    url: string,
+    params?: Params,
+    tenFileMacDinh = 'export.csv',
+  ): Promise<{ blob: Blob; fileName: string }> {
     const response = await client.get(url, { params, responseType: 'blob' })
     const disposition = String(response.headers['content-disposition'] ?? '')
     const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition)
-    const fileName = match ? decodeURIComponent(match[1]) : 'export.csv'
+    const fileName = match ? decodeURIComponent(match[1]) : tenFileMacDinh
     return { blob: response.data as Blob, fileName }
   },
 }

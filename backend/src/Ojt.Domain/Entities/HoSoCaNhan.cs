@@ -17,8 +17,23 @@ public class HoSoCaNhan : BaseEntity, IDeleteAuditable
     /// <summary>Thư giới thiệu gửi doanh nghiệp.</summary>
     public string? ThuGioiThieu { get; set; }
 
-    /// <summary>Đường dẫn file CV (PDF Drive/OneDrive...) — không upload nhị phân.</summary>
+    /// <summary>Đường dẫn file CV bên ngoài (Drive/OneDrive...) — giữ cho dữ liệu cũ.</summary>
     public string? UrlFileCv { get; set; }
+
+    /// <summary>Tên file PDF gốc do sinh viên tải lên.</summary>
+    public string? TenFileCv { get; set; }
+
+    /// <summary>MIME type của file CV đã tải lên (application/pdf).</summary>
+    public string? LoaiFileCv { get; set; }
+
+    /// <summary>Kích thước file CV (byte).</summary>
+    public int? KichThuocFileCv { get; set; }
+
+    /// <summary>
+    /// Nội dung file PDF (bytea). Không trả ra API; tải qua endpoint riêng
+    /// để không làm nặng danh sách hồ sơ.
+    /// </summary>
+    public byte[]? DuLieuFileCv { get; set; }
 
     /// <summary>Mảng JSON mã kỹ năng (ky_nang.ma_ky_nang) đính kèm hồ sơ.</summary>
     public string KyNangJson { get; set; } = "[]";

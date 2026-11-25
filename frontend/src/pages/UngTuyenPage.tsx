@@ -1,4 +1,4 @@
-import { CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -6,29 +6,36 @@ import {
   Card,
   Col,
   DatePicker,
+  Divider,
   Form,
   Input,
   Modal,
   Row,
   Select,
   Space,
+  Spin,
   Switch,
+  Tag,
+  Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { HINH_THUC_PHONG_VAN, TRANG_THAI_UNG_TUYEN, optionsOf } from '../constants/labels'
-import { formatDateTime, toIso } from '../lib/format'
+import { taiFileApi } from '../lib/download'
+import { formatDate, formatDateTime, toIso } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { HoSoUngTuyen } from '../types/models'
+import type { HoSoCaNhan, HoSoUngTuyen } from '../types/models'
+
+const { Paragraph, Text } = Typography
 
 interface MoiPvValues {
   ngayPhongVan: dayjs.Dayjs
@@ -74,6 +81,54 @@ export function UngTuyenPage() {
   const [pvForm] = Form.useForm<MoiPvValues>()
   const [resultForm] = Form.useForm<KetQuaValues>()
   const [mentorForm] = Form.useForm<GanMentorValues>()
+
+  const [cv, setCv] = useState<HoSoCaNhan | null>(null)
+  const [cvLoading, setCvLoading] = useState(false)
+  const [dangTaiCv, setDangTaiCv] = useState(false)
+
+  // Khi mở chi tiết, tải nội dung CV đầy đủ (kỹ năng/kinh nghiệm/chứng chỉ)
+  // để doanh nghiệp đọc ngay trên web, không phải mở link ngoài.
+  useEffect(() => {
+    const maHoSoCaNhan = detail?.maHoSoCaNhan
+    if (!maHoSoCaNhan) {
+      // oxlint-disable-next-line react/set-state-in-effect
+      setCv(null)
+      setCvLoading(false)
+      return
+    }
+
+    let huy = false
+    setCv(null)
+    setCvLoading(true)
+    http
+      .get<HoSoCaNhan>(`/ho-so-ca-nhan/${maHoSoCaNhan}`)
+      .then((data) => {
+        if (!huy) setCv(data)
+      })
+      .catch(() => {
+        if (!huy) setCv(null)
+      })
+      .finally(() => {
+        if (!huy) setCvLoading(false)
+      })
+
+    return () => {
+      huy = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail?.maHoSoCaNhan])
+
+  const taiCv = async (hoSo: { maHoSoCaNhan?: string | null; tenFileCv?: string | null }) => {
+    if (!hoSo.maHoSoCaNhan) return
+    setDangTaiCv(true)
+    try {
+      await taiFileApi(`/ho-so-ca-nhan/${hoSo.maHoSoCaNhan}/file-cv`, undefined, hoSo.tenFileCv ?? 'cv.pdf')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setDangTaiCv(false)
+    }
+  }
 
   // HR/CaHai của doanh nghiệp hoặc Giáo vụ/Admin được lọc hồ sơ, mời PV và gán mentor.
   const laHr =
@@ -327,30 +382,123 @@ export function UngTuyenPage() {
         <DataTable list={list} columns={columns} rowKey="maHoSo" scrollX={1050} emptyText="Chưa có hồ sơ ứng tuyển" />
       </Card>
 
-      <Modal open={Boolean(detail)} title="Chi tiết hồ sơ ứng tuyển" onCancel={() => setDetail(null)} footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}>
+      <Modal
+        open={Boolean(detail)}
+        title="Chi tiết hồ sơ ứng tuyển"
+        width={720}
+        styles={{ body: { maxHeight: '65vh', overflowY: 'auto' } }}
+        onCancel={() => setDetail(null)}
+        footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}
+      >
         {detail ? (
-          <Space direction="vertical" size={6} style={{ width: '100%' }}>
+          <Space direction="vertical" size={8} style={{ width: '100%' }}>
             <div>
               <b>{detail.hoTenSinhVien}</b> — {detail.maSoSinhVien} ({detail.lop})
             </div>
             <div>Vị trí: {detail.tenViTri}</div>
             <div>Doanh nghiệp: {detail.tenDoanhNghiep}</div>
             <div>
-              Hồ sơ (CV): {detail.tieuDeHoSo ?? '—'}
-              {detail.viTriMongMuon ? ` · ${detail.viTriMongMuon}` : ''}
-              {detail.urlFileCv ? (
-                <>
-                  {' · '}
-                  <a href={detail.urlFileCv} target="_blank" rel="noreferrer">
-                    Xem file CV
-                  </a>
-                </>
-              ) : null}
-            </div>
-            <div>
               Trạng thái: <StatusTag map={TRANG_THAI_UNG_TUYEN} value={detail.trangThai} />
             </div>
             <div>Ngày nộp: {formatDateTime(detail.ngayNop)}</div>
+
+            <Divider style={{ margin: '4px 0' }}>Hồ sơ (CV)</Divider>
+            <div>
+              <b>{detail.tieuDeHoSo ?? 'Chưa gắn hồ sơ'}</b>
+              {detail.viTriMongMuon ? <Text type="secondary"> · {detail.viTriMongMuon}</Text> : null}
+            </div>
+
+            {cvLoading ? (
+              <Spin size="small" />
+            ) : cv ? (
+              <>
+                {cv.thuGioiThieu ? <Paragraph style={{ marginBottom: 0 }}>{cv.thuGioiThieu}</Paragraph> : null}
+
+                {cv.coFileCv ? (
+                  <Button size="small" icon={<DownloadOutlined />} loading={dangTaiCv} onClick={() => void taiCv(cv)}>
+                    Tải CV PDF{cv.tenFileCv ? `: ${cv.tenFileCv}` : ''}
+                  </Button>
+                ) : cv.urlFileCv ? (
+                  <a href={cv.urlFileCv} target="_blank" rel="noreferrer">
+                    Xem link CV cũ
+                  </a>
+                ) : (
+                  <Text type="secondary">CV chưa đính kèm file PDF.</Text>
+                )}
+
+                <div>
+                  <Text strong>Kỹ năng ({cv.kyNangs.length})</Text>
+                  {cv.kyNangs.length ? (
+                    <div style={{ marginTop: 4 }}>
+                      <Space size={[4, 4]} wrap>
+                        {cv.kyNangs.map((kn) => (
+                          <Tag key={kn.maKyNang} color="blue" bordered={false}>
+                            {kn.tenKyNang ?? kn.maDanhMucKyNang}
+                            {kn.mucDo ? ` · ${kn.mucDo}/10` : ''}
+                          </Tag>
+                        ))}
+                      </Space>
+                    </div>
+                  ) : (
+                    <div>
+                      <Text type="secondary">Chưa chọn kỹ năng</Text>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <Text strong>Kinh nghiệm ({cv.kinhNghiems.length})</Text>
+                  {cv.kinhNghiems.length ? (
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                      {cv.kinhNghiems.map((item) => (
+                        <li key={item.maKinhNghiem}>
+                          <b>{item.viTriLamViec || 'Kinh nghiệm'}</b> — {item.tenCongTy || '—'}
+                          {item.tuNgay
+                            ? ` (${formatDate(item.tuNgay)}${item.denNgay ? ` → ${formatDate(item.denNgay)}` : ''})`
+                            : ''}
+                          {item.moTaCongViec ? <div className="ojt-muted">{item.moTaCongViec}</div> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div>
+                      <Text type="secondary">Chưa chọn kinh nghiệm</Text>
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <Text strong>Chứng chỉ ({cv.chungChis.length})</Text>
+                  {cv.chungChis.length ? (
+                    <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                      {cv.chungChis.map((item) => (
+                        <li key={item.maChungChi}>
+                          {item.tenChungChi || 'Chứng chỉ'} {item.capDo ? `· ${item.capDo}` : ''}{' '}
+                          {item.soDiem ? `· ${item.soDiem} điểm` : ''}
+                          {item.noiCap ? <span className="ojt-muted"> · {item.noiCap}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div>
+                      <Text type="secondary">Chưa chọn chứng chỉ</Text>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : detail.coFileCv ? (
+              <Button size="small" icon={<DownloadOutlined />} loading={dangTaiCv} onClick={() => void taiCv(detail)}>
+                Tải CV PDF{detail.tenFileCv ? `: ${detail.tenFileCv}` : ''}
+              </Button>
+            ) : detail.urlFileCv ? (
+              <a href={detail.urlFileCv} target="_blank" rel="noreferrer">
+                Xem link CV cũ
+              </a>
+            ) : (
+              <Text type="secondary">Hồ sơ ứng tuyển này chưa có nội dung CV.</Text>
+            )}
+
+            <Divider style={{ margin: '4px 0' }}>Xử lý ứng tuyển</Divider>
             <div>
               Mentor phụ trách: {detail.tenMentor ?? '—'}
               {detail.ngayGanMentor ? ` · gán ${formatDateTime(detail.ngayGanMentor)}` : ''}

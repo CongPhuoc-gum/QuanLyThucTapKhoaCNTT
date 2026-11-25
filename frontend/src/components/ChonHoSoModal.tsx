@@ -103,15 +103,26 @@ export function ChonHoSoModal({ open, submitting, onCancel, onChon }: Props) {
                     <FileTextOutlined /> {hoSo.kyNangs.length} kỹ năng · {hoSo.kinhNghiems.length} kinh nghiệm ·{' '}
                     {hoSo.chungChis.length} chứng chỉ · cập nhật {formatDateTime(hoSo.ngaySua ?? hoSo.ngayTao)}
                   </div>
-                  {hoSo.kyNangs.length ? (
-                    <Space size={[4, 4]} wrap style={{ marginTop: 6 }}>
-                      {hoSo.kyNangs.slice(0, 6).map((kn) => (
-                        <Tag key={kn.maKyNang} bordered={false}>
-                          {kn.tenKyNang ?? kn.maDanhMucKyNang}
-                        </Tag>
-                      ))}
-                    </Space>
-                  ) : null}
+                  <Space size={[4, 4]} wrap style={{ marginTop: 6 }}>
+                    {hoSo.coFileCv ? (
+                      <Tag color="green" bordered={false}>
+                        PDF: {hoSo.tenFileCv ?? 'cv.pdf'}
+                      </Tag>
+                    ) : hoSo.urlFileCv ? (
+                      <Tag color="blue" bordered={false}>
+                        Link CV cũ
+                      </Tag>
+                    ) : (
+                      <Tag color="orange" bordered={false}>
+                        Chưa có file CV
+                      </Tag>
+                    )}
+                    {hoSo.kyNangs.slice(0, 6).map((kn) => (
+                      <Tag key={kn.maKyNang} bordered={false}>
+                        {kn.tenKyNang ?? kn.maDanhMucKyNang}
+                      </Tag>
+                    ))}
+                  </Space>
                 </div>
               </Radio>
             ))}

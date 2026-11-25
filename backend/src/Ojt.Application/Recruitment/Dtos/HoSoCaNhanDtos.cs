@@ -47,7 +47,13 @@ public class HoSoCaNhanResponse
     public string TieuDe { get; set; } = string.Empty;
     public string? ViTriMongMuon { get; set; }
     public string? ThuGioiThieu { get; set; }
+
+    /// <summary>Link CV bên ngoài (dữ liệu cũ); ưu tiên file PDF tải lên.</summary>
     public string? UrlFileCv { get; set; }
+
+    public bool CoFileCv { get; set; }
+    public string? TenFileCv { get; set; }
+    public int? KichThuocFileCv { get; set; }
 
     public List<KyNangResponse> KyNangs { get; set; } = new();
     public List<KinhNghiemResponse> KinhNghiems { get; set; } = new();
@@ -55,6 +61,14 @@ public class HoSoCaNhanResponse
 
     public DateTime NgayTao { get; set; }
     public DateTime? NgaySua { get; set; }
+}
+
+/// <summary>Nội dung file CV trả về cho endpoint tải file.</summary>
+public class FileCvResult
+{
+    public byte[] DuLieu { get; set; } = Array.Empty<byte>();
+    public string TenFile { get; set; } = "cv.pdf";
+    public string LoaiFile { get; set; } = "application/pdf";
 }
 
 /// <summary>Giảng viên/giáo vụ thêm hồ sơ sinh viên vào bài tuyển dụng.</summary>

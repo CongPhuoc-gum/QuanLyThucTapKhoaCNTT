@@ -267,4 +267,110 @@ public class HoSoCaNhanServiceTests
 
         Assert.Equal(403, ex.StatusCode);
     }
+
+    private static byte[] PdfBytes(string noiDung = "Noi dung CV")
+        => new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D }
+            .Concat(System.Text.Encoding.UTF8.GetBytes(noiDung))
+            .ToArray();
+
+    [Fact]
+    public async Task TaiFileCv_HappyPath_LuuFileVaTraMetadata()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var hoSo = await service.TaoAsync(Request(c));
+        var file = PdfBytes();
+
+        var kq = await service.TaiFileCvAsync(hoSo.MaHoSoCaNhan, "CV-Backend.pdf", "application/pdf", file);
+
+        Assert.True(kq.CoFileCv);
+        Assert.Equal("CV-Backend.pdf", kq.TenFileCv);
+        Assert.Equal(file.Length, kq.KichThuocFileCv);
+
+        var trongDb = await c.Db.HoSoCaNhans.AsNoTracking()
+            .FirstAsync(h => h.Id == hoSo.MaHoSoCaNhan);
+        Assert.Equal(file, trongDb.DuLieuFileCv);
+
+        var taiVe = await service.LayFileCvAsync(hoSo.MaHoSoCaNhan);
+        Assert.Equal(file, taiVe.DuLieu);
+        Assert.Equal("CV-Backend.pdf", taiVe.TenFile);
+    }
+
+    [Fact]
+    public async Task TaiFileCv_KhongPhaiPdf_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var hoSo = await service.TaoAsync(Request(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            service.TaiFileCvAsync(hoSo.MaHoSoCaNhan, "cv.pdf", "application/pdf", new byte[] { 1, 2, 3 }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaiFileCv_Qua5Mb_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var hoSo = await service.TaoAsync(Request(c));
+        var quaLon = new byte[5 * 1024 * 1024 + 1];
+        PdfBytes().CopyTo(quaLon, 0);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            service.TaiFileCvAsync(hoSo.MaHoSoCaNhan, "cv.pdf", "application/pdf", quaLon));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task LayFileCv_SinhVienKhac_Tra404()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var hoSo = await service.TaoAsync(Request(c));
+        await service.TaiFileCvAsync(hoSo.MaHoSoCaNhan, "cv.pdf", "application/pdf", PdfBytes());
+
+        var nguoiDungKhac = new NguoiDung
+        {
+            HoTen = "Sinh viên khác",
+            Email = "sv002@sv.ute.udn.vn",
+            VaiTro = VaiTro.SinhVien,
+            TrangThai = TrangThaiNguoiDung.HoatDong
+        };
+        c.Db.NguoiDungs.Add(nguoiDungKhac);
+
+        var svKhac = new SinhVien
+        {
+            MaNguoiDung = nguoiDungKhac.Id,
+            MaSoSinhVien = "SV0002",
+            NguoiDung = nguoiDungKhac
+        };
+        c.Db.SinhViens.Add(svKhac);
+        await c.Db.SaveChangesAsync();
+
+        var serviceKhac = TaoService(c, new FakeCurrentUser { MaNguoiDung = nguoiDungKhac.Id, VaiTro = VaiTro.SinhVien });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => serviceKhac.LayFileCvAsync(hoSo.MaHoSoCaNhan));
+
+        Assert.Equal(404, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task XoaFileCv_XoaThanhCong()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var hoSo = await service.TaoAsync(Request(c));
+        await service.TaiFileCvAsync(hoSo.MaHoSoCaNhan, "cv.pdf", "application/pdf", PdfBytes());
+
+        await service.XoaFileCvAsync(hoSo.MaHoSoCaNhan);
+
+        var trongDb = await c.Db.HoSoCaNhans.AsNoTracking()
+            .FirstAsync(h => h.Id == hoSo.MaHoSoCaNhan);
+        Assert.Null(trongDb.DuLieuFileCv);
+        Assert.Null(trongDb.TenFileCv);
+        Assert.Null(trongDb.KichThuocFileCv);
+    }
 }

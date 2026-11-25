@@ -59,9 +59,28 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             throw AppException.Forbidden("Bạn không có quyền xem hồ sơ cá nhân của sinh viên.");
         }
 
+        // Không kéo cột bytea du_lieu_file_cv khi liệt kê để danh sách nhẹ;
+        // file PDF chỉ tải qua endpoint riêng.
         var items = await _db.HoSoCaNhans.AsNoTracking()
             .Where(h => h.MaSinhVien == maSinhVien)
             .OrderByDescending(h => h.NgayTao)
+            .Select(h => new HoSoCaNhan
+            {
+                Id = h.Id,
+                MaSinhVien = h.MaSinhVien,
+                TieuDe = h.TieuDe,
+                ViTriMongMuon = h.ViTriMongMuon,
+                ThuGioiThieu = h.ThuGioiThieu,
+                UrlFileCv = h.UrlFileCv,
+                TenFileCv = h.TenFileCv,
+                LoaiFileCv = h.LoaiFileCv,
+                KichThuocFileCv = h.KichThuocFileCv,
+                KyNangJson = h.KyNangJson,
+                KinhNghiemJson = h.KinhNghiemJson,
+                ChungChiJson = h.ChungChiJson,
+                NgayTao = h.NgayTao,
+                NgaySua = h.NgaySua
+            })
             .ToListAsync(cancellationToken);
 
         var ketQua = new List<HoSoCaNhanResponse>(items.Count);
@@ -73,8 +92,27 @@ public class HoSoCaNhanService : IHoSoCaNhanService
 
     public async Task<HoSoCaNhanResponse> ChiTietAsync(string maHoSoCaNhan, CancellationToken cancellationToken = default)
     {
+        // Không kéo cột bytea du_lieu_file_cv; file PDF tải qua endpoint riêng.
         var hoSo = await _db.HoSoCaNhans.AsNoTracking()
-            .FirstOrDefaultAsync(h => h.Id == maHoSoCaNhan, cancellationToken)
+            .Where(h => h.Id == maHoSoCaNhan)
+            .Select(h => new HoSoCaNhan
+            {
+                Id = h.Id,
+                MaSinhVien = h.MaSinhVien,
+                TieuDe = h.TieuDe,
+                ViTriMongMuon = h.ViTriMongMuon,
+                ThuGioiThieu = h.ThuGioiThieu,
+                UrlFileCv = h.UrlFileCv,
+                TenFileCv = h.TenFileCv,
+                LoaiFileCv = h.LoaiFileCv,
+                KichThuocFileCv = h.KichThuocFileCv,
+                KyNangJson = h.KyNangJson,
+                KinhNghiemJson = h.KinhNghiemJson,
+                ChungChiJson = h.ChungChiJson,
+                NgayTao = h.NgayTao,
+                NgaySua = h.NgaySua
+            })
+            .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
 
         await KiemTraQuyenXemAsync(hoSo, cancellationToken);
@@ -140,7 +178,9 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         hoSo.TieuDe = request.TieuDe.Trim();
         hoSo.ViTriMongMuon = Chuoi(request.ViTriMongMuon);
         hoSo.ThuGioiThieu = Chuoi(request.ThuGioiThieu);
-        hoSo.UrlFileCv = Chuoi(request.UrlFileCv);
+        // null = giữ link cũ (dữ liệu cũ); chuỗi rỗng = bỏ link.
+        if (request.UrlFileCv is not null)
+            hoSo.UrlFileCv = Chuoi(request.UrlFileCv);
         hoSo.KyNangJson = JsonSerializer.Serialize(request.MaKyNangs.Distinct());
         hoSo.KinhNghiemJson = JsonSerializer.Serialize(request.MaKinhNghiems.Distinct());
         hoSo.ChungChiJson = JsonSerializer.Serialize(request.MaChungChis.Distinct());
@@ -189,6 +229,126 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             HanhDong.Xoa, TenBang.HoSoCaNhan, hoSo.Id,
             moTa: $"Xóa hồ sơ cá nhân “{hoSo.TieuDe}”",
             giaTriCu: new { hoSo.TieuDe },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
+    private const int KichThuocFileCvToiDa = 5 * 1024 * 1024;
+
+    /// <summary>Magic bytes của PDF: "%PDF-".</summary>
+    private static readonly byte[] PdfMagic = { 0x25, 0x50, 0x44, 0x46, 0x2D };
+
+    public async Task<HoSoCaNhanResponse> TaiFileCvAsync(
+        string maHoSoCaNhan,
+        string tenFile,
+        string? loaiFile,
+        byte[] duLieu,
+        CancellationToken cancellationToken = default)
+    {
+        if (!LaSinhVien)
+            throw AppException.Forbidden("Chỉ sinh viên được tải file CV cho hồ sơ của mình.");
+
+        var sv = await LaySinhVienCuaToiAsync(cancellationToken)
+            ?? throw AppException.Forbidden("Tài khoản chưa có hồ sơ sinh viên.");
+
+        var hoSo = await _db.HoSoCaNhans
+            .FirstOrDefaultAsync(h => h.Id == maHoSoCaNhan, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
+
+        if (hoSo.MaSinhVien != sv.Id)
+            throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
+
+        var ten = Path.GetFileName((tenFile ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(ten))
+            ten = "cv.pdf";
+
+        var loi = new Dictionary<string, string[]>();
+        if (!ten.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+            loi["file"] = new[] { "Chỉ chấp nhận file PDF (.pdf)." };
+        else if (duLieu.Length == 0)
+            loi["file"] = new[] { "File CV rỗng." };
+        else if (duLieu.Length > KichThuocFileCvToiDa)
+            loi["file"] = new[] { "File CV tối đa 5 MB." };
+        else if (duLieu.Length < PdfMagic.Length || !duLieu.AsSpan(0, PdfMagic.Length).SequenceEqual(PdfMagic))
+            loi["file"] = new[] { "Nội dung file không phải PDF hợp lệ." };
+
+        if (loi.Count > 0)
+            throw new AppException("File CV không hợp lệ.", 422, loi);
+
+        var truoc = new { hoSo.TenFileCv, hoSo.KichThuocFileCv };
+
+        hoSo.TenFileCv = ten;
+        hoSo.LoaiFileCv = string.IsNullOrWhiteSpace(loaiFile) ? "application/pdf" : loaiFile.Trim();
+        hoSo.KichThuocFileCv = duLieu.Length;
+        hoSo.DuLieuFileCv = duLieu;
+        hoSo.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.HoSoCaNhan, hoSo.Id,
+            moTa: $"Tải file CV PDF “{ten}”",
+            giaTriCu: truoc,
+            giaTriMoi: new { hoSo.TenFileCv, hoSo.KichThuocFileCv },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await MapAsync(hoSo, cancellationToken);
+    }
+
+    public async Task<FileCvResult> LayFileCvAsync(string maHoSoCaNhan, CancellationToken cancellationToken = default)
+    {
+        var hoSo = await _db.HoSoCaNhans.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.Id == maHoSoCaNhan, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
+
+        await KiemTraQuyenXemAsync(hoSo, cancellationToken);
+
+        if (hoSo.DuLieuFileCv is not { Length: > 0 })
+            throw AppException.NotFound("Hồ sơ chưa có file CV đính kèm.");
+
+        return new FileCvResult
+        {
+            DuLieu = hoSo.DuLieuFileCv,
+            TenFile = string.IsNullOrWhiteSpace(hoSo.TenFileCv) ? "cv.pdf" : hoSo.TenFileCv,
+            LoaiFile = string.IsNullOrWhiteSpace(hoSo.LoaiFileCv) ? "application/pdf" : hoSo.LoaiFileCv
+        };
+    }
+
+    public async Task XoaFileCvAsync(string maHoSoCaNhan, CancellationToken cancellationToken = default)
+    {
+        if (!LaSinhVien)
+            throw AppException.Forbidden("Chỉ sinh viên được xóa file CV của hồ sơ mình.");
+
+        var sv = await LaySinhVienCuaToiAsync(cancellationToken)
+            ?? throw AppException.Forbidden("Tài khoản chưa có hồ sơ sinh viên.");
+
+        var hoSo = await _db.HoSoCaNhans
+            .FirstOrDefaultAsync(h => h.Id == maHoSoCaNhan, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
+
+        if (hoSo.MaSinhVien != sv.Id)
+            throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
+
+        if (hoSo.DuLieuFileCv is null)
+            throw AppException.NotFound("Hồ sơ chưa có file CV đính kèm.");
+
+        var truoc = new { hoSo.TenFileCv, hoSo.KichThuocFileCv };
+
+        hoSo.TenFileCv = null;
+        hoSo.LoaiFileCv = null;
+        hoSo.KichThuocFileCv = null;
+        hoSo.DuLieuFileCv = null;
+        hoSo.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.HoSoCaNhan, hoSo.Id,
+            moTa: "Xóa file CV đính kèm",
+            giaTriCu: truoc,
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -385,6 +545,9 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             ViTriMongMuon = hoSo.ViTriMongMuon,
             ThuGioiThieu = hoSo.ThuGioiThieu,
             UrlFileCv = hoSo.UrlFileCv,
+            CoFileCv = hoSo.TenFileCv is not null || hoSo.DuLieuFileCv is { Length: > 0 },
+            TenFileCv = hoSo.TenFileCv,
+            KichThuocFileCv = hoSo.KichThuocFileCv,
             KyNangs = kyNangs,
             KinhNghiems = kinhNghiems,
             ChungChis = chungChis,

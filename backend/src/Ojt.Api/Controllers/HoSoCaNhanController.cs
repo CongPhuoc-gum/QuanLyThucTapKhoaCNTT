@@ -82,6 +82,54 @@ public class HoSoCaNhanController : ControllerBase
         return Ok(ApiResponse<object>.Ok(null!, "Đã xóa hồ sơ.", TraceId));
     }
 
+    /// <summary>Sinh viên tải file CV PDF (tối đa 5 MB) cho hồ sơ của mình.</summary>
+    [HttpPost("{maHoSoCaNhan}/file-cv")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<HoSoCaNhanResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> TaiFileCv(
+        string maHoSoCaNhan,
+        IFormFile? file,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = new MemoryStream();
+        if (file is not null)
+            await file.CopyToAsync(stream, cancellationToken);
+
+        var data = await _service.TaiFileCvAsync(
+            maHoSoCaNhan,
+            file?.FileName ?? string.Empty,
+            file?.ContentType,
+            stream.ToArray(),
+            cancellationToken);
+
+        return Ok(ApiResponse<HoSoCaNhanResponse>.Ok(data, "Đã tải file CV.", TraceId));
+    }
+
+    /// <summary>Tải nội dung file CV PDF (chủ hồ sơ, GV/GV, doanh nghiệp có quyền xem).</summary>
+    [HttpGet("{maHoSoCaNhan}/file-cv")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TaiXuongFileCv(string maHoSoCaNhan, CancellationToken cancellationToken)
+    {
+        var file = await _service.LayFileCvAsync(maHoSoCaNhan, cancellationToken);
+        return File(file.DuLieu, file.LoaiFile, file.TenFile);
+    }
+
+    /// <summary>Sinh viên xóa file CV PDF khỏi hồ sơ của mình.</summary>
+    [HttpDelete("{maHoSoCaNhan}/file-cv")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> XoaFileCv(string maHoSoCaNhan, CancellationToken cancellationToken)
+    {
+        await _service.XoaFileCvAsync(maHoSoCaNhan, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã xóa file CV.", TraceId));
+    }
+
     /// <summary>Giảng viên/giáo vụ tìm sinh viên để thêm vào bài tuyển dụng.</summary>
     [HttpGet("sinh-vien")]
     [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin}")]
