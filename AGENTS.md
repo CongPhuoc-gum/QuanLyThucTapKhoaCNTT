@@ -133,14 +133,14 @@ src/
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
-- Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Script cần tắt `phai_doi_mat_khau` cho các tài khoản nghiệp vụ (trừ admin) trước khi chạy.
+- Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Seed đặt `phai_doi_mat_khau = FALSE` cho mọi tài khoản nên chạy demo trực tiếp.
 
 ## 7. Auth & phân quyền
 
 - Đăng nhập: email + mật khẩu (hash BCrypt), JWT access 30' + refresh 7 ngày.
-- Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau` (cho phép thêm `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`).
+- Tài khoản mới/import mặc định `phai_doi_mat_khau = false` (đăng nhập ngay bằng mật khẩu mặc định, tự đổi sau). Nếu cờ = true, middleware chặn mọi API trừ `/auth/doi-mat-khau` (cho phép thêm `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`).
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): quá hạn **chỉ cảnh báo, KHÔNG khoá tài khoản**. Response `login`/`refresh`/`/auth/me` trả `hanDoiMatKhau`, `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao`. Ngày hạn tính theo múi giờ Việt Nam từ `ngay_cap_tai_khoan` (thiếu thì lấy `ngay_tao`).
-- Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Abc123456@`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
+- Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Abc123456@`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng. Tài khoản mới **không** bị bắt đổi mật khẩu lần đầu (dùng ngay, tự đổi sau); cơ chế cờ `phai_doi_mat_khau` + hạn 7 ngày vẫn giữ cho trường hợp cờ được bật.
 - **Đặt lại mật khẩu**: `POST /api/v1/nguoi-dung/{id}/dat-lai-mat-khau` (Admin/Giáo vụ) trả tài khoản về `Auth:DefaultPassword`, tắt `phai_doi_mat_khau`, ghi audit; nút **Đặt lại mật khẩu** trong màn hình Tài khoản.
 - Sai ≥5 lần: khóa 15 phút lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s; Redis tắt → in-memory); ≥10 lần: `trang_thai = TamKhoa`.
 - 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
@@ -186,7 +186,7 @@ src/
 ## 12. Quyết định nghiệp vụ đã chốt
 
 1. **Điểm**: doanh nghiệp chấm điểm quá trình (chỉ là **đề xuất**), **giảng viên quyết định** điểm tổng kết. Trọng số 30/70 (DN/GV trong `dot_ojt`) chỉ là giá trị **mặc định**; GV được sửa/ghi đè `diem_tong_ket` và phải ghi lý do.
-2. **Mật khẩu ban đầu**: giống nhau cho mọi tài khoản (`Abc123456@`), không sinh ngẫu nhiên theo email.
+2. **Mật khẩu ban đầu**: giống nhau cho mọi tài khoản (`Abc123456@`), không sinh ngẫu nhiên theo email; **không bắt đổi lần đầu** (đăng nhập ngay, tự đổi sau), có nút **Đặt lại mật khẩu** về mặc định.
 3. Mentor không duyệt nhật ký > 7 ngày → **giảng viên duyệt thay** (`la_duyet_thay`, `ly_do_duyet_thay`).
 4. DN ngoài: duyệt tờ trình thì **tự tạo `doanh_nghiep`** từ thông tin tờ trình (bắt buộc MST); chưa tạo tài khoản đăng nhập cho DN ngoài.
 5. Rút/ngừng thực tập: **đã có** (P3.1, trạng thái `Rut` + bắt buộc `ly_do_nghi`).

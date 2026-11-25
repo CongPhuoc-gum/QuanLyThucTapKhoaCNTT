@@ -506,7 +506,8 @@ public class UserService : IUserService
             Email = email,
             VaiTro = request.VaiTro,
             MatKhauHash = matKhauHash,
-            PhaiDoiMatKhau = true,
+            // Demo: dùng ngay mật khẩu mặc định, người dùng tự đổi trong "Tài khoản của tôi".
+            PhaiDoiMatKhau = false,
             SoDienThoai = request.SoDienThoai,
             GioiTinh = request.GioiTinh,
             NgaySinh = request.NgaySinh,

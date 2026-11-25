@@ -12,7 +12,7 @@ interface ChangePasswordValues {
   xacNhanMatKhau: string
 }
 
-/** Đổi mật khẩu (bắt buộc ở lần đăng nhập đầu — P1.9: quá hạn chỉ cảnh báo). */
+/** Đổi mật khẩu (tự nguyện; nếu tài khoản bị đánh dấu bắt buộc thì P1.9 chỉ cảnh báo khi quá hạn). */
 export function DoiMatKhauPage() {
   const { user, mustChangePassword, logout } = useAuth()
   const { message } = AntdApp.useApp()

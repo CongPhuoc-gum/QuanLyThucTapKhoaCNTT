@@ -1102,7 +1102,7 @@ export function NguoiDungPage() {
                     ) : null}
                   </>
                 ) : (
-                  'Import hoàn tất. Người dùng dùng mật khẩu ban đầu chung và phải đổi ở lần đăng nhập đầu tiên.'
+                  'Import hoàn tất. Người dùng đăng nhập bằng mật khẩu ban đầu chung và có thể tự đổi trong mục Tài khoản của tôi.'
                 )
               }
             />

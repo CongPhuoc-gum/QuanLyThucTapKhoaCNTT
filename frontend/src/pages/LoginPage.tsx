@@ -85,7 +85,7 @@ export function LoginPage() {
         </Form>
 
         <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 16, marginBottom: 0 }}>
-          Lần đầu đăng nhập, hệ thống yêu cầu đổi mật khẩu. Sai mật khẩu 5 lần sẽ bị khóa tạm thời 15 phút.
+          Bạn có thể tự đổi mật khẩu trong mục Tài khoản của tôi sau khi đăng nhập. Sai mật khẩu 5 lần sẽ bị khóa tạm thời 15 phút.
         </Paragraph>
 
         {import.meta.env.DEV ? (

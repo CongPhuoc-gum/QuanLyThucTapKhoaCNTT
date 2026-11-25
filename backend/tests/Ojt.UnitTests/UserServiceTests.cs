@@ -31,14 +31,14 @@ public class UserServiceTests
     };
 
     [Fact]
-    public async Task TaoSinhVien_ThanhCong_TaoKemHoSoVaBatDoiMatKhau()
+    public async Task TaoSinhVien_ThanhCong_TaoKemHoSoVaMatKhauMacDinh()
     {
         await using var db = TestSupport.TaoDb();
         var service = TaoService(db);
 
         var ketQua = await service.TaoAsync(YeuCauSinhVien());
 
-        Assert.True(ketQua.PhaiDoiMatKhau);
+        Assert.False(ketQua.PhaiDoiMatKhau);
         Assert.Equal("Abc123456@", ketQua.MatKhauBanDau);
 
         var sinhVien = await db.SinhViens.FirstOrDefaultAsync(s => s.MaNguoiDung == ketQua.MaNguoiDung);

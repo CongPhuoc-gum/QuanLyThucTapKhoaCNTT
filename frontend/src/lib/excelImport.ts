@@ -609,7 +609,7 @@ export async function taiFileMauNguoiDung() {
     'Giáo vụ: bắt buộc có Mã số cán bộ (có thể bỏ trống khi import để hệ thống sinh mã tạm từ email). Nhân viên doanh nghiệp: bắt buộc có Doanh nghiệp (ghi đúng tên doanh nghiệp đã có trong hệ thống, hoặc mã doanh nghiệp).',
     'File có nhiều sheet danh sách (ví dụ sheet sinh viên và sheet giảng viên) đều được đọc nếu có đủ cột Họ tên, Email, Vai trò. Cột “Email Khoa công bố (@ute.udn.vn)” được ưu tiên hơn cột email chuyển đổi.',
     'Tài khoản đã tồn tại (trùng email) được giữ nguyên nếu chọn “Bỏ qua tài khoản đã tồn tại”; chỉ tài khoản mới được tạo.',
-    'Mật khẩu ban đầu dùng chung theo cấu hình hệ thống (mặc định Abc123456@); người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.',
+    'Mật khẩu ban đầu dùng chung theo cấu hình hệ thống (mặc định Abc123456@); người dùng đăng nhập được ngay và tự đổi mật khẩu trong mục Tài khoản của tôi.',
     `Tối đa ${SO_DONG_IMPORT_TOI_DA} dòng mỗi lần import. Dòng lỗi được báo lại chi tiết, các dòng hợp lệ vẫn được tạo.`,
   ]
   ghiChu.forEach((noiDung, index) => {
