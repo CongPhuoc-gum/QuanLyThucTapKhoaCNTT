@@ -91,8 +91,11 @@ vercel link          # tạo project mới, root = thư mục gốc repo
 vercel env add DATABASE_URL production
 vercel env add Jwt__Key production
 # ... thêm các biến còn lại
-vercel --prod
+vercel --prod --regions sin1
 ```
+
+`--regions sin1` đặt container API gần Neon (`ap-southeast-1`); để mặc định `iad1` thì
+import hàng trăm dòng và các request ghi sẽ chậm hơn nhiều.
 
 ## 3. Kiểm tra sau khi deploy
 
