@@ -91,7 +91,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**222 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**223 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -129,7 +129,7 @@ src/
 - Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
 - Bảng `nhan_vien_dn` có thêm cột `ma_nguoi_dung` (FK → `nguoi_dung`, unique partial) để nhân viên DN đăng nhập — đã có trong `schema.sql`.
 - **HR / Mentor trong doanh nghiệp** (`database/migrations/20261125_hr_mentor.sql`): `nhan_vien_dn.vai_tro_noi_bo` (`HR`/`Mentor`/`CaHai`, mặc định `CaHai`), `bai_tuyen_dung.ma_hr_phu_trach` (FK → `nhan_vien_dn`), `ho_so_ung_tuyen.ma_mentor` (FK → `nhan_vien_dn`) + `ngay_gan_mentor`. Chỉ mở rộng cột/FK, không thêm bảng (vẫn 34 bảng).
-- Seed có **9 tài khoản**: admin (`Admin@2026`), giáo vụ/GV/SV/mentor (mật khẩu riêng trong `seed.sql`), `hr01@gmail.com` (`Ojt@2026`, `vai_tro_noi_bo = HR`) và 3 vai trò lãnh đạo chỉ xem (`Ojt@2026`).
+- Seed có **9 tài khoản**, tất cả dùng mật khẩu mặc định `Abc123456@` (admin, giáo vụ, GV, SV, mentor, `hr01@gmail.com` với `vai_tro_noi_bo = HR`, 3 vai trò lãnh đạo chỉ xem).
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
@@ -140,7 +140,8 @@ src/
 - Đăng nhập: email + mật khẩu (hash BCrypt), JWT access 30' + refresh 7 ngày.
 - Lần đầu đăng nhập: `phai_doi_mat_khau = true`, chặn mọi API trừ `/auth/doi-mat-khau` (cho phép thêm `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`).
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): quá hạn **chỉ cảnh báo, KHÔNG khoá tài khoản**. Response `login`/`refresh`/`/auth/me` trả `hanDoiMatKhau`, `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao`. Ngày hạn tính theo múi giờ Việt Nam từ `ngay_cap_tai_khoan` (thiếu thì lấy `ngay_tao`).
-- Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Ojt@2026`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
+- Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Abc123456@`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
+- **Đặt lại mật khẩu**: `POST /api/v1/nguoi-dung/{id}/dat-lai-mat-khau` (Admin/Giáo vụ) trả tài khoản về `Auth:DefaultPassword`, tắt `phai_doi_mat_khau`, ghi audit; nút **Đặt lại mật khẩu** trong màn hình Tài khoản.
 - Sai ≥5 lần: khóa 15 phút lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s; Redis tắt → in-memory); ≥10 lần: `trang_thai = TamKhoa`.
 - 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
 - Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn` **hoặc email gốc `@ute.udn.vn`** (dùng đúng email Khoa công bố khi import), DN mail cá nhân cũng được (không giới hạn domain).
@@ -185,7 +186,7 @@ src/
 ## 12. Quyết định nghiệp vụ đã chốt
 
 1. **Điểm**: doanh nghiệp chấm điểm quá trình (chỉ là **đề xuất**), **giảng viên quyết định** điểm tổng kết. Trọng số 30/70 (DN/GV trong `dot_ojt`) chỉ là giá trị **mặc định**; GV được sửa/ghi đè `diem_tong_ket` và phải ghi lý do.
-2. **Mật khẩu ban đầu**: giống nhau cho mọi tài khoản (`Ojt@2026`), không sinh ngẫu nhiên theo email.
+2. **Mật khẩu ban đầu**: giống nhau cho mọi tài khoản (`Abc123456@`), không sinh ngẫu nhiên theo email.
 3. Mentor không duyệt nhật ký > 7 ngày → **giảng viên duyệt thay** (`la_duyet_thay`, `ly_do_duyet_thay`).
 4. DN ngoài: duyệt tờ trình thì **tự tạo `doanh_nghiep`** từ thông tin tờ trình (bắt buộc MST); chưa tạo tài khoản đăng nhập cho DN ngoài.
 5. Rút/ngừng thực tập: **đã có** (P3.1, trạng thái `Rut` + bắt buộc `ly_do_nghi`).

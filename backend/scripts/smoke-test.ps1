@@ -48,15 +48,15 @@ $ApiProject = Join-Path $RepoRoot 'backend\src\Ojt.Api'
 $EmailGvTest = 'gvtest@gv.ute.udn.vn'
 $EmailLockTest = 'svlock@sv.ute.udn.vn'
 $EmailGhost = 'ghost-' + (Get-Random -Maximum 99999) + '@sv.ute.udn.vn'
-$MkGvTest = 'Ojt@2026'
+$MkGvTest = 'Abc123456@'
 $MkGvMoi = 'GvTest@2026'
 
 # Dữ liệu test P2 (đợt + tài khoản DN/SV riêng, dọn sau khi chạy)
 $EmailDnTest = 'dnp2@gmail.com'
-$MkDnTest = 'Ojt@2026'
+$MkDnTest = 'Abc123456@'
 $MkDnMoi = 'Mentor@2026'
 $EmailSvP2 = 'svp2@sv.ute.udn.vn'
-$MkSvP2 = 'Ojt@2026'
+$MkSvP2 = 'Abc123456@'
 $MkSvP2Moi = 'SinhVienP2@2026'
 $MaDoanhNghiepSeed = 'eeeeeeee-0000-0000-0000-000000000001'
 $MaDotSeed = 'ffffffff-0000-0000-0000-000000000001'
@@ -351,12 +351,12 @@ try {
     # -----------------------------------------------------------------------
     Write-Section '1. Dang nhap (P1.1)'
 
-    $admin = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'admin@ute.udn.vn'; matKhau = 'Admin@2026' }
+    $admin = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'admin@ute.udn.vn'; matKhau = 'Abc123456@' }
     Test-Case -Name 'Dang nhap admin' -Expected 200 -Actual $admin.Status
     Test-Case -Name 'Admin khong phai doi mat khau' -Expected $false -Actual $admin.Content.data.phaiDoiMatKhau
     $adminToken = $admin.Content.data.accessToken
 
-    $sv = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'sv001@sv.ute.udn.vn'; matKhau = 'SinhVien@2026' }
+    $sv = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'sv001@sv.ute.udn.vn'; matKhau = 'Abc123456@' }
     Test-Case -Name 'Dang nhap sinh vien' -Expected 200 -Actual $sv.Status
     Test-Case -Name 'SV dung vai tro' -Expected 'SinhVien' -Actual $sv.Content.data.vaiTro
     $svToken = $sv.Content.data.accessToken
@@ -632,7 +632,7 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     $saiLan6 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLockTest; matKhau = 'sai-mat-khau' }
     Test-Case -Name 'Sai lan 6 van bi khoa -> 423' -Expected 423 -Actual $saiLan6.Status
 
-    $dungMatKhauVanKhoa = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLockTest; matKhau = 'Ojt@2026' }
+    $dungMatKhauVanKhoa = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLockTest; matKhau = 'Abc123456@' }
     Test-Case -Name 'Dung mat khau nhung dang bi khoa tam -> 423' -Expected 423 -Actual $dungMatKhauVanKhoa.Status
 
     $ghostSai = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGhost; matKhau = 'sai-mat-khau' }
@@ -942,9 +942,9 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     }
     Test-Case -Name 'P3: tao tai khoan giang vien P3' -Expected 201 -Actual $taoGvP3.Status
 
-    $gvP3Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP3; matKhau = 'Ojt@2026' }
+    $gvP3Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP3; matKhau = 'Abc123456@' }
     $gvP3DoiMk = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP3Login1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiangVienP3@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'GiangVienP3@2026'
     }
     Test-Case -Name 'P3: GV P3 doi mat khau lan dau' -Expected 200 -Actual $gvP3DoiMk.Status
 
@@ -1137,9 +1137,9 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
         hoTen = 'Lanh Dao Test'; email = $EmailLdTest; vaiTro = 'LanhDaoKhoa'
     } | Out-Null
-    $ldLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLdTest; matKhau = 'Ojt@2026' }
+    $ldLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLdTest; matKhau = 'Abc123456@' }
     Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $ldLogin1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'LanhDaoTest@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'LanhDaoTest@2026'
     } | Out-Null
     $ldLogin2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailLdTest; matKhau = 'LanhDaoTest@2026' }
     $ldToken = $ldLogin2.Content.data.accessToken
@@ -1261,9 +1261,9 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     }
     Test-Case -Name 'P4: tao tai khoan giang vien P4' -Expected 201 -Actual $taoGvP4.Status
 
-    $gvP4Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP4; matKhau = 'Ojt@2026' }
+    $gvP4Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvP4; matKhau = 'Abc123456@' }
     $gvP4DoiMk = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP4Login1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiangVienP4@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'GiangVienP4@2026'
     }
     Test-Case -Name 'P4: GV P4 doi mat khau lan dau' -Expected 200 -Actual $gvP4DoiMk.Status
 
@@ -1768,10 +1768,10 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     Test-Case -Name 'P5: tao tai khoan giao vu' -Expected 201 -Actual $taoGvP5.Status
 
     $gvP5Login = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{
-        email = 'giaovup5@ute.udn.vn'; matKhau = 'Ojt@2026'
+        email = 'giaovup5@ute.udn.vn'; matKhau = 'Abc123456@'
     }
     $doiMkGvP5 = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $gvP5Login.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'GiaoVuP5@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'GiaoVuP5@2026'
     }
     Test-Case -Name 'P5: giao vu doi mat khau lan dau' -Expected 200 -Actual $doiMkGvP5.Status
 
@@ -1854,24 +1854,24 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     }
     Test-Case -Name 'HR/Mentor: loai nhan vien sai -> 422' -Expected 422 -Actual $taoVaiTroSai.Status
 
-    $hrLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'hrtest@gmail.com'; matKhau = 'Ojt@2026' }
+    $hrLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'hrtest@gmail.com'; matKhau = 'Abc123456@' }
     Test-Case -Name 'HR/Mentor: HR dang nhap' -Expected 200 -Actual $hrLogin1.Status
     Test-Case -Name 'HR/Mentor: login tra vaiTroNoiBo HR' -Expected 'HR' -Actual $hrLogin1.Content.data.vaiTroNoiBo
     Test-Truthy -Name 'HR/Mentor: login tra maNhanVien' -Actual ($hrLogin1.Content.data.maNhanVien)
     $maHrNv = $hrLogin1.Content.data.maNhanVien
     Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $hrLogin1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'HrTest@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'HrTest@2026'
     } | Out-Null
     $hrLogin2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'hrtest@gmail.com'; matKhau = 'HrTest@2026' }
     Test-Case -Name 'HR/Mentor: HR dang nhap lai' -Expected 200 -Actual $hrLogin2.Status
     $hrToken = $hrLogin2.Content.data.accessToken
 
-    $mentorLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'mentortest@gmail.com'; matKhau = 'Ojt@2026' }
+    $mentorLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'mentortest@gmail.com'; matKhau = 'Abc123456@' }
     Test-Case -Name 'HR/Mentor: Mentor dang nhap' -Expected 200 -Actual $mentorLogin1.Status
     Test-Case -Name 'HR/Mentor: login tra vaiTroNoiBo Mentor' -Expected 'Mentor' -Actual $mentorLogin1.Content.data.vaiTroNoiBo
     $maMentorNv = $mentorLogin1.Content.data.maNhanVien
     Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $mentorLogin1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'MentorTest@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'MentorTest@2026'
     } | Out-Null
     $mentorLogin2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'mentortest@gmail.com'; matKhau = 'MentorTest@2026' }
     Test-Case -Name 'HR/Mentor: Mentor dang nhap lai' -Expected 200 -Actual $mentorLogin2.Status
@@ -1907,9 +1907,9 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     }
     Test-Case -Name 'HR/Mentor: tao sinh vien P6' -Expected 201 -Actual $taoSvP6.Status
 
-    $svP6Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'svp6@sv.ute.udn.vn'; matKhau = 'Ojt@2026' }
+    $svP6Login1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'svp6@sv.ute.udn.vn'; matKhau = 'Abc123456@' }
     Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $svP6Login1.Content.data.accessToken -Body @{
-        matKhauCu = 'Ojt@2026'; matKhauMoi = 'SvP6@2026'
+        matKhauCu = 'Abc123456@'; matKhauMoi = 'SvP6@2026'
     } | Out-Null
     $svP6Login2 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'svp6@sv.ute.udn.vn'; matKhau = 'SvP6@2026' }
     Test-Case -Name 'HR/Mentor: SV P6 dang nhap' -Expected 200 -Actual $svP6Login2.Status

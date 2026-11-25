@@ -8,9 +8,10 @@ không cần bật máy cá nhân.
 - Web: **https://ojt-ute.vercel.app**
 - API: `https://ojt-ute.vercel.app/api/v1`
 - Database: Neon Postgres (Vercel Marketplace), project `ojt-ute`, resource `ojt-db`.
-- Tài khoản admin đã được đổi mật khẩu sau khi deploy (không ghi mật khẩu vào repo).
-- Các tài khoản demo còn lại giữ mật khẩu seed và đã tắt bắt buộc đổi mật khẩu lần đầu
-  để tiện demo 8 vai trò. **Không dùng link này cho dữ liệu thật.**
+- Mọi tài khoản demo (kể cả admin) dùng mật khẩu mặc định **`Abc123456@`** và không bị
+  bắt buộc đổi lần đầu, để tiện demo 8 vai trò; người dùng tự đổi trong **Tài khoản của tôi**.
+  Quản trị/giáo vụ có nút **Đặt lại mật khẩu** để trả một tài khoản về mặc định.
+  **Không dùng link này cho dữ liệu thật.**
 
 ## Kiến trúc
 

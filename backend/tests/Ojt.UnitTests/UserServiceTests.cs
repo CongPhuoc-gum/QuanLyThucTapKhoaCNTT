@@ -39,7 +39,7 @@ public class UserServiceTests
         var ketQua = await service.TaoAsync(YeuCauSinhVien());
 
         Assert.True(ketQua.PhaiDoiMatKhau);
-        Assert.Equal("Ojt@2026", ketQua.MatKhauBanDau);
+        Assert.Equal("Abc123456@", ketQua.MatKhauBanDau);
 
         var sinhVien = await db.SinhViens.FirstOrDefaultAsync(s => s.MaNguoiDung == ketQua.MaNguoiDung);
         Assert.NotNull(sinhVien);
@@ -47,11 +47,35 @@ public class UserServiceTests
 
         // Mật khẩu phải được hash, không lưu plaintext
         var nguoiDung = await db.NguoiDungs.FindAsync(ketQua.MaNguoiDung);
-        Assert.NotEqual("Ojt@2026", nguoiDung!.MatKhauHash);
-        Assert.True(BCrypt.Net.BCrypt.Verify("Ojt@2026", nguoiDung.MatKhauHash));
+        Assert.NotEqual("Abc123456@", nguoiDung!.MatKhauHash);
+        Assert.True(BCrypt.Net.BCrypt.Verify("Abc123456@", nguoiDung.MatKhauHash));
 
         // Có ghi audit log THEM
         Assert.True(await db.NhatKyHeThongs.AnyAsync(l => l.HanhDong == HanhDong.Them));
+    }
+
+    [Fact]
+    public async Task DatLaiMatKhau_VeMacDinh_TatBatDoiMatKhau()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+        var tao = await service.TaoAsync(YeuCauSinhVien());
+
+        var truoc = await db.NguoiDungs.FindAsync(tao.MaNguoiDung);
+        truoc!.MatKhauHash = BCrypt.Net.BCrypt.HashPassword("MatKhauKhac123@");
+        truoc.PhaiDoiMatKhau = true;
+        await db.SaveChangesAsync();
+
+        var ketQua = await service.DatLaiMatKhauAsync(tao.MaNguoiDung);
+
+        Assert.Equal("Abc123456@", ketQua.MatKhauBanDau);
+        Assert.False(ketQua.PhaiDoiMatKhau);
+
+        var sau = await db.NguoiDungs.FindAsync(tao.MaNguoiDung);
+        Assert.True(BCrypt.Net.BCrypt.Verify("Abc123456@", sau!.MatKhauHash));
+
+        var nhatKy = await db.NhatKyHeThongs.ToListAsync();
+        Assert.Contains(nhatKy, l => l.MoTa == "Đặt lại mật khẩu về mặc định" && l.TenBang == TenBang.NguoiDung);
     }
 
     [Fact]

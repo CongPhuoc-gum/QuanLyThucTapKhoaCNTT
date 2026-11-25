@@ -156,13 +156,13 @@ if ($Demo) {
 Show-Status
 
 Write-Host '=== Tai khoan mau ===' -ForegroundColor Cyan
-Write-Host '  admin@ute.udn.vn        / Admin@2026      (Admin)'
-Write-Host '  giaovu01@ute.udn.vn     / GiaoVu@2026     (Giao vu)'
-Write-Host '  gv001@gv.ute.udn.vn     / GiangVien@2026  (Giang vien)'
-Write-Host '  sv001@sv.ute.udn.vn     / SinhVien@2026   (Sinh vien)'
-Write-Host '  mentor01@gmail.com      / Mentor@2026     (Nhan vien DN - Mentor)'
-Write-Host '  hr01@gmail.com          / Ojt@2026        (Nhan vien DN - HR)'
-Write-Host '  lanhdaokhoa@ute.udn.vn  / Ojt@2026        (Lanh dao khoa - chi xem)'
+Write-Host '  admin@ute.udn.vn        / Abc123456@     (Admin)'
+Write-Host '  giaovu01@ute.udn.vn     / Abc123456@     (Giao vu)'
+Write-Host '  gv001@gv.ute.udn.vn     / Abc123456@     (Giang vien)'
+Write-Host '  sv001@sv.ute.udn.vn     / Abc123456@     (Sinh vien)'
+Write-Host '  mentor01@gmail.com      / Abc123456@     (Nhan vien DN - Mentor)'
+Write-Host '  hr01@gmail.com          / Abc123456@        (Nhan vien DN - HR)'
+Write-Host '  lanhdaokhoa@ute.udn.vn  / Abc123456@        (Lanh dao khoa - chi xem)'
 Write-Host ''
 
 if (-not $NoOpen) {

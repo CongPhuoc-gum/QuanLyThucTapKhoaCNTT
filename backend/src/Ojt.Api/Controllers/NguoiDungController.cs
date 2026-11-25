@@ -56,6 +56,16 @@ public class NguoiDungController : ControllerBase
             ApiResponse<TaoNguoiDungResponse>.Ok(data, "Cấp tài khoản thành công.", TraceId));
     }
 
+    /// <summary>Đặt lại mật khẩu của một tài khoản về mật khẩu mặc định.</summary>
+    [HttpPost("{maNguoiDung}/dat-lai-mat-khau")]
+    [ProducesResponseType(typeof(ApiResponse<TaoNguoiDungResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DatLaiMatKhau(string maNguoiDung, CancellationToken cancellationToken)
+    {
+        var data = await _userService.DatLaiMatKhauAsync(maNguoiDung, cancellationToken);
+        return Ok(ApiResponse<TaoNguoiDungResponse>.Ok(data, "Đã đặt lại mật khẩu về mặc định.", TraceId));
+    }
+
     /// <summary>Cập nhật thông tin người dùng.</summary>
     [HttpPut("{maNguoiDung}")]
     [ProducesResponseType(typeof(ApiResponse<NguoiDungResponse>), StatusCodes.Status200OK)]

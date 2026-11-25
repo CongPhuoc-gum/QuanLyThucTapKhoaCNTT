@@ -39,4 +39,4 @@ if ($LASTEXITCODE -ne 0) {
 
 Write-Host ''
 Write-Host 'Xong. Database da co 34 bang + du lieu mau.' -ForegroundColor Green
-Write-Host 'Tai khoan admin: admin@ute.udn.vn / Admin@2026 - DOI MAT KHAU ngay sau khi deploy!' -ForegroundColor Yellow
+Write-Host 'Tai khoan admin: admin@ute.udn.vn / Abc123456@ - DOI MAT KHAU ngay sau khi deploy!' -ForegroundColor Yellow

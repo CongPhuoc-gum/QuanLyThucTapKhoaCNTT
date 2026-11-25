@@ -1,4 +1,4 @@
-﻿# ============================================================================
+# ============================================================================
 # demo-seed.ps1 - Tao du lieu demo cho giao dien (CHI dung cho moi truong dev).
 #
 # Chay sau khi da nap schema.sql + seed.sql va API dang chay:
@@ -18,7 +18,7 @@
 [CmdletBinding()]
 param(
     [string]$BaseUrl = 'http://localhost:5080',
-    [string]$AdminMatKhau = 'Admin@2026'
+    [string]$AdminMatKhau = 'Abc123456@'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -108,10 +108,10 @@ function LayHet {
 
 Write-Host '=== 1. Dang nhap 5 vai tro ===' -ForegroundColor Cyan
 $admin  = Login 'admin@ute.udn.vn'    $AdminMatKhau
-$gv     = Login 'gv001@gv.ute.udn.vn' 'GiangVien@2026'
-$hr     = Login 'hr01@gmail.com'      'Ojt@2026'
-$mentor = Login 'mentor01@gmail.com'  'Mentor@2026'
-$sv     = Login 'sv001@sv.ute.udn.vn' 'SinhVien@2026'
+$gv     = Login 'gv001@gv.ute.udn.vn' 'Abc123456@'
+$hr     = Login 'hr01@gmail.com'      'Abc123456@'
+$mentor = Login 'mentor01@gmail.com'  'Abc123456@'
+$sv     = Login 'sv001@sv.ute.udn.vn' 'Abc123456@'
 
 # ID co dinh trong seed.sql
 $maDot         = 'ffffffff-0000-0000-0000-000000000001'

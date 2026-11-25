@@ -5,15 +5,17 @@
 --   docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 --
 -- Tài khoản mẫu (mật khẩu đã hash BCrypt, cost 11):
---   admin@ute.udn.vn        / Admin@2026      (Admin)
---   giaovu01@ute.udn.vn     / GiaoVu@2026     (GiaoVu)
---   gv001@gv.ute.udn.vn     / GiangVien@2026  (GiangVien)
---   sv001@sv.ute.udn.vn     / SinhVien@2026   (SinhVien)
---   mentor01@gmail.com      / Mentor@2026     (NhanVienDN — loại Mentor)
---   hr01@gmail.com          / Ojt@2026        (NhanVienDN — loại HR)
---   lanhdaokhoa@ute.udn.vn  / Ojt@2026        (LanhDaoKhoa, chỉ xem)
---   trungkhoa@ute.udn.vn    / Ojt@2026        (TrungKhoa, chỉ xem)
---   trungbomon@ute.udn.vn   / Ojt@2026        (TrungBoMon, chỉ xem)
+--   Mật khẩu mặc định của mọi tài khoản: Abc123456@
+--   admin@ute.udn.vn        (Admin)
+--   giaovu01@ute.udn.vn     (GiaoVu)
+--   gv001@gv.ute.udn.vn     (GiangVien)
+--   sv001@sv.ute.udn.vn     (SinhVien)
+--   mentor01@gmail.com      (NhanVienDN — loại Mentor)
+--   hr01@gmail.com          (NhanVienDN — loại HR)
+--   lanhdaokhoa@ute.udn.vn  (LanhDaoKhoa, chỉ xem)
+--   trungkhoa@ute.udn.vn    (TrungKhoa, chỉ xem)
+--   trungbomon@ute.udn.vn   (TrungBoMon, chỉ xem)
+-- Người dùng tự đổi mật khẩu trong màn hình Tài khoản của tôi.
 --
 -- Idempotent: dùng ON CONFLICT DO NOTHING nên chạy lại không lỗi, không nhân đôi.
 -- ============================================================================
@@ -51,40 +53,40 @@ INSERT INTO nguoi_dung (
     gioi_tinh, so_dien_thoai, trang_thai, ngay_cap_tai_khoan, ngay_tao
 ) VALUES
 ('11111111-1111-1111-1111-111111111111', 'Quản trị hệ thống', 'admin@ute.udn.vn', 'Admin',
- '$2a$11$/oUgiHqUDlDQkQCxF74Xe.VkZYZwUug4G/zrDAhZJZG968bY0qGFu', FALSE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nam', '0905000001', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('22222222-2222-2222-2222-222222222222', 'Nguyễn Thị Giáo Vụ', 'giaovu01@ute.udn.vn', 'GiaoVu',
- '$2a$11$Z0smvgAi3O13rKAhfesv1u7V8tCo2H1oY8uc7cBo3Ufw8Aapuipee', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nữ', '0905000002', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('33333333-3333-3333-3333-333333333333', 'Trần Văn Giảng', 'gv001@gv.ute.udn.vn', 'GiangVien',
- '$2a$11$.UDlWOPPgU3QF88B9NiekO9jk8mSZska0c6q9QqMTnw/4YIYmFkUS', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nam', '0905000003', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('44444444-4444-4444-4444-444444444444', 'Lê Thị Sinh Viên', 'sv001@sv.ute.udn.vn', 'SinhVien',
- '$2a$11$lAIIpCJFpqSm90FYL9681.wumEjjVX0AbcopDaJaQ3JouBZiyLO3e', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nữ', '0905000004', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('55555555-5555-5555-5555-555555555555', 'Phạm Minh Mentor', 'mentor01@gmail.com', 'NhanVienDN',
- '$2a$11$fRFJ/GHq5aYM4xJMsk1hH.YhQWXHiPzA.uPruyE0o9rTDptx4NNQ.', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nam', '0905000005', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('99999999-9999-9999-9999-999999999999', 'Nguyễn Thu Hồng', 'hr01@gmail.com', 'NhanVienDN',
- '$2a$11$okLUZDWV67EBSeelgb.BWO7iM1qEvLcshuLF4erUSaZpQCxOit1V6', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nữ', '0905000009', 'HoatDong', CURRENT_DATE, NOW()),
 
--- 3 vai trò lãnh đạo (chỉ xem toàn bộ, không ghi) — mật khẩu mặc định Ojt@2026
+-- 3 vai trò lãnh đạo (chỉ xem toàn bộ, không ghi) — mật khẩu mặc định Abc123456@
 ('66666666-6666-6666-6666-666666666666', 'Lãnh đạo khoa', 'lanhdaokhoa@ute.udn.vn', 'LanhDaoKhoa',
- '$2a$11$okLUZDWV67EBSeelgb.BWO7iM1qEvLcshuLF4erUSaZpQCxOit1V6', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nam', '0905000006', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('77777777-7777-7777-7777-777777777777', 'Trưởng khoa', 'trungkhoa@ute.udn.vn', 'TrungKhoa',
- '$2a$11$kgpYRtW6WpULCKLsBewxFeRBV3/mjyaD41ZgjTV4kBULWaISY8SVq', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nữ', '0905000007', 'HoatDong', CURRENT_DATE, NOW()),
 
 ('88888888-8888-8888-8888-888888888888', 'Trưởng bộ môn', 'trungbomon@ute.udn.vn', 'TrungBoMon',
- '$2a$11$s8k242nb.cSuQm7MEYfGVujuHgulItG7vadG00G6VwXBP.OyWjZ7C', TRUE,
+ '$2a$11$L6jounr92jZiXhYooyPhwOSaoyPVOcuqMvB.yrfu.DLtBKQxhvxLy', FALSE,
  'Nam', '0905000008', 'HoatDong', CURRENT_DATE, NOW())
 ON CONFLICT (ma_nguoi_dung) DO NOTHING;
 

@@ -4,6 +4,7 @@ import {
   EditOutlined,
   ImportOutlined,
   InboxOutlined,
+  KeyOutlined,
   LockOutlined,
   PlusOutlined,
   ReloadOutlined,
@@ -110,7 +111,11 @@ export function NguoiDungPage() {
   const [lockTarget, setLockTarget] = useState<NguoiDung | null>(null)
   const [lockForm] = Form.useForm<{ lyDo: string }>()
 
-  const [passwordResult, setPasswordResult] = useState<{ email: string; matKhau: string } | null>(null)
+  const [passwordResult, setPasswordResult] = useState<{
+    email: string
+    matKhau: string
+    phaiDoi: boolean
+  } | null>(null)
 
   const [importOpen, setImportOpen] = useState(false)
   const [importFile, setImportFile] = useState<{ ten: string; ketQua: KetQuaDocExcel } | null>(null)
@@ -209,22 +214,28 @@ export function NguoiDungPage() {
         })
         message.success('Đã cập nhật người dùng')
       } else {
-        const data = await http.post<{ maNguoiDung: string; email: string; matKhauBanDau: string | null }>(
-          '/nguoi-dung',
-          {
-            hoTen: values.hoTen.trim(),
-            email: values.email.trim(),
-            vaiTro: values.vaiTro,
-            soDienThoai: values.soDienThoai?.trim() || null,
-            gioiTinh: values.gioiTinh?.trim() || null,
-            ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
-            cccd: values.cccd?.trim() || null,
-            diaChiThuongTru: values.diaChiThuongTru?.trim() || null,
-            matKhau: values.matKhau?.trim() || null,
-            hoSo,
-          },
-        )
-        setPasswordResult({ email: data.email, matKhau: data.matKhauBanDau ?? '(xem cấu hình)' })
+        const data = await http.post<{
+          maNguoiDung: string
+          email: string
+          matKhauBanDau: string | null
+          phaiDoiMatKhau: boolean
+        }>('/nguoi-dung', {
+          hoTen: values.hoTen.trim(),
+          email: values.email.trim(),
+          vaiTro: values.vaiTro,
+          soDienThoai: values.soDienThoai?.trim() || null,
+          gioiTinh: values.gioiTinh?.trim() || null,
+          ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
+          cccd: values.cccd?.trim() || null,
+          diaChiThuongTru: values.diaChiThuongTru?.trim() || null,
+          matKhau: values.matKhau?.trim() || null,
+          hoSo,
+        })
+        setPasswordResult({
+          email: data.email,
+          matKhau: data.matKhauBanDau ?? '(xem cấu hình)',
+          phaiDoi: data.phaiDoiMatKhau,
+        })
         message.success('Đã cấp tài khoản')
       }
       setFormOpen(false)
@@ -255,6 +266,25 @@ export function NguoiDungPage() {
     try {
       await http.patch(`/nguoi-dung/${record.maNguoiDung}/mo-khoa`)
       message.success('Đã mở khóa tài khoản')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const datLaiMatKhau = async (record: NguoiDung) => {
+    try {
+      const data = await http.post<{
+        email: string
+        matKhauBanDau: string | null
+        phaiDoiMatKhau: boolean
+      }>(`/nguoi-dung/${record.maNguoiDung}/dat-lai-mat-khau`)
+      setPasswordResult({
+        email: data.email,
+        matKhau: data.matKhauBanDau ?? '(xem cấu hình)',
+        phaiDoi: data.phaiDoiMatKhau,
+      })
+      message.success('Đã đặt lại mật khẩu về mặc định')
       list.reload()
     } catch (err) {
       message.error(toApiError(err).message)
@@ -476,6 +506,17 @@ export function NguoiDungPage() {
               <Button size="small" icon={<UnlockOutlined />} onClick={() => void moKhoa(record)} />
             </Tooltip>
           )}
+          <Popconfirm
+            title="Đặt lại mật khẩu?"
+            description="Mật khẩu sẽ trở về mật khẩu mặc định của hệ thống."
+            okText="Đặt lại"
+            cancelText="Hủy"
+            onConfirm={() => void datLaiMatKhau(record)}
+          >
+            <Tooltip title="Đặt lại mật khẩu">
+              <Button size="small" icon={<KeyOutlined />} />
+            </Tooltip>
+          </Popconfirm>
           <Popconfirm title="Xóa tài khoản?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
             <Tooltip title="Xóa tài khoản">
               <Button size="small" danger icon={<DeleteOutlined />} />
@@ -639,7 +680,7 @@ export function NguoiDungPage() {
 
           {!editing ? (
             <Form.Item name="matKhau" label="Mật khẩu ban đầu (bỏ trống dùng mật khẩu mặc định)">
-              <Input.Password placeholder="Ojt@2026" />
+              <Input.Password placeholder="Abc123456@" />
             </Form.Item>
           ) : null}
 
@@ -799,7 +840,7 @@ export function NguoiDungPage() {
 
       <Modal
         open={Boolean(passwordResult)}
-        title="Cấp tài khoản thành công"
+        title="Mật khẩu tài khoản"
         okText="Đã sao chép"
         onOk={() => setPasswordResult(null)}
         onCancel={() => setPasswordResult(null)}
@@ -810,16 +851,18 @@ export function NguoiDungPage() {
           type="success"
           showIcon
           style={{ marginBottom: 12 }}
-          message="Mật khẩu ban đầu chỉ hiển thị một lần — hãy gửi cho người dùng ngay."
+          message="Mật khẩu chỉ hiển thị một lần — hãy gửi cho người dùng ngay."
         />
         <Paragraph>
           Email: <Text copyable>{passwordResult?.email}</Text>
         </Paragraph>
         <Paragraph>
-          Mật khẩu ban đầu: <Text strong copyable>{passwordResult?.matKhau}</Text>
+          Mật khẩu: <Text strong copyable>{passwordResult?.matKhau}</Text>
         </Paragraph>
         <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-          Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên (hạn 7 ngày, quá hạn chỉ cảnh báo).
+          {passwordResult?.phaiDoi
+            ? 'Người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên (hạn 7 ngày, quá hạn chỉ cảnh báo).'
+            : 'Người dùng có thể đăng nhập ngay và tự đổi mật khẩu trong mục Tài khoản của tôi.'}
         </Paragraph>
       </Modal>
 

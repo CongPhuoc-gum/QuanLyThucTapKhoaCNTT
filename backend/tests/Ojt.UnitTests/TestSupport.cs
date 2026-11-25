@@ -23,7 +23,7 @@ internal static class TestSupport
             ["Jwt:Key"] = "TEST_KEY_0123456789_0123456789_0123456789",
             ["Jwt:AccessMinutes"] = "30",
             ["Jwt:RefreshDays"] = "7",
-            ["Auth:DefaultPassword"] = "Ojt@2026",
+            ["Auth:DefaultPassword"] = "Abc123456@",
             ["Auth:SoNgayDoiMatKhauLanDau"] = "7",
             ["Auth:SoNgayCanhBaoTruocHan"] = "2"
         })

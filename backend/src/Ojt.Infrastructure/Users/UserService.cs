@@ -26,7 +26,7 @@ public class UserService : IUserService
         _configuration = configuration;
     }
 
-    private string MatKhauMacDinh => _configuration["Auth:DefaultPassword"] ?? "Ojt@2026";
+    private string MatKhauMacDinh => _configuration["Auth:DefaultPassword"] ?? "Abc123456@";
 
     public async Task<PagedResult<NguoiDungResponse>> DanhSachAsync(NguoiDungQuery query, CancellationToken cancellationToken = default)
     {
@@ -143,6 +143,37 @@ public class UserService : IUserService
             VaiTro = nguoiDung.VaiTro,
             PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
             MatKhauBanDau = matKhau
+        };
+    }
+
+    public async Task<TaoNguoiDungResponse> DatLaiMatKhauAsync(string maNguoiDung, CancellationToken cancellationToken = default)
+    {
+        var nguoiDung = await _db.NguoiDungs
+            .FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy người dùng.");
+
+        nguoiDung.MatKhauHash = BCrypt.Net.BCrypt.HashPassword(MatKhauMacDinh);
+        // Demo: trả về mật khẩu mặc định để giáo vụ gửi ngay, người dùng tự đổi sau.
+        nguoiDung.PhaiDoiMatKhau = false;
+        nguoiDung.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NguoiDung, nguoiDung.Id,
+            moTa: "Đặt lại mật khẩu về mặc định",
+            giaTriMoi: new { nguoiDung.Email, nguoiDung.VaiTro },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return new TaoNguoiDungResponse
+        {
+            MaNguoiDung = nguoiDung.Id,
+            Email = nguoiDung.Email,
+            VaiTro = nguoiDung.VaiTro,
+            PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
+            MatKhauBanDau = MatKhauMacDinh
         };
     }
 

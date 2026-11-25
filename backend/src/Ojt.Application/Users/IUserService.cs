@@ -11,6 +11,8 @@ public interface IUserService
 
     Task<TaoNguoiDungResponse> TaoAsync(TaoNguoiDungRequest request, CancellationToken cancellationToken = default);
 
+    Task<TaoNguoiDungResponse> DatLaiMatKhauAsync(string maNguoiDung, CancellationToken cancellationToken = default);
+
     Task<NguoiDungResponse> SuaAsync(string maNguoiDung, SuaNguoiDungRequest request, CancellationToken cancellationToken = default);
 
     Task KhoaAsync(string maNguoiDung, KhoaTaiKhoanRequest request, CancellationToken cancellationToken = default);

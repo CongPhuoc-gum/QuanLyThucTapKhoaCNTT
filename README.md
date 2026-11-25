@@ -223,20 +223,20 @@ Unit test: **215/215 PASS**, build `0 warning / 0 error`.
 
 | Email | Mật khẩu | Vai trò | Ghi chú |
 |-------|----------|---------|---------|
-| `admin@ute.udn.vn` | `Admin@2026` | Admin | Không phải đổi mật khẩu |
-| `giaovu01@ute.udn.vn` | `GiaoVu@2026` | GiaoVu | Phải đổi mật khẩu lần đầu |
-| `gv001@gv.ute.udn.vn` | `GiangVien@2026` | GiangVien | Phải đổi mật khẩu lần đầu |
-| `sv001@sv.ute.udn.vn` | `SinhVien@2026` | SinhVien | Phải đổi mật khẩu lần đầu |
-| `mentor01@gmail.com` | `Mentor@2026` | NhanVienDN — Mentor | Phải đổi mật khẩu lần đầu |
-| `hr01@gmail.com` | `Ojt@2026` | NhanVienDN — HR | Phải đổi mật khẩu lần đầu |
-| `lanhdaokhoa@ute.udn.vn` | `Ojt@2026` | LanhDaoKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
-| `trungkhoa@ute.udn.vn` | `Ojt@2026` | TrungKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
-| `trungbomon@ute.udn.vn` | `Ojt@2026` | TrungBoMon | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
+| `admin@ute.udn.vn` | `Abc123456@` | Admin | Không phải đổi mật khẩu |
+| `giaovu01@ute.udn.vn` | `Abc123456@` | GiaoVu | Không phải đổi mật khẩu |
+| `gv001@gv.ute.udn.vn` | `Abc123456@` | GiangVien | Không phải đổi mật khẩu |
+| `sv001@sv.ute.udn.vn` | `Abc123456@` | SinhVien | Không phải đổi mật khẩu |
+| `mentor01@gmail.com` | `Abc123456@` | NhanVienDN — Mentor | Không phải đổi mật khẩu |
+| `hr01@gmail.com` | `Abc123456@` | NhanVienDN — HR | Không phải đổi mật khẩu |
+| `lanhdaokhoa@ute.udn.vn` | `Abc123456@` | LanhDaoKhoa | Chỉ xem toàn bộ |
+| `trungkhoa@ute.udn.vn` | `Abc123456@` | TrungKhoa | Chỉ xem toàn bộ |
+| `trungbomon@ute.udn.vn` | `Abc123456@` | TrungBoMon | Chỉ xem toàn bộ |
 
-Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Ojt@2026` cho mọi tài khoản** (`Auth:DefaultPassword`, không sinh ngẫu nhiên từng email) — người dùng phải đổi ở lần đăng nhập đầu.
+Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Abc123456@` cho mọi tài khoản** (`Auth:DefaultPassword`, không sinh ngẫu nhiên từng email). Người dùng tự đổi trong mục **Tài khoản của tôi**; quản trị/giáo vụ có nút **Đặt lại mật khẩu** để trả về mặc định.
 
-> Bảng trên áp dụng cho **seed local**. Bản demo online đã đổi mật khẩu admin và tắt
-> bắt buộc đổi mật khẩu cho các tài khoản demo (xem `deploy/README.md`).
+> Bảng trên áp dụng cho **seed local**. Bản demo online dùng cùng mật khẩu mặc định
+> `Abc123456@` cho mọi tài khoản (xem `deploy/README.md`).
 
 ### Dữ liệu demo cho giao diện
 
@@ -283,7 +283,7 @@ Quy tắc nghiệp vụ P1:
 - **Bắt buộc đổi mật khẩu lần đầu**: tài khoản mới có `phaiDoiMatKhau = true` → mọi API bị chặn (403) trừ `/auth/doi-mat-khau`, `/auth/me`, `/auth/refresh`, `/auth/dang-xuat`.
 - **Hạn đổi mật khẩu lần đầu 7 ngày** (`Auth:SoNgayDoiMatKhauLanDau`, cảnh báo sớm trước 2 ngày — `Auth:SoNgayCanhBaoTruocHan`): tính từ `ngayCapTaiKhoan` (thiếu thì lấy `ngayTao`). Quá hạn **chỉ cảnh báo, không khoá tài khoản**.
 - Response `login`, `refresh`, `/auth/me` có thêm: `hanDoiMatKhau` (ngày hạn `yyyy-MM-dd`), `soNgayConLaiDoiMatKhau` (âm = quá hạn), `quaHanDoiMatKhau`, `sapHetHanDoiMatKhau`, `canhBao` (câu nhắc cho người dùng).
-- Sai mật khẩu 5 lần → khoá tạm 15 phút (423); 10 lần → tài khoản `TamKhoa`. Mật khẩu cấp mới dùng chung `Ojt@2026`.
+- Sai mật khẩu 5 lần → khoá tạm 15 phút (423); 10 lần → tài khoản `TamKhoa`. Mật khẩu cấp mới dùng chung `Abc123456@`.
 - **Import tài khoản từ Excel** (`POST /nguoi-dung/import`): màn hình Tài khoản người dùng có nút *Import từ Excel* → tải file mẫu `.xlsx` (2 sheet: `Tai khoan` + `Huong dan`), điền dữ liệu, tải lên để xem trước ngay trên trình duyệt rồi mới gửi. File tối đa 5MB / 500 dòng; dòng lỗi bị bỏ qua và báo theo đúng số dòng Excel, dòng hợp lệ vẫn được tạo; tải được file kết quả. Kiểm tra trùng email/CCCD/mã số cả trong file lẫn với dữ liệu đã có; tài khoản đã xoá mềm không chiếm khoá (unique partial `WHERE da_xoa = FALSE`).
 
 ## API đã có (P2 — đợt, tuyển dụng, ứng tuyển)
