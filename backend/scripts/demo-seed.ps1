@@ -17,7 +17,8 @@
 
 [CmdletBinding()]
 param(
-    [string]$BaseUrl = 'http://localhost:5080'
+    [string]$BaseUrl = 'http://localhost:5080',
+    [string]$AdminMatKhau = 'Admin@2026'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -106,7 +107,7 @@ function LayHet {
 }
 
 Write-Host '=== 1. Dang nhap 5 vai tro ===' -ForegroundColor Cyan
-$admin  = Login 'admin@ute.udn.vn'    'Admin@2026'
+$admin  = Login 'admin@ute.udn.vn'    $AdminMatKhau
 $gv     = Login 'gv001@gv.ute.udn.vn' 'GiangVien@2026'
 $hr     = Login 'hr01@gmail.com'      'Ojt@2026'
 $mentor = Login 'mentor01@gmail.com'  'Mentor@2026'

@@ -9,6 +9,7 @@
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
 - Nhánh làm việc: `feature/frontend` → merge vào `develop` → `main`.
+- Đã deploy demo online: **https://ojt-ute.vercel.app** (Vercel static + API container + Neon PostgreSQL); hướng dẫn trong `deploy/README.md`.
 
 ## 2. Stack kỹ thuật (chốt, không thay đổi)
 
@@ -203,7 +204,7 @@ src/
 - `IThongBaoNotifier`: lưu `thong_bao` + gửi mail; người dùng không tồn tại → `null`; tiêu đề cắt 150, nội dung 1.000, URL 255 ký tự. `DaGuiTruocDoAsync` dùng cho chống trùng nhắc hạn theo `(maNguoiDung, loaiSuKien, urlDiDen)`.
 - Nhắc hạn nộp: `GioiHanP5.SoNgayNhacHanNop = 3`; job nền `NhacHanNopHostedService` (cấu hình `Notifications:NhacHanNop` — `InitialDelayMinutes` 30, `IntervalHours` 12) + endpoint thủ công `POST /api/v1/thong-bao/nhac-han-nop`.
 - SMTP: `Smtp:Enabled/Host/Port/UseSsl/UserName/Password/FromEmail/FromName`; `Enabled=false` → chỉ log, `daGuiMail=false`.
-- Docker: `backend/Dockerfile` multi-stage (SDK build → aspnet runtime, cổng 8080); compose service `api` nhận `ConnectionStrings__Default`, `Redis__*`, `Smtp__*` qua biến môi trường; `depends_on` chờ postgres healthy.
+- Docker: `backend/Dockerfile` multi-stage (SDK build → aspnet runtime, cổng 80); compose service `api` nhận `ConnectionStrings__Default`, `Redis__*`, `Smtp__*` qua biến môi trường; `depends_on` chờ postgres healthy.
 - `thong_bao` và `nhat_ky_he_thong` **không có `ngay_sua`** → entity không kế thừa `BaseEntity`; `thong_bao` xoá mềm (`da_xoa`).
 
 ### Còn treo

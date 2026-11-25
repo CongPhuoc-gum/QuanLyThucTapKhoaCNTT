@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Cài dependency trước để tận dụng cache layer
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN npm ci --include=optional
 
 # Sao chép mã nguồn và build
 COPY . .

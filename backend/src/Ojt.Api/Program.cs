@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Npgsql;
 using Ojt.Api.Common;
 using Ojt.Api.Filters;
 using Ojt.Api.Middleware;
@@ -44,6 +45,11 @@ using Ojt.Infrastructure.Security;
 using Ojt.Infrastructure.Users;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Render/Vercel/Fly cấp cổng qua biến môi trường PORT; Docker compose dùng ASPNETCORE_URLS.
+var congMoiTruong = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(congMoiTruong) && int.TryParse(congMoiTruong, out var cong))
+    builder.WebHost.UseUrls($"http://0.0.0.0:{cong}");
 
 // ---------------------------------------------------------------------------
 // MVC + validation
@@ -119,8 +125,24 @@ builder.Services.AddSwaggerGen(c =>
 // Database
 // ---------------------------------------------------------------------------
 var connectionString = builder.Configuration.GetConnectionString("Default");
+
+// Hosting cloud (Vercel/Neon, Render, Supabase...) thường cấp DATABASE_URL dạng URI.
+// Vercel Postgres (Neon) còn cấp POSTGRES_URL / POSTGRES_URL_NON_POOLING.
+// Chuyển sang connection string Npgsql để không phải sửa cấu hình thủ công.
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL_UNPOOLED")
+                  ?? Environment.GetEnvironmentVariable("POSTGRES_URL_NON_POOLING")
+                  ?? Environment.GetEnvironmentVariable("DATABASE_URL")
+                  ?? Environment.GetEnvironmentVariable("POSTGRES_URL");
+if (!string.IsNullOrWhiteSpace(databaseUrl))
+{
+    connectionString = databaseUrl.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+                       || databaseUrl.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+        ? ChuyenDatabaseUrl(databaseUrl)
+        : databaseUrl;
+}
+
 if (string.IsNullOrWhiteSpace(connectionString))
-    throw new InvalidOperationException("Thiếu ConnectionStrings:Default trong appsettings.json");
+    throw new InvalidOperationException("Thiếu ConnectionStrings:Default (hoặc biến môi trường DATABASE_URL).");
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -313,10 +335,15 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 
 app.UseCors("Default");
 
-// Trang test console (chỉ dùng khi phát triển): http://localhost:5080/test
-app.UseDefaultFiles();
-app.UseStaticFiles();
-app.MapGet("/test", () => Results.Redirect("/test-console.html"));
+// Test Console chỉ dành cho dev/nội bộ. Production mặc định tắt để không lộ tài khoản seed.
+var testConsoleEnabled = app.Environment.IsDevelopment()
+                         || app.Configuration.GetValue<bool>("TestConsole:Enabled");
+if (testConsoleEnabled)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    app.MapGet("/test", () => Results.Redirect("/test-console.html"));
+}
 
 app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();
@@ -328,3 +355,42 @@ app.MapGet("/health", () => new { status = "ok", service = "ojt-api", time = Dat
    .AllowAnonymous();
 
 app.Run();
+
+static string ChuyenDatabaseUrl(string databaseUrl)
+{
+    var uri = new Uri(databaseUrl);
+    var userInfo = uri.UserInfo.Split(':', 2);
+
+    // Tôn trọng ?sslmode=... nếu có; mặc định Prefer để chạy được cả Postgres
+    // local (không SSL) và cloud (Neon/Render/Supabase có SSL).
+    var sslMode = SslMode.Prefer;
+    foreach (var cap in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var phan = cap.Split('=', 2);
+        if (phan.Length == 2 && phan[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+        {
+            sslMode = Uri.UnescapeDataString(phan[1]).ToLowerInvariant() switch
+            {
+                "disable" => SslMode.Disable,
+                "allow" => SslMode.Allow,
+                "prefer" => SslMode.Prefer,
+                "require" => SslMode.Require,
+                "verify-ca" => SslMode.VerifyCA,
+                "verify-full" => SslMode.VerifyFull,
+                _ => SslMode.Prefer,
+            };
+        }
+    }
+
+    var builder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = sslMode,
+    };
+
+    return builder.ConnectionString;
+}
