@@ -409,13 +409,27 @@ public class UserService : IUserService
                 if (!await _db.DoanhNghieps.AnyAsync(d => d.Id == hoSo.MaDoanhNghiep, cancellationToken))
                     throw AppException.NotFound("Không tìm thấy doanh nghiệp.");
 
+                var vaiTroNoiBo = string.IsNullOrWhiteSpace(hoSo.VaiTroNoiBo)
+                    ? VaiTroNoiBo.CaHai
+                    : hoSo.VaiTroNoiBo.Trim();
+
+                if (!VaiTroNoiBo.HopLe(vaiTroNoiBo))
+                    throw new AppException(
+                        "Loại nhân viên doanh nghiệp không hợp lệ.",
+                        422,
+                        new Dictionary<string, string[]>
+                        {
+                            ["vaiTroNoiBo"] = new[] { "Loại nhân viên phải là HR, Mentor hoặc CaHai." }
+                        });
+
                 _db.NhanVienDns.Add(new NhanVienDn
                 {
                     MaNguoiDung = nguoiDung.Id,
                     MaDoanhNghiep = hoSo.MaDoanhNghiep,
                     ChucDanh = hoSo.ChucDanh,
                     BoPhan = hoSo.BoPhan,
-                    SoSinhVienHuongDanToiDa = hoSo.SoSinhVienHuongDanToiDa
+                    SoSinhVienHuongDanToiDa = hoSo.SoSinhVienHuongDanToiDa,
+                    VaiTroNoiBo = vaiTroNoiBo
                 });
                 break;
             }
@@ -464,6 +478,21 @@ public class UserService : IUserService
             nguoiDung.NhanVienDn.ChucDanh = hoSo.ChucDanh ?? nguoiDung.NhanVienDn.ChucDanh;
             nguoiDung.NhanVienDn.BoPhan = hoSo.BoPhan ?? nguoiDung.NhanVienDn.BoPhan;
             nguoiDung.NhanVienDn.SoSinhVienHuongDanToiDa = hoSo.SoSinhVienHuongDanToiDa ?? nguoiDung.NhanVienDn.SoSinhVienHuongDanToiDa;
+
+            if (!string.IsNullOrWhiteSpace(hoSo.VaiTroNoiBo))
+            {
+                var vaiTroNoiBo = hoSo.VaiTroNoiBo.Trim();
+                if (!VaiTroNoiBo.HopLe(vaiTroNoiBo))
+                    throw new AppException(
+                        "Loại nhân viên doanh nghiệp không hợp lệ.",
+                        422,
+                        new Dictionary<string, string[]>
+                        {
+                            ["vaiTroNoiBo"] = new[] { "Loại nhân viên phải là HR, Mentor hoặc CaHai." }
+                        });
+
+                nguoiDung.NhanVienDn.VaiTroNoiBo = vaiTroNoiBo;
+            }
         }
     }
 
@@ -539,7 +568,8 @@ public class UserService : IUserService
             MaDoanhNghiep = n.NhanVienDn?.MaDoanhNghiep,
             TenDoanhNghiep = n.NhanVienDn?.DoanhNghiep?.TenDoanhNghiep,
             ChucDanh = n.NhanVienDn?.ChucDanh,
-            SoSinhVienHuongDanToiDa = n.NhanVienDn?.SoSinhVienHuongDanToiDa
+            SoSinhVienHuongDanToiDa = n.NhanVienDn?.SoSinhVienHuongDanToiDa,
+            VaiTroNoiBo = n.NhanVienDn?.VaiTroNoiBo
         }
     };
 }

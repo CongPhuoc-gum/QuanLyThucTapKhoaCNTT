@@ -33,6 +33,9 @@ public class NhanVienDn : BaseEntity, IDeleteAuditable
     public int? SoSinhVienHuongDanToiDa { get; set; }
     public string? TrangThaiHuongDan { get; set; }
 
+    /// <summary>Vai trò nội bộ trong doanh nghiệp: HR / Mentor / CaHai (cột vai_tro_noi_bo).</summary>
+    public string VaiTroNoiBo { get; set; } = Constants.VaiTroNoiBo.CaHai;
+
     public DoanhNghiep DoanhNghiep { get; set; } = null!;
     public NguoiDung? NguoiDung { get; set; }
 }

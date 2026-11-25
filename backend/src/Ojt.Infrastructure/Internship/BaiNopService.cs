@@ -292,8 +292,16 @@ public class BaiNopService : IBaiNopService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-            return maDn is null ? q.Where(_ => false) : q.Where(b => b.PhienOjt!.MaDoanhNghiep == maDn);
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
+            if (nhanVien is null)
+                return q.Where(_ => false);
+
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+                return q.Where(b => b.PhienOjt!.MaNhanVien == nhanVien.Id);
+
+            return q.Where(b => b.PhienOjt!.MaDoanhNghiep == nhanVien.MaDoanhNghiep);
         }
 
         return q.Where(_ => false);
@@ -322,7 +330,13 @@ public class BaiNopService : IBaiNopService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            if (await LayMaDoanhNghiepCuaToiAsync(cancellationToken) != phien.MaDoanhNghiep)
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
+            if (nhanVien is null || nhanVien.MaDoanhNghiep != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo) && phien.MaNhanVien != nhanVien.Id)
                 throw AppException.NotFound("Không tìm thấy bài nộp.");
             return;
         }
@@ -340,8 +354,18 @@ public class BaiNopService : IBaiNopService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-            if (!string.IsNullOrWhiteSpace(maDn) && maDn == phien.MaDoanhNghiep) return;
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
+            if (nhanVien is null || nhanVien.MaDoanhNghiep != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+            if (!VaiTroNoiBo.LaMentor(nhanVien.VaiTroNoiBo))
+                throw AppException.Forbidden("Chỉ mentor của doanh nghiệp được chấm điểm bài nộp.");
+
+            if (!string.IsNullOrWhiteSpace(phien.MaNhanVien) && phien.MaNhanVien != nhanVien.Id)
+                throw AppException.NotFound("Không tìm thấy bài nộp.");
+            return;
         }
 
         throw AppException.NotFound("Không tìm thấy bài nộp.");

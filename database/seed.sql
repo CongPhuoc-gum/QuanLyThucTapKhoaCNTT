@@ -9,7 +9,8 @@
 --   giaovu01@ute.udn.vn     / GiaoVu@2026     (GiaoVu)
 --   gv001@gv.ute.udn.vn     / GiangVien@2026  (GiangVien)
 --   sv001@sv.ute.udn.vn     / SinhVien@2026   (SinhVien)
---   mentor01@gmail.com      / Mentor@2026     (NhanVienDN)
+--   mentor01@gmail.com      / Mentor@2026     (NhanVienDN — loại Mentor)
+--   hr01@gmail.com          / Ojt@2026        (NhanVienDN — loại HR)
 --   lanhdaokhoa@ute.udn.vn  / Ojt@2026        (LanhDaoKhoa, chỉ xem)
 --   trungkhoa@ute.udn.vn    / Ojt@2026        (TrungKhoa, chỉ xem)
 --   trungbomon@ute.udn.vn   / Ojt@2026        (TrungBoMon, chỉ xem)
@@ -69,6 +70,10 @@ INSERT INTO nguoi_dung (
  '$2a$11$fRFJ/GHq5aYM4xJMsk1hH.YhQWXHiPzA.uPruyE0o9rTDptx4NNQ.', TRUE,
  'Nam', '0905000005', 'HoatDong', CURRENT_DATE, NOW()),
 
+('99999999-9999-9999-9999-999999999999', 'Nguyễn Thu Hồng', 'hr01@gmail.com', 'NhanVienDN',
+ '$2a$11$okLUZDWV67EBSeelgb.BWO7iM1qEvLcshuLF4erUSaZpQCxOit1V6', TRUE,
+ 'Nữ', '0905000009', 'HoatDong', CURRENT_DATE, NOW()),
+
 -- 3 vai trò lãnh đạo (chỉ xem toàn bộ, không ghi) — mật khẩu mặc định Ojt@2026
 ('66666666-6666-6666-6666-666666666666', 'Lãnh đạo khoa', 'lanhdaokhoa@ute.udn.vn', 'LanhDaoKhoa',
  '$2a$11$okLUZDWV67EBSeelgb.BWO7iM1qEvLcshuLF4erUSaZpQCxOit1V6', TRUE,
@@ -103,10 +108,22 @@ VALUES ('aaaaaaaa-0000-0000-0000-000000000001', '44444444-4444-4444-4444-4444444
         '2112345', '21CNTT1', 'Khoa Công nghệ số', 'Công nghệ thông tin', 'ChinhQuy', 3.25)
 ON CONFLICT (ma_sinh_vien) DO NOTHING;
 
-INSERT INTO nhan_vien_dn (ma_nhan_vien, ma_doanh_nghiep, ma_nguoi_dung, chuc_danh, bo_phan, nam_kinh_nghiem, so_sinh_vien_huong_dan_toi_da, trang_thai_huong_dan)
+INSERT INTO nhan_vien_dn (ma_nhan_vien, ma_doanh_nghiep, ma_nguoi_dung, chuc_danh, bo_phan, nam_kinh_nghiem, so_sinh_vien_huong_dan_toi_da, trang_thai_huong_dan, vai_tro_noi_bo)
 VALUES ('dddddddd-0000-0000-0000-000000000001', 'eeeeeeee-0000-0000-0000-000000000001',
-        '55555555-5555-5555-5555-555555555555', 'Trưởng nhóm phát triển', 'Phòng Kỹ thuật', 6, 5, 'SanSang')
+        '55555555-5555-5555-5555-555555555555', 'Trưởng nhóm phát triển', 'Phòng Kỹ thuật', 6, 5, 'SanSang', 'Mentor')
 ON CONFLICT (ma_nhan_vien) DO NOTHING;
+
+INSERT INTO nhan_vien_dn (ma_nhan_vien, ma_doanh_nghiep, ma_nguoi_dung, chuc_danh, bo_phan, nam_kinh_nghiem, so_sinh_vien_huong_dan_toi_da, trang_thai_huong_dan, vai_tro_noi_bo)
+VALUES ('dddddddd-0000-0000-0000-000000000002', 'eeeeeeee-0000-0000-0000-000000000001',
+        '99999999-9999-9999-9999-999999999999', 'Chuyên viên tuyển dụng', 'Phòng Nhân sự', 4, 0, 'SanSang', 'HR')
+ON CONFLICT (ma_nhan_vien) DO NOTHING;
+
+-- Chạy lại trên volume cũ: ép đúng loại nhân viên cho dữ liệu mẫu
+-- (migration đặt mặc định CaHai cho toàn bộ nhân viên đang có).
+UPDATE nhan_vien_dn SET vai_tro_noi_bo = 'Mentor'
+WHERE ma_nhan_vien = 'dddddddd-0000-0000-0000-000000000001';
+UPDATE nhan_vien_dn SET vai_tro_noi_bo = 'HR'
+WHERE ma_nhan_vien = 'dddddddd-0000-0000-0000-000000000002';
 
 -- Giáo vụ cấp tài khoản cho GV/SV/DN (lưu vết người cấp)
 UPDATE nguoi_dung
@@ -114,7 +131,8 @@ SET ma_giao_vu_cap = 'cccccccc-0000-0000-0000-000000000001'
 WHERE ma_nguoi_dung IN (
     '33333333-3333-3333-3333-333333333333',
     '44444444-4444-4444-4444-444444444444',
-    '55555555-5555-5555-5555-555555555555'
+    '55555555-5555-5555-5555-555555555555',
+    '99999999-9999-9999-9999-999999999999'
 ) AND ma_giao_vu_cap IS NULL;
 
 -- ---------------------------------------------------------------------------

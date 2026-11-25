@@ -139,11 +139,23 @@ public class PhienOjtService : IPhienOjtService
 
         var dn = await _db.DoanhNghieps.LayDoanhNghiepHoacNemAsync(request.MaDoanhNghiep, cancellationToken);
 
-        var maNhanVien = await KiemTraNhanVienAsync(request.MaNhanVien, dn.Id, cancellationToken);
-        var maGiangVien = await KiemTraGiangVienAsync(request.MaGiangVien, dot.Id, null, cancellationToken);
-
+        var maNhanVien = request.MaNhanVien;
         if (!string.IsNullOrWhiteSpace(request.MaHoSoUngTuyen))
+        {
             await KiemTraHoSoAsync(request.MaHoSoUngTuyen, sv.Id, dn.Id, cancellationToken);
+
+            // HR đã gán mentor ở bước lọc hồ sơ → mặc định dùng lại khi giáo vụ tạo phiên.
+            if (string.IsNullOrWhiteSpace(maNhanVien))
+            {
+                maNhanVien = await _db.HoSoUngTuyens.AsNoTracking()
+                    .Where(h => h.Id == request.MaHoSoUngTuyen)
+                    .Select(h => h.MaMentor)
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+        }
+
+        maNhanVien = await KiemTraNhanVienAsync(maNhanVien, dn.Id, cancellationToken);
+        var maGiangVien = await KiemTraGiangVienAsync(request.MaGiangVien, dot.Id, null, cancellationToken);
 
         // UNIQUE (ma_sinh_vien, ma_dot) là ràng buộc toàn phần ở DB → phải tính cả bản ghi đã xoá mềm
         var daCo = await _db.PhienOjts.IgnoreQueryFilters()
@@ -338,12 +350,17 @@ public class PhienOjtService : IPhienOjtService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            var maDn = await _db.NhanVienDns.AsNoTracking()
-                .Where(n => n.MaNguoiDung == _currentUser.MaNguoiDung)
-                .Select(n => n.MaDoanhNghiep)
-                .FirstOrDefaultAsync(cancellationToken);
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
 
-            return maDn is null ? q.Where(_ => false) : q.Where(p => p.MaDoanhNghiep == maDn);
+            if (nhanVien is null)
+                return q.Where(_ => false);
+
+            // Mentor chỉ thấy phiên mình phụ trách; HR/CaHai thấy toàn bộ phiên của doanh nghiệp.
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+                return q.Where(p => p.MaNhanVien == nhanVien.Id);
+
+            return q.Where(p => p.MaDoanhNghiep == nhanVien.MaDoanhNghiep);
         }
 
         return q.Where(_ => false);
@@ -379,12 +396,13 @@ public class PhienOjtService : IPhienOjtService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            var maDn = await _db.NhanVienDns.AsNoTracking()
-                .Where(n => n.MaNguoiDung == _currentUser.MaNguoiDung)
-                .Select(n => n.MaDoanhNghiep)
-                .FirstOrDefaultAsync(cancellationToken);
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
 
-            if (maDn is null || maDn != phien.MaDoanhNghiep)
+            if (nhanVien is null || nhanVien.MaDoanhNghiep != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo) && phien.MaNhanVien != nhanVien.Id)
                 throw AppException.NotFound("Không tìm thấy phiên thực tập.");
             return;
         }
@@ -406,6 +424,14 @@ public class PhienOjtService : IPhienOjtService
                 "Nhân viên hướng dẫn không thuộc doanh nghiệp đã chọn.",
                 422,
                 new Dictionary<string, string[]> { ["maNhanVien"] = new[] { "Nhân viên không thuộc doanh nghiệp." } });
+        }
+
+        if (!VaiTroNoiBo.LaMentor(nhanVien.VaiTroNoiBo))
+        {
+            throw new AppException(
+                "Nhân viên được chọn không phải mentor.",
+                422,
+                new Dictionary<string, string[]> { ["maNhanVien"] = new[] { "Chỉ nhân viên có loại Mentor hoặc CaHai mới được gán làm mentor." } });
         }
 
         return nhanVien.Id;

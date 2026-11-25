@@ -112,6 +112,8 @@ CREATE TABLE nhan_vien_dn (
     nam_kinh_nghiem INT,
     so_sinh_vien_huong_dan_toi_da INT,
     trang_thai_huong_dan VARCHAR(20),
+    vai_tro_noi_bo VARCHAR(20) NOT NULL DEFAULT 'CaHai'
+        CHECK (vai_tro_noi_bo IN ('HR','Mentor','CaHai')),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -249,6 +251,7 @@ CREATE TABLE bai_tuyen_dung (
     ma_bai CHAR(36) PRIMARY KEY,
     ma_dot CHAR(36) NOT NULL,
     ma_doanh_nghiep CHAR(36) NOT NULL,
+    ma_hr_phu_trach CHAR(36),
     ten_vi_tri VARCHAR(150) NOT NULL,
     mo_ta_cong_viec VARCHAR(1000),
     yeu_cau_chung VARCHAR(1000),
@@ -315,6 +318,8 @@ CREATE TABLE ho_so_ung_tuyen (
     ma_sinh_vien CHAR(36) NOT NULL,
     ma_bai CHAR(36) NOT NULL,
     ma_ho_so_ca_nhan CHAR(36),
+    ma_mentor CHAR(36),
+    ngay_gan_mentor TIMESTAMPTZ,
     trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChoDuyet' CHECK (trang_thai IN ('ChoDuyet','MoiPV','TiepNhan','TuChoi')),
     ngay_nop TIMESTAMPTZ,
     ngay_phong_van TIMESTAMPTZ,
@@ -622,6 +627,7 @@ ALTER TABLE tieu_chi_rubric ADD CONSTRAINT fk_tieu_chi_rubric_ma_bo_rubric FOREI
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_nguoi_duyet FOREIGN KEY (nguoi_duyet) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_hr_phu_trach FOREIGN KEY (ma_hr_phu_trach) REFERENCES nhan_vien_dn(ma_nhan_vien);
 
 -- yeu_cau_ky_nang
 ALTER TABLE yeu_cau_ky_nang ADD CONSTRAINT fk_yeu_cau_ky_nang_ma_bai FOREIGN KEY (ma_bai) REFERENCES bai_tuyen_dung(ma_bai) ON DELETE CASCADE;
@@ -635,6 +641,7 @@ ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT fk_ho_so_ung_tuyen_ma_sinh_vien FOREI
 ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT fk_ho_so_ung_tuyen_ma_bai FOREIGN KEY (ma_bai) REFERENCES bai_tuyen_dung(ma_bai) ON DELETE CASCADE;
 ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT fk_ho_so_ung_tuyen_nguoi_quyet_dinh FOREIGN KEY (nguoi_quyet_dinh) REFERENCES nguoi_dung(ma_nguoi_dung);
 ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT fk_ho_so_ung_tuyen_ma_ho_so_ca_nhan FOREIGN KEY (ma_ho_so_ca_nhan) REFERENCES ho_so_ca_nhan(ma_ho_so_ca_nhan);
+ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT fk_ho_so_ung_tuyen_ma_mentor FOREIGN KEY (ma_mentor) REFERENCES nhan_vien_dn(ma_nhan_vien);
 
 -- ho_so_ca_nhan
 ALTER TABLE ho_so_ca_nhan ADD CONSTRAINT fk_ho_so_ca_nhan_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;

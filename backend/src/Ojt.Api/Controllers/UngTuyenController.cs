@@ -99,4 +99,29 @@ public class UngTuyenController : ControllerBase
             request.TiepNhan ? "Đã tiếp nhận sinh viên." : "Đã từ chối sinh viên.",
             TraceId));
     }
+
+    /// <summary>HR gán mentor phụ trách cho hồ sơ đã lọc.</summary>
+    [HttpPatch("{maHoSo}/gan-mentor")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<HoSoUngTuyenResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> GanMentor(string maHoSo, [FromBody] GanMentorRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.GanMentorAsync(maHoSo, request, cancellationToken);
+        return Ok(ApiResponse<HoSoUngTuyenResponse>.Ok(data, "Đã gán mentor phụ trách.", TraceId));
+    }
+
+    /// <summary>Danh sách mentor của doanh nghiệp (dùng cho hộp chọn gán mentor).</summary>
+    [HttpGet("mentor")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<List<NhanVienDnResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DanhSachMentor([FromQuery] string? maDoanhNghiep, CancellationToken cancellationToken)
+    {
+        var data = await _service.DanhSachMentorAsync(maDoanhNghiep, cancellationToken);
+        return Ok(ApiResponse<List<NhanVienDnResponse>>.Ok(data, null, TraceId));
+    }
 }

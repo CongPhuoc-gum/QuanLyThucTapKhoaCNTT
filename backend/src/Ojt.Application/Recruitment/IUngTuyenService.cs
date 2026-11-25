@@ -21,4 +21,10 @@ public interface IUngTuyenService
 
     /// <summary>Doanh nghiệp nhập kết quả; tiếp nhận sẽ trừ slot trong transaction (P2.5).</summary>
     Task<KetQuaTiepNhanResponse> KetQuaPhongVanAsync(string maHoSo, KetQuaPhongVanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>HR gán mentor phụ trách hồ sơ ứng tuyển.</summary>
+    Task<HoSoUngTuyenResponse> GanMentorAsync(string maHoSo, GanMentorRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Danh sách mentor của doanh nghiệp (dùng cho hộp chọn gán mentor).</summary>
+    Task<List<NhanVienDnResponse>> DanhSachMentorAsync(string? maDoanhNghiep, CancellationToken cancellationToken = default);
 }

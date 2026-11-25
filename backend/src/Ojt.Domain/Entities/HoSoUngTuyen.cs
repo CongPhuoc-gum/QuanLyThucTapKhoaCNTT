@@ -12,6 +12,10 @@ public class HoSoUngTuyen : BaseEntity, IDeleteAuditable
     /// <summary>Hồ sơ cá nhân (CV) sinh viên chọn khi nộp.</summary>
     public string? MaHoSoCaNhan { get; set; }
 
+    /// <summary>Mentor được HR gán phụ trách sau khi lọc hồ sơ (cột ma_mentor).</summary>
+    public string? MaMentor { get; set; }
+    public DateTime? NgayGanMentor { get; set; }
+
     public string TrangThai { get; set; } = Constants.TrangThaiHoSoUngTuyen.ChoDuyet;
     public DateTime? NgayNop { get; set; }
 
@@ -27,4 +31,5 @@ public class HoSoUngTuyen : BaseEntity, IDeleteAuditable
     public BaiTuyenDung? BaiTuyenDung { get; set; }
     public SinhVien? SinhVien { get; set; }
     public HoSoCaNhan? HoSoCaNhan { get; set; }
+    public NhanVienDn? Mentor { get; set; }
 }

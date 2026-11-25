@@ -184,7 +184,8 @@
           <option value="giaovu01@ute.udn.vn|GiaoVu@2026">giaovu01@ute.udn.vn — GiaoVu</option>
           <option value="gv001@gv.ute.udn.vn|GiangVien@2026">gv001@gv.ute.udn.vn — GiangVien</option>
           <option value="sv001@sv.ute.udn.vn|SinhVien@2026">sv001@sv.ute.udn.vn — SinhVien</option>
-          <option value="mentor01@gmail.com|Mentor@2026">mentor01@gmail.com — NhanVienDN</option>
+          <option value="mentor01@gmail.com|Mentor@2026">mentor01@gmail.com — NhanVienDN (Mentor)</option>
+          <option value="hr01@gmail.com|Ojt@2026">hr01@gmail.com — NhanVienDN (HR)</option>
         </select>
       </div>
 
@@ -334,9 +335,10 @@
       </div>
 
       <div class="note">
-        <b>Thứ tự test:</b> đăng nhập <code>mentor01@gmail.com</code> → <b>Đăng bài</b> (bài mới ở trạng thái
+        <b>Thứ tự test:</b> đăng nhập <code>hr01@gmail.com</code> → <b>Đăng bài</b> (bài mới ở trạng thái
         <code>ChoDuyet</code>, SV chưa thấy) → đăng nhập <code>admin@ute.udn.vn</code> → <b>Duyệt bài</b> →
-        SV mới thấy. Duyệt lần 2 sẽ trả 409.
+        SV mới thấy. Duyệt lần 2 sẽ trả 409. Chỉ HR của doanh nghiệp mới đăng/sửa/xoá/đóng bài; Mentor thuần
+        gọi sẽ bị <code>403</code>. DN chỉ đóng được khi <code>soLuongConLai = 0</code>; Admin/Giáo vụ đóng được mọi bài đã duyệt.
       </div>
     </section>
 
@@ -348,14 +350,26 @@
         <label>Mã hồ sơ ứng tuyển (tự điền sau khi nộp)</label>
         <input id="maHoSo" placeholder="dán maHoSo vào đây">
       </div>
+      <div class="field">
+        <label>Mã hồ sơ cá nhân / CV (bắt buộc khi nộp — bấm "Tạo CV" nếu chưa có)</label>
+        <input id="maHoSoCaNhan" placeholder="dán maHoSoCaNhan vào đây">
+      </div>
+      <div class="field">
+        <label>Mentor phụ trách khi tiếp nhận (bảng nhan_vien_dn)</label>
+        <input id="maMentorHoSo" value="dddddddd-0000-0000-0000-000000000001">
+      </div>
 
+      <div class="btns">
+        <button onclick="hoSoTaoCv()">Tạo CV (SV)</button>
+        <button onclick="hoSoDanhSachCv()">Danh sách CV của tôi</button>
+      </div>
       <div class="btns">
         <button class="primary" onclick="hoSoNop()">Nộp hồ sơ (SV)</button>
         <button onclick="hoSoDanhSach()">Danh sách hồ sơ</button>
         <button onclick="hoSoNopLai()">Case lỗi: nộp lại → 409</button>
       </div>
       <div class="btns">
-        <button onclick="hoSoMoiPv()">Mời PV online (DN)</button>
+        <button onclick="hoSoMoiPv()">Mời PV online (HR)</button>
         <button onclick="hoSoMoiPvTrucTiep()">Case lỗi: PV trực tiếp → 422</button>
       </div>
       <div class="btns">
@@ -364,7 +378,8 @@
       </div>
 
       <div class="note">
-        <b>Thứ tự test:</b> SV nộp hồ sơ (cần bài <b>đã duyệt</b>) → DN mời PV online → DN nhập kết quả.
+        <b>Thứ tự test:</b> SV <b>Tạo CV</b> → SV nộp hồ sơ (cần bài <b>đã duyệt</b>, bắt buộc chọn CV) →
+        đăng nhập <code>hr01@gmail.com</code> → mời PV online → nhập kết quả (tiếp nhận bắt buộc chọn Mentor nếu DN đã có mentor).
         Tiếp nhận sẽ trừ 1 slot; hết slot thì bài tự đóng. Chưa cấu hình SMTP nên
         <code>daGuiEmail = false</code> là bình thường.
       </div>
@@ -1650,11 +1665,37 @@ async function baiDangKhiLaSinhVien() {
 /* ------------------------------------------------------------------ */
 /* P2.4 – P2.6 — ứng tuyển, phỏng vấn, trừ slot                        */
 /* ------------------------------------------------------------------ */
+async function hoSoTaoCv() {
+  const kq = await goiApi("POST", "/api/v1/ho-so-ca-nhan", {
+    tieuDe: "CV Test Console",
+    viTriMongMuon: "Thực tập sinh phần mềm",
+    thuGioiThieu: "CV tạo tự động từ Test Console để kiểm thử luồng ứng tuyển.",
+    maKyNangs: [],
+    maKinhNghiems: [],
+    maChungChis: []
+  });
+  if (kq.status === 201 && kq.body && kq.body.success) {
+    $("maHoSoCaNhan").value = kq.body.data.maHoSoCaNhan;
+    thongBao("Đã tạo CV: " + kq.body.data.tieuDe + ".", "ok");
+  }
+}
+
+async function hoSoDanhSachCv() {
+  const kq = await goiApi("GET", "/api/v1/ho-so-ca-nhan");
+  const ds = kq.body && kq.body.data ? kq.body.data : [];
+  if (kq.status === 200 && ds.length) {
+    $("maHoSoCaNhan").value = ds[0].maHoSoCaNhan;
+    thongBao("Đã chọn CV: " + ds[0].tieuDe + ".", "ok");
+  }
+}
+
 async function hoSoNop() {
   const maBai = batBuoc($("maBai").value, "mã bài tuyển dụng");
   if (!maBai) return;
+  const maCv = batBuoc($("maHoSoCaNhan").value, "mã hồ sơ cá nhân (CV)");
+  if (!maCv) return;
 
-  const kq = await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai });
+  const kq = await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai, maHoSoCaNhan: maCv });
   if (kq.status === 201 && kq.body && kq.body.success) {
     $("maHoSo").value = kq.body.data.maHoSo;
     thongBao("Đã nộp hồ sơ vào \"" + kq.body.data.tenViTri + "\" (" + kq.body.data.trangThai + ").", "ok");
@@ -1673,7 +1714,8 @@ async function hoSoDanhSach() {
 async function hoSoNopLai() {
   const maBai = ($("maBai").value || "").trim();
   if (!maBai) { thongBao("Chưa có mã bài — đăng bài + nộp hồ sơ trước đã.", "warn"); return; }
-  await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai });
+  const maCv = ($("maHoSoCaNhan").value || "").trim();
+  await goiApi("POST", "/api/v1/ung-tuyen", { maBai: maBai, maHoSoCaNhan: maCv });
 }
 
 function ngayPvSau3Ngay() {
@@ -1714,7 +1756,11 @@ async function hoSoKetQua(tiepNhan) {
   if (!ma) return;
 
   const body = tiepNhan
-    ? { tiepNhan: true, ketQuaPhongVan: "Trả lời tốt, đạt yêu cầu." }
+    ? {
+        tiepNhan: true,
+        ketQuaPhongVan: "Trả lời tốt, đạt yêu cầu.",
+        maMentor: ($("maMentorHoSo").value || "").trim() || null
+      }
     : { tiepNhan: false, lyDoTuChoi: "Chưa đáp ứng yêu cầu chuyên môn." };
 
   const kq = await goiApi("PATCH", "/api/v1/ung-tuyen/" + encodeURIComponent(ma) + "/ket-qua", body);

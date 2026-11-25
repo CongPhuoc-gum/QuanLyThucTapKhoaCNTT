@@ -166,6 +166,8 @@ public class AuthService : IAuthService
             MaSinhVien = nguoiDung.SinhVien?.Id,
             MaGiangVien = nguoiDung.GiangVien?.Id,
             MaDoanhNghiep = nguoiDung.NhanVienDn?.MaDoanhNghiep,
+            MaNhanVien = nguoiDung.NhanVienDn?.Id,
+            VaiTroNoiBo = nguoiDung.NhanVienDn?.VaiTroNoiBo,
             HanDoiMatKhau = hanDoiMatKhau?.HanDoiMatKhau,
             SoNgayConLaiDoiMatKhau = hanDoiMatKhau?.SoNgayConLai,
             QuaHanDoiMatKhau = hanDoiMatKhau?.QuaHan ?? false,
@@ -191,6 +193,11 @@ public class AuthService : IAuthService
             .Select(n => n.MaDoanhNghiep)
             .FirstOrDefaultAsync(cancellationToken);
 
+        var nhanVienDn = await _db.NhanVienDns.AsNoTracking()
+            .Where(n => n.MaNguoiDung == nguoiDung.Id)
+            .Select(n => new { n.Id, n.VaiTroNoiBo })
+            .FirstOrDefaultAsync(cancellationToken);
+
         var access = _tokens.TaoAccessToken(nguoiDung, maSinhVien, maGiangVien, maDoanhNghiep);
         var refresh = _tokens.TaoRefreshToken(nguoiDung);
         var hanDoiMatKhau = TinhHanDoiMatKhau(nguoiDung);
@@ -207,6 +214,8 @@ public class AuthService : IAuthService
             MaSinhVien = maSinhVien,
             MaGiangVien = maGiangVien,
             MaDoanhNghiep = maDoanhNghiep,
+            MaNhanVien = nhanVienDn?.Id,
+            VaiTroNoiBo = nhanVienDn?.VaiTroNoiBo,
             PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
             HanDoiMatKhau = hanDoiMatKhau?.HanDoiMatKhau,
             SoNgayConLaiDoiMatKhau = hanDoiMatKhau?.SoNgayConLai,

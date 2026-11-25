@@ -47,6 +47,28 @@ public class KetQuaPhongVanRequest
 
     [MaxLength(500, ErrorMessage = "Kết quả phỏng vấn tối đa 500 ký tự.")]
     public string? KetQuaPhongVan { get; set; }
+
+    /// <summary>Mentor phụ trách (bắt buộc khi doanh nghiệp đã có mentor).</summary>
+    public string? MaMentor { get; set; }
+}
+
+/// <summary>HR gán mentor phụ trách cho hồ sơ ứng tuyển.</summary>
+public class GanMentorRequest
+{
+    [Required(ErrorMessage = "Mentor không được để trống.")]
+    public string MaMentor { get; set; } = string.Empty;
+}
+
+/// <summary>Nhân viên doanh nghiệp (dùng cho danh sách mentor khi gán).</summary>
+public class NhanVienDnResponse
+{
+    public string MaNhanVien { get; set; } = string.Empty;
+    public string? HoTen { get; set; }
+    public string? Email { get; set; }
+    public string? ChucDanh { get; set; }
+    public string? BoPhan { get; set; }
+    public string VaiTroNoiBo { get; set; } = string.Empty;
+    public int? SoSinhVienHuongDanToiDa { get; set; }
 }
 
 public class HoSoUngTuyenResponse
@@ -68,6 +90,12 @@ public class HoSoUngTuyenResponse
     public string? TieuDeHoSo { get; set; }
     public string? ViTriMongMuon { get; set; }
     public string? UrlFileCv { get; set; }
+
+    /// <summary>Mentor được HR gán phụ trách.</summary>
+    public string? MaMentor { get; set; }
+    public string? TenMentor { get; set; }
+    public string? EmailMentor { get; set; }
+    public DateTime? NgayGanMentor { get; set; }
 
     public string TrangThai { get; set; } = string.Empty;
     public DateTime? NgayNop { get; set; }

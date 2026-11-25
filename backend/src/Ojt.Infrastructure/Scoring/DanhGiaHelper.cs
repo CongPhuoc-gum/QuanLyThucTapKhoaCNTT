@@ -149,4 +149,9 @@ internal static class DanhGiaHelper
             .Where(n => n.MaNguoiDung == currentUser.MaNguoiDung)
             .Select(n => (string?)n.MaDoanhNghiep)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public static Task<NhanVienDn?> LayNhanVienCuaToiAsync(
+        IAppDbContext db, ICurrentUser currentUser, CancellationToken cancellationToken)
+        => db.NhanVienDns.AsNoTracking()
+            .FirstOrDefaultAsync(n => n.MaNguoiDung == currentUser.MaNguoiDung, cancellationToken);
 }

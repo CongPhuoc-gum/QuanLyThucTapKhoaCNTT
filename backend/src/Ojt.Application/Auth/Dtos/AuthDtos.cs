@@ -24,6 +24,10 @@ public class LoginResponse
     public string? MaSinhVien { get; set; }
     public string? MaGiangVien { get; set; }
     public string? MaDoanhNghiep { get; set; }
+    public string? MaNhanVien { get; set; }
+
+    /// <summary>Vai trò nội bộ DN: HR / Mentor / CaHai (null với vai trò khác).</summary>
+    public string? VaiTroNoiBo { get; set; }
     public bool PhaiDoiMatKhau { get; set; }
 
     /// <summary>Ngày cuối phải đổi mật khẩu lần đầu; null nếu không áp dụng.</summary>
@@ -72,6 +76,12 @@ public class ThongTinNguoiDungResponse
     public string? MaSinhVien { get; set; }
     public string? MaGiangVien { get; set; }
     public string? MaDoanhNghiep { get; set; }
+
+    /// <summary>Khoá chính bảng nhan_vien_dn (dùng khi gán mentor).</summary>
+    public string? MaNhanVien { get; set; }
+
+    /// <summary>Vai trò nội bộ DN: HR / Mentor / CaHai (null với vai trò khác).</summary>
+    public string? VaiTroNoiBo { get; set; }
 
     /// <summary>Ngày cuối phải đổi mật khẩu lần đầu; null nếu không áp dụng.</summary>
     public DateOnly? HanDoiMatKhau { get; set; }

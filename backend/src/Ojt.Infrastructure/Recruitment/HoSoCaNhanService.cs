@@ -278,17 +278,22 @@ public class HoSoCaNhanService : IHoSoCaNhanService
 
         if (LaDoanhNghiep)
         {
-            var maDn = await _db.NhanVienDns.AsNoTracking()
-                .Where(x => x.MaNguoiDung == _currentUser.MaNguoiDung)
-                .Select(x => x.MaDoanhNghiep)
-                .FirstOrDefaultAsync(cancellationToken);
+            var nhanVien = await _db.NhanVienDns.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
 
-            var thuocDn = !string.IsNullOrWhiteSpace(maDn) && await _db.HoSoUngTuyens.AsNoTracking()
-                .AnyAsync(h => h.MaHoSoCaNhan == hoSo.Id
-                               && h.BaiTuyenDung != null
-                               && h.BaiTuyenDung.MaDoanhNghiep == maDn, cancellationToken);
+            if (nhanVien is not null)
+            {
+                var q = _db.HoSoUngTuyens.AsNoTracking()
+                    .Where(h => h.MaHoSoCaNhan == hoSo.Id
+                                && h.BaiTuyenDung != null
+                                && h.BaiTuyenDung.MaDoanhNghiep == nhanVien.MaDoanhNghiep);
 
-            if (thuocDn) return;
+                // Mentor chỉ xem CV của hồ sơ mình được gán.
+                if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+                    q = q.Where(h => h.MaMentor == nhanVien.Id);
+
+                if (await q.AnyAsync(cancellationToken)) return;
+            }
         }
 
         throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
