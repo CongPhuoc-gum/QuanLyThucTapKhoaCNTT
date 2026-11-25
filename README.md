@@ -35,18 +35,57 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   ├── nginx.conf               # SPA fallback + proxy /api → api:8080
 │   └── src/                     # React Router + Ant Design (8 vai trò)
 ├── database/
-│   ├── schema.sql               # DDL 33 bảng PostgreSQL
-│   ├── seed.sql                 # Dữ liệu mẫu (8 tài khoản, đợt OJT, rubric...)
+│   ├── schema.sql               # DDL 34 bảng PostgreSQL
+│   ├── seed.sql                 # Dữ liệu mẫu (9 tài khoản, đợt OJT, rubric...)
 │   └── migrations/              # Script nâng cấp cho volume đã có dữ liệu
-├── docker-compose.yml           # postgres + redis + mailhog + api + web + pgadmin
+├── docker-compose.yml           # postgres + redis + mailhog + api + frontend + pgadmin
+├── run.ps1                      # Chạy nhanh full stack bằng Docker
 └── OJT_v4_ERD.mdj               # Nguồn ERD (StarUML)
 ```
+
+## Chạy nhanh (1 lệnh)
+
+Cách nhanh nhất để có bản chạy thật (DB + Redis + MailHog + API + Web):
+
+```powershell
+# Mở PowerShell tại thư mục gốc dự án
+.\run.ps1
+
+# Nếu Windows chặn script (ExecutionPolicy), dùng:
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+Script tự bật Docker Desktop nếu chưa chạy, build image, chờ API/Web sẵn sàng rồi mở
+http://localhost:5081. Các tuỳ chọn:
+
+| Lệnh | Việc làm |
+|------|----------|
+| `.\run.ps1` | Build + chạy full stack, mở web |
+| `.\run.ps1 -NoBuild` | Chạy lại nhanh, không build lại image |
+| `.\run.ps1 -Demo` | Chạy full stack + nạp dữ liệu demo qua API thật |
+| `.\run.ps1 -Status` | Xem container và địa chỉ truy cập |
+| `.\run.ps1 -Stop` | Dừng container (giữ dữ liệu) |
+| `.\run.ps1 -ResetDb` | Xoá volume DB rồi nạp lại schema + seed (**mất dữ liệu**) |
+
+Sau khi chạy:
+
+| Dịch vụ | Địa chỉ |
+|---------|---------|
+| **Web (demo UI)** | http://localhost:5081 |
+| API + Swagger + Test Console | http://localhost:5080 · `/swagger` · `/test` |
+| MailHog (xem mail) | http://localhost:8025 |
+| pgAdmin | http://localhost:5050 (`admin@ute.udn.vn` / `admin`) |
+
+Tài khoản demo nằm ở mục [Tài khoản mẫu](#tài-khoản-mẫu-seedsql) bên dưới.
+
+> Nếu chưa cài Docker Desktop: cài tại https://www.docker.com/products/docker-desktop/ rồi chạy lại script.
+> Lần đầu build có thể mất vài phút; các lần sau dùng `-NoBuild` sẽ vào rất nhanh.
 
 ## Chạy dự án
 
 ### 1. Hạ tầng
 
-Chạy **toàn bộ stack** bằng Docker (PostgreSQL + Redis + MailHog + API + pgAdmin):
+Chạy **toàn bộ stack** bằng Docker (PostgreSQL + Redis + MailHog + API + Web + pgAdmin):
 
 ```powershell
 docker compose up -d --build
@@ -87,11 +126,13 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 Volume **đã có dữ liệu** (không nạp lại schema) thì chỉ chạy các script nâng cấp trong `database/migrations/` theo thứ tự tên file:
 
 ```powershell
-docker cp database\migrations\20261124_partial_unique_soft_delete.sql ojt_pg:/tmp/mig.sql
-docker exec -i ojt_pg psql -U postgres -d ojt -v ON_ERROR_STOP=1 -f /tmp/mig.sql
+Get-ChildItem database\migrations\*.sql | Sort-Object Name | ForEach-Object {
+    docker cp $_.FullName ojt_pg:/tmp/mig.sql
+    docker exec -i ojt_pg psql -U postgres -d ojt -v ON_ERROR_STOP=1 -f /tmp/mig.sql
+}
 ```
 
-Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **33**
+Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **34**
 
 ### 3. Backend
 
@@ -129,17 +170,20 @@ npm run lint     # oxlint
 - Router dùng `react-router-dom` + `lazy()` code-split từng trang; Ant Design 5.
 - Menu và nút hành động lọc theo vai trò; `RequireAuth` / `RequireRole` chặn URL sai quyền → `/403`.
 - Token lưu `localStorage`, axios interceptor tự refresh; 401 hết hạn → tự đăng xuất.
-- Chạy bằng Docker: service `frontend` (nginx) → http://localhost:5081, proxy `/api/` sang `api:8080`.
+- Chạy bằng Docker: service `frontend` (nginx, container `ojt_web`) → http://localhost:5081, proxy `/api/` sang `api:8080`.
+- Sinh viên có **bảng tin thực tập** riêng `/bang-tin` (news feed) và **nhiều CV** trong `/ho-so-ca-nhan`; khi ứng tuyển bắt buộc chọn 1 CV.
 
 Màn hình theo vai trò:
 
 | Vai trò | Khu chức năng |
 |---------|---------------|
-| Sinh viên | Tổng quan, bài tuyển dụng + ứng tuyển, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, hồ sơ cá nhân, điểm của tôi, thông báo |
-| Nhân viên DN | Tổng quan, bài tuyển dụng (đăng/sửa/đóng), hồ sơ ứng tuyển (mời PV/kết quả), phiên thực tập, duyệt nhật ký, chấm điểm quá trình, rubric |
-| Giảng viên | Tổng quan, phiên thực tập, duyệt/đánh giá nhật ký, duyệt bài nộp, rubric, chấm điểm sản phẩm, điểm tổng kết |
-| Giáo vụ / Admin | Toàn bộ: đợt OJT, duyệt bài tuyển dụng, phiên, lịch nộp, tờ trình, rubric, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản, nhật ký hệ thống, thông báo |
-| Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem toàn bộ (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, điểm tổng kết, thống kê điểm |
+| Sinh viên | Tổng quan, **bảng tin thực tập** (`/bang-tin`), bài tuyển dụng + ứng tuyển (chọn CV), **hồ sơ cá nhân (nhiều CV)**, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, điểm của tôi, thông báo |
+| Nhân viên DN — **HR** | Tổng quan, bài tuyển dụng (đăng/sửa/đóng), hồ sơ ứng tuyển (lọc, mời PV, kết quả, **gán mentor**), phiên thực tập, thông báo. **Không** duyệt nhật ký / chấm điểm |
+| Nhân viên DN — **Mentor** | Tổng quan, hồ sơ & phiên **được gán**, duyệt nhật ký, chấm điểm quá trình, chấm bài nộp, rubric. **Không** đăng/sửa/đóng bài, không gán mentor |
+| Nhân viên DN — **Cả hai** | Làm được cả HR và Mentor (kiêm nhiệm) |
+| Giảng viên | Tổng quan, phiên thực tập, đánh giá/duyệt thay nhật ký, **chấm điểm bài nộp (0–10)**, rubric, chấm điểm sản phẩm, điểm tổng kết, **thêm SV vào bài tuyển dụng** |
+| Giáo vụ / Admin | Toàn bộ: đợt OJT, duyệt/đóng bài tuyển dụng, gán mentor, phiên, lịch nộp, tờ trình, rubric, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản, nhật ký hệ thống, thông báo. **Không chấm/duyệt bài nộp** (chỉ xem) |
+| Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, **tờ trình DN ngoài**, điểm tổng kết, thống kê điểm. **Không** xem bài nộp / phiếu chấm |
 
 ### 5. Test
 
@@ -157,9 +201,9 @@ cd F:\DATN
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.ps1
 ```
 
-Script tự khởi động API ở cổng 5080, chạy **368 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `368/368 PASS`.
+Script tự khởi động API ở cổng 5080, chạy **409 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5 + HR/Mentor), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `409/409 PASS`.
 
-Unit test: **170/170 PASS**, build `0 warning / 0 error`.
+Unit test: **215/215 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -175,7 +219,8 @@ Unit test: **170/170 PASS**, build `0 warning / 0 error`.
 | `giaovu01@ute.udn.vn` | `GiaoVu@2026` | GiaoVu | Phải đổi mật khẩu lần đầu |
 | `gv001@gv.ute.udn.vn` | `GiangVien@2026` | GiangVien | Phải đổi mật khẩu lần đầu |
 | `sv001@sv.ute.udn.vn` | `SinhVien@2026` | SinhVien | Phải đổi mật khẩu lần đầu |
-| `mentor01@gmail.com` | `Mentor@2026` | NhanVienDN | Phải đổi mật khẩu lần đầu |
+| `mentor01@gmail.com` | `Mentor@2026` | NhanVienDN — Mentor | Phải đổi mật khẩu lần đầu |
+| `hr01@gmail.com` | `Ojt@2026` | NhanVienDN — HR | Phải đổi mật khẩu lần đầu |
 | `lanhdaokhoa@ute.udn.vn` | `Ojt@2026` | LanhDaoKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
 | `trungkhoa@ute.udn.vn` | `Ojt@2026` | TrungKhoa | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
 | `trungbomon@ute.udn.vn` | `Ojt@2026` | TrungBoMon | Chỉ xem toàn bộ, phải đổi mật khẩu lần đầu |
@@ -200,7 +245,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -c "UPDATE nguoi_dung SET phai_doi
 powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\demo-seed.ps1
 ```
 
-Kết quả: 3 bài tuyển dụng (1 đã duyệt, 1 trả về, 1 chờ duyệt), 1 hồ sơ ứng tuyển đã tiếp nhận, 1 phiên OJT, nhật ký tuần, lịch nộp + bài nộp, tờ trình DN ngoài đã duyệt, 2 chứng chỉ, kỹ năng/kinh nghiệm, phiếu chấm DN + GV, điểm tổng kết đã khoá 87.5, thông báo và nhật ký hệ thống. Script chạy lại an toàn (bỏ qua bản ghi đã có).
+Kết quả: 3 bài tuyển dụng (1 đã duyệt, 1 trả về, 1 chờ duyệt) do **HR** đăng, 1 hồ sơ ứng tuyển đã tiếp nhận và **gán mentor**, 1 phiên OJT, nhật ký tuần, lịch nộp + bài nộp, tờ trình DN ngoài đã duyệt, 2 chứng chỉ, kỹ năng/kinh nghiệm, phiếu chấm DN + GV, điểm tổng kết đã khoá 87.5, thông báo và nhật ký hệ thống. Script chạy lại an toàn (bỏ qua bản ghi đã có). Có thể chạy gọn bằng `.\run.ps1 -Demo`.
 
 Muốn khôi phục trạng thái "bắt buộc đổi mật khẩu lần đầu" như seed: `UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE WHERE vai_tro <> 'Admin';`.
 
@@ -243,26 +288,31 @@ Quy tắc nghiệp vụ P1:
 | GET | `/api/v1/bai-tuyen-dung` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/bai-tuyen-dung/ky-nang` | Đã đăng nhập |
 | GET | `/api/v1/bai-tuyen-dung/{maBai}` | Đã đăng nhập (DataScope) |
-| POST | `/api/v1/bai-tuyen-dung` | NhanVienDN |
-| PUT | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN |
+| POST | `/api/v1/bai-tuyen-dung` | NhanVienDN (HR/CaHai) |
+| PUT | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN (HR/CaHai) |
 | PATCH | `/api/v1/bai-tuyen-dung/{maBai}/duyet` | Admin, GiaoVu |
 | PATCH | `/api/v1/bai-tuyen-dung/{maBai}/tra-ve` | Admin, GiaoVu |
-| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/dong` | NhanVienDN |
-| DELETE | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN, Admin, GiaoVu |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/dong` | NhanVienDN (HR/CaHai), Admin, GiaoVu |
+| DELETE | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN (HR/CaHai), Admin, GiaoVu |
 | GET | `/api/v1/ung-tuyen` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/ung-tuyen/{maHoSo}` | Đã đăng nhập (DataScope) |
-| POST | `/api/v1/ung-tuyen` | SinhVien |
-| PATCH | `/api/v1/ung-tuyen/{maHoSo}/moi-phong-van` | NhanVienDN |
-| PATCH | `/api/v1/ung-tuyen/{maHoSo}/ket-qua` | NhanVienDN |
+| POST | `/api/v1/ung-tuyen` | SinhVien (bắt buộc `maHoSoCaNhan`) |
+| POST | `/api/v1/ung-tuyen/them-sinh-vien` | GiangVien, GiaoVu, Admin |
+| PATCH | `/api/v1/ung-tuyen/{maHoSo}/moi-phong-van` | NhanVienDN (HR/CaHai) |
+| PATCH | `/api/v1/ung-tuyen/{maHoSo}/ket-qua` | NhanVienDN (HR/CaHai) |
+| PATCH | `/api/v1/ung-tuyen/{maHoSo}/gan-mentor` | NhanVienDN (HR/CaHai), Admin, GiaoVu |
+| GET | `/api/v1/ung-tuyen/mentor` | NhanVienDN, Admin, GiaoVu |
 
 Quy tắc nghiệp vụ P2:
 
 - `dot_ojt`: unique `(hoc_ky, nam_hoc)`; trạng thái `ChuanBi → DangDienRa → DaKetThuc → DaKhoa`; tổng trọng số DN + GV phải bằng 100; chỉ xoá được đợt `ChuanBi` chưa có bài tuyển dụng.
-- `bai_tuyen_dung`: DN đăng → `ChoDuyet` (SV chưa thấy) → Giáo vụ **duyệt** mới hiện cho SV; có thể **trả về** kèm lý do (DN sửa xong quay lại `ChoDuyet`); bài đã duyệt không xoá được, chỉ **đóng**.
-- `ho_so_ung_tuyen`: mỗi SV chỉ 1 hồ sơ / bài (unique `(ma_sinh_vien, ma_bai)`); SV apply nhiều bài khác nhau.
+- `bai_tuyen_dung`: **HR** (hoặc `CaHai`) đăng → `ChoDuyet` (SV chưa thấy) → Giáo vụ **duyệt** mới hiện cho SV; có thể **trả về** kèm lý do (HR sửa xong quay lại `ChoDuyet`); bài lưu `ma_hr_phu_trach`. Bài đã duyệt không xoá được, chỉ **đóng**: DN chỉ đóng khi `soLuongConLai = 0`; Giáo vụ/Admin đóng được mọi bài đã duyệt (spam/sai nội dung) + thông báo cho DN + audit.
+- `ho_so_ung_tuyen`: mỗi SV chỉ 1 hồ sơ / bài (unique `(ma_sinh_vien, ma_bai)`); khi ứng tuyển **bắt buộc chọn 1 CV** (`maHoSoCaNhan`) thuộc chính SV, thiếu hoặc CV của người khác → 422.
+- **HR / Mentor trong DN**: HR lọc – xét – mời PV – nhập kết quả – **gán mentor**; Mentor chỉ thấy hồ sơ/phiên/bài nộp **được gán**. Khi tiếp nhận, nếu DN đã có mentor thì **bắt buộc chọn mentor**; HR `CaHai` không chọn thì tự gán chính mình. Mentor thuần không đăng/sửa/đóng bài, không xét hồ sơ (403).
+- **Thêm SV trực tiếp**: Giảng viên/Giáo vụ/Admin thêm SV vào bài đã duyệt (`POST /ung-tuyen/them-sinh-vien`), trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu; nếu bài còn slot thì trừ slot, có audit + thông báo.
 - Phỏng vấn: MVP chỉ hỗ trợ `ONLINE` (`TRUC_TIEP` → 422).
 - **Trừ slot**: DN tiếp nhận SV → `so_luong_con_lai - 1` trong transaction có `SELECT … FOR UPDATE`, `phien_ban + 1`; hết slot thì bài tự `DaDong`; hết slot mà vẫn tiếp nhận → 409 và rollback.
-- DataScope: SV chỉ thấy hồ sơ của mình, DN chỉ thấy hồ sơ nộp vào bài của mình; truy cập chéo trả **404**.
+- DataScope: SV chỉ thấy hồ sơ của mình; HR thấy toàn bộ hồ sơ của DN; Mentor chỉ thấy hồ sơ được gán; truy cập chéo trả **404**.
 - Email: cấu hình `Smtp:*`. Khi dev dùng **MailHog** (`localhost:1025`, UI http://localhost:8025); khi chạy thật đổi sang Gmail (`smtp.gmail.com:587`, bật App Password) mà **không cần sửa code**. `Smtp:Enabled = false` thì chỉ ghi log và response trả `daGuiMail = false`.
 
 Mọi response theo envelope:
@@ -285,7 +335,7 @@ Mọi response theo envelope:
 | GET | `/api/v1/nhat-ky-tuan/{maNhatKy}` | Đã đăng nhập (DataScope) |
 | POST | `/api/v1/nhat-ky-tuan` | SinhVien |
 | PUT | `/api/v1/nhat-ky-tuan/{maNhatKy}` | SinhVien |
-| PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/duyet` | NhanVienDN |
+| PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/duyet` | NhanVienDN (Mentor/CaHai) |
 | PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/danh-gia` | GiangVien |
 | PATCH | `/api/v1/nhat-ky-tuan/{maNhatKy}/duyet-thay` | GiangVien |
 | DELETE | `/api/v1/nhat-ky-tuan/{maNhatKy}` | SinhVien |
@@ -295,10 +345,10 @@ Mọi response theo envelope:
 | PUT | `/api/v1/lich-bao-cao/{maLich}` | Admin, GiaoVu |
 | PATCH | `/api/v1/lich-bao-cao/{maLich}/khoa` | Admin, GiaoVu |
 | DELETE | `/api/v1/lich-bao-cao/{maLich}` | Admin, GiaoVu |
-| GET | `/api/v1/bai-nop` | Đã đăng nhập (DataScope) |
-| GET | `/api/v1/bai-nop/{maBaiNop}` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/bai-nop` | SinhVien, GiangVien, NhanVienDN, GiaoVu, Admin (DataScope; lãnh đạo → 403) |
+| GET | `/api/v1/bai-nop/{maBaiNop}` | SinhVien, GiangVien, NhanVienDN, GiaoVu, Admin (DataScope; lãnh đạo → 403) |
 | POST | `/api/v1/bai-nop` | SinhVien |
-| PATCH | `/api/v1/bai-nop/{maBaiNop}/duyet` | GiangVien |
+| PATCH | `/api/v1/bai-nop/{maBaiNop}/cham` | GiangVien, NhanVienDN (Mentor) — điểm 0–10 + nhận xét |
 | DELETE | `/api/v1/bai-nop/{maBaiNop}` | SinhVien |
 | GET | `/api/v1/to-trinh-dn-ngoai` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/to-trinh-dn-ngoai/{maToTrinh}` | Đã đăng nhập (DataScope) |
@@ -318,16 +368,23 @@ Mọi response theo envelope:
 | POST | `/api/v1/ho-so-sinh-vien/kinh-nghiem` | SinhVien |
 | PUT | `/api/v1/ho-so-sinh-vien/kinh-nghiem/{maKinhNghiem}` | SinhVien |
 | DELETE | `/api/v1/ho-so-sinh-vien/kinh-nghiem/{maKinhNghiem}` | SinhVien |
+| GET | `/api/v1/ho-so-ca-nhan` | SinhVien (CV của mình); GiangVien/GiaoVu/Admin (truyền `maSinhVien`) |
+| GET | `/api/v1/ho-so-ca-nhan/{maHoSoCaNhan}` | Chủ CV, GiangVien/GiaoVu/Admin được xem |
+| POST | `/api/v1/ho-so-ca-nhan` | SinhVien |
+| PUT | `/api/v1/ho-so-ca-nhan/{maHoSoCaNhan}` | SinhVien |
+| DELETE | `/api/v1/ho-so-ca-nhan/{maHoSoCaNhan}` | SinhVien |
+| GET | `/api/v1/ho-so-ca-nhan/sinh-vien` | GiangVien, GiaoVu, Admin |
 
 Quy tắc nghiệp vụ P3:
 
 - **P3.1 phiên OJT**: `phien_ojt` sinh ra từ hồ sơ ứng tuyển đã được DN tiếp nhận; mỗi SV chỉ 1 phiên / đợt; trạng thái `DangThucTap → DaHoanThanh / Rut` (rút bắt buộc có `lyDoNghi`); phiên đã có nhật ký/bài nộp thì **không xoá được** (409).
 - **P3.2 / P3.3 nhật ký tuần**: SV nộp theo tuần 1–20 (ngoài khoảng → 422), mỗi tuần 1 bản (trùng → 409). Mentor duyệt kèm điểm 0–10; GV đánh giá tổng hợp sau khi mentor duyệt. Mentor chưa duyệt quá **7 ngày** thì GV được **duyệt thay** (`laDuyetThay = true` + `lyDoDuyetThay`, điểm ghi vào `DanhGiaGiangVien`); chưa đủ 7 ngày → 409. Nhật ký đã duyệt thì không sửa / xoá.
 - **P3.4 lịch nộp**: mỗi đợt 1 lịch / loại (`DeCuong`, `NhatKy`, `BieuMauKy`, `BaoCao`); `hanNop` phải sau `ngayBatDauNop`. **Khoá lịch** (`daKhoa = true`) chuyển bài nộp `Muon` → `Khoa`, chặn nộp tiếp (409), ghi audit `KHOA_DIEM`; mở khoá ghi `MO_HAN`.
-- **P3.5 bài nộp**: `trangThaiNop = DungHan` nếu nộp ≤ `hanNop`, ngược lại `Muon`. Mỗi lần nộp tạo **phiên bản mới** (`phienBan = max + 1`, tính cả bản đã xoá mềm); chỉ bản mới nhất là `laPhienBanHienTai`. Xoá bản hiện tại → bản trước được khôi phục. Chỉ nhận `.pdf/.png/.jpg/.jpeg` ≤ 5MB. Bài đã duyệt không xoá được (409).
+- **P3.5 bài nộp**: `trangThaiNop = DungHan` nếu nộp ≤ `hanNop`, ngược lại `Muon`. Mỗi lần nộp tạo **phiên bản mới** (`phienBan = max + 1`, tính cả bản đã xoá mềm); chỉ bản mới nhất là `laPhienBanHienTai`. Xoá bản hiện tại → bản trước được khôi phục. Chỉ nhận `.pdf/.png/.jpg/.jpeg` ≤ 5MB. **Không có bước duyệt bài nộp**: GV/mentor xem và **chấm điểm 0–10 + nhận xét** (`PATCH /bai-nop/{id}/cham`); Giáo vụ/Admin chỉ xem; bài đã có điểm thì SV không xoá được (409).
 - **P3.6 doanh nghiệp ngoài**: SV nộp tờ trình (mỗi SV 1 tờ trình / đợt, trừ tờ trình bị từ chối). Giáo vụ duyệt → nếu chưa gắn `maDoanhNghiep` thì hệ thống **tự tạo `doanh_nghiep`** từ thông tin tờ trình (bắt buộc MST); MST đã tồn tại thì gắn vào DN đó; từ chối bắt buộc có `lyDoTuChoi` (thiếu → 422).
 - **P3.7 hồ sơ SV**: SV chỉ thao tác trên hồ sơ của mình; Giáo vụ/Admin chỉ **đọc** và **xác minh** chứng chỉ. Chứng chỉ đã xác minh thì không sửa/xoá (409); điểm chứng chỉ `numeric(4,2)` → 100 trả 422, mức độ kỹ năng 0–10 → 11 trả 422. Khai lại kỹ năng đã xoá mềm sẽ **khôi phục** bản ghi cũ thay vì tạo mới.
-- DataScope: SV thấy dữ liệu của mình, mentor thấy phiên mình hướng dẫn, GV thấy phiên mình phụ trách, DN thấy dữ liệu của doanh nghiệp mình; truy cập chéo trả **404**. `LanhDaoKhoa/TrungKhoa/TrungBoMon` xem toàn bộ nhưng không ghi.
+- **P3.8 hồ sơ cá nhân (CV)**: 1 SV có **nhiều CV** (`ho_so_ca_nhan`), mỗi CV có tiêu đề, vị trí mong muốn, thư giới thiệu và tham chiếu kỹ năng/kinh nghiệm/chứng chỉ đã khai; ứng tuyển bắt buộc chọn CV. GV/Giáo vụ/Admin xem được CV để xét hồ sơ.
+- DataScope: SV thấy dữ liệu của mình; **HR thấy toàn bộ hồ sơ của DN**, Mentor chỉ thấy hồ sơ/phiên/bài nộp **được gán**; GV thấy phiên mình phụ trách; truy cập chéo trả **404**. `LanhDaoKhoa/TrungKhoa/TrungBoMon` xem toàn bộ nhưng không ghi, **không xem bài nộp** (GET `/bai-nop` → 403).
 
 ## API đã có (P4 — rubric & chấm điểm)
 
@@ -342,14 +399,14 @@ Quy tắc nghiệp vụ P3:
 | POST | `/api/v1/rubrics/{maBoRubric}/tieu-chi` | Admin, GiaoVu |
 | PUT | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
 | DELETE | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
-| GET | `/api/v1/danh-gia-thuc-tap` | Đã đăng nhập (DataScope) |
-| GET | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Đã đăng nhập (DataScope) |
-| POST | `/api/v1/danh-gia-thuc-tap` | NhanVienDN |
-| PUT | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | NhanVienDN |
+| GET | `/api/v1/danh-gia-thuc-tap` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
+| GET | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
+| POST | `/api/v1/danh-gia-thuc-tap` | NhanVienDN (Mentor/CaHai) |
+| PUT | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | NhanVienDN (Mentor/CaHai) |
 | PATCH | `/api/v1/danh-gia-thuc-tap/{maDanhGia}/xac-nhan` | Admin, GiaoVu |
 | DELETE | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Admin, GiaoVu |
-| GET | `/api/v1/danh-gia-san-pham` | Đã đăng nhập (DataScope) |
-| GET | `/api/v1/danh-gia-san-pham/{maDanhGia}` | Đã đăng nhập (DataScope) |
+| GET | `/api/v1/danh-gia-san-pham` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
+| GET | `/api/v1/danh-gia-san-pham/{maDanhGia}` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
 | POST | `/api/v1/danh-gia-san-pham` | GiangVien |
 | PUT | `/api/v1/danh-gia-san-pham/{maDanhGia}` | GiangVien |
 | PATCH | `/api/v1/danh-gia-san-pham/{maDanhGia}/xac-nhan` | Admin, GiaoVu |
@@ -373,6 +430,7 @@ Quy tắc nghiệp vụ P4:
 - **P4.5 ghi đè**: giảng viên được sửa `diem_tong_dieu_chinh` (0–100) và **bắt buộc ghi lý do** (thiếu → 422); bỏ ghi đè quay về điểm tự động. Sau khi khoá không ghi đè được (409).
 - **P4.6 công bố**: Giáo vụ/Admin **khoá** điểm (audit `KHOA_DIEM`, khoá lần 2 → 409) và **mở khoá** (audit `MO_HAN`). SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa` (trước đó `cua-toi` trả 404).
 - **P4.7 xếp loại & báo cáo**: A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F < 40; `W` khi phiên rút/ngừng, `I` khi chưa đủ điểm. Dashboard trả tiến độ chốt/khoá, điểm trung bình, tỉ lệ đạt, phân bố xếp loại và thống kê theo doanh nghiệp. CSV xuất **UTF-8 BOM**, có tiêu đề tiếng Việt và tự mở đúng trong Excel.
+- **Phân quyền P4**: chỉ **Mentor** (`CaHai` cũng được) thuộc đúng DN của phiên được chấm phiếu DN; **HR thuần không chấm điểm** (403). Giảng viên phụ trách chấm phiếu GV và quyết định điểm tổng kết. **Lãnh đạo khoa/Trung khoa/Trung bộ môn không xem phiếu chấm** (`GET /danh-gia-thuc-tap`, `/danh-gia-san-pham` → 403), chỉ xem điểm tổng kết + dashboard.
 
 ## API đã có (P5 — thông báo, audit log, bảo mật & Docker)
 
@@ -391,24 +449,24 @@ Quy tắc nghiệp vụ P4:
 
 Quy tắc nghiệp vụ P5:
 
-- **P5.1 thông báo**: mọi thao tác nghiệp vụ chính tự phát thông báo trong ứng dụng + email: mời/kết quả phỏng vấn, bài tuyển dụng được duyệt/trả về (→ mentor DN), nhật ký được duyệt / không duyệt / duyệt thay (→ SV), nhắc hạn nộp trước **3 ngày** (`GioiHanP5.SoNgayNhacHanNop`), điểm được công bố khi khoá (→ SV). Gửi thủ công truyền **đúng một** trong `maNguoiDung` hoặc `vaiTro` (cả hai/rỗng → 422). Job nhắc hạn nộp chống gửi trùng theo `(người dùng, loại sự kiện, URL)`; lỗi gửi mail **không** làm hỏng nghiệp vụ (`daGuiMail = false`, thông báo vẫn lưu).
+- **P5.1 thông báo**: mọi thao tác nghiệp vụ chính tự phát thông báo trong ứng dụng + email: mời/kết quả phỏng vấn, bài tuyển dụng được duyệt/trả về (→ **toàn bộ nhân viên DN**, gồm HR và Mentor), nhật ký được duyệt / không duyệt / duyệt thay (→ SV), nhắc hạn nộp trước **3 ngày** (`GioiHanP5.SoNgayNhacHanNop`), điểm được công bố khi khoá (→ SV). Gửi thủ công truyền **đúng một** trong `maNguoiDung` hoặc `vaiTro` (cả hai/rỗng → 422). Job nhắc hạn nộp chống gửi trùng theo `(người dùng, loại sự kiện, URL)`; lỗi gửi mail **không** làm hỏng nghiệp vụ (`daGuiMail = false`, thông báo vẫn lưu).
 - **P5.2 audit log**: `nhat_ky_he_thong` ghi THEM/SUA/XOA/GHI_DE/MO_HAN/KHOA_DIEM; tra cứu lọc theo `tenBang`, `hanhDong`, `maNguoiDung`, `tuNgay`/`denNgay`, `tuKhoa`. Hành động sai → 422. Không audit chính bảng `nhat_ky_he_thong` và `thong_bao`; không log mật khẩu/token/nội dung file.
 - **P5.3 bảo mật**: sai mật khẩu **5 lần → khoá 15 phút** lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s) — không ghi bộ đếm vào DB; Redis tắt thì tự dùng bộ đếm in-memory.
 - **P5.4 Docker**: `backend/Dockerfile` (multi-stage, cổng 8080) + `docker-compose.yml` chạy full stack; API đọc cấu hình qua biến môi trường (`ConnectionStrings__Default`, `Redis__*`, `Smtp__*`).
 
 ### Test Console (UI test bằng chuột)
 
-http://localhost:5080/test — 18 mục, **163 nút**, không cần gõ lệnh:
+http://localhost:5080/test — 18 mục, **164 nút**, không cần gõ lệnh:
 
 | Mục | Nội dung |
 |-----|----------|
 | 1–2 | Đăng nhập, token, đổi mật khẩu, refresh, đăng xuất, **cảnh báo hạn đổi mật khẩu** |
 | 3 | Quản lý tài khoản (tạo GV/SV/DN, sửa, khoá, xoá, import, lấy mã hồ sơ) |
 | 4–5 | Case lỗi auth/upload, kiểm tra envelope |
-| 6–8 | Đợt OJT, bài tuyển dụng, ứng tuyển & trừ slot |
+| 6–8 | Đợt OJT, bài tuyển dụng (HR đăng), ứng tuyển: **tạo/chọn CV**, gán mentor, trừ slot |
 | 9 | **P3.1 phiên thực tập** — tạo / sửa / chi tiết / đổi trạng thái / rút / xoá |
 | 10 | **P3.2–P3.3 nhật ký tuần** — nộp, sửa, mentor duyệt, GV đánh giá, GV duyệt thay |
-| 11 | **P3.4–P3.5 lịch & bài nộp** — tạo lịch, khoá/mở khoá, nộp nhiều phiên bản, duyệt, xoá |
+| 11 | **P3.4–P3.5 lịch & bài nộp** — tạo lịch, khoá/mở khoá, nộp nhiều phiên bản, **chấm điểm 0–10**, xoá |
 | 12 | **P3.6 tờ trình DN ngoài** — nộp, duyệt (tự tạo DN), từ chối |
 | 13 | **P3.7 hồ sơ SV** — chứng chỉ (xác minh), kỹ năng, kinh nghiệm |
 | 14 | **P4.1 bộ rubric** — tạo/sửa/xoá, thêm/sửa/xoá tiêu chí, bật/ngưng, case lỗi trọng số |
@@ -417,7 +475,9 @@ http://localhost:5080/test — 18 mục, **163 nút**, không cần gõ lệnh:
 | 17 | **P5.1 thông báo** — danh sách/đếm chưa đọc/chi tiết, đánh dấu đã đọc, gửi thủ công hoặc theo vai trò, job nhắc hạn nộp, xoá, case lỗi 401/403/404/422 |
 | 18 | **P5.2 audit log** — tra cứu/lọc theo bảng + hành động + từ khoá, chi tiết giá trị cũ/mới, case lỗi 403/404/422 |
 
-Gợi ý thứ tự test P3: đăng nhập Admin (mục 1) → mục 3 tạo tài khoản SV/GV/DN mới (ghi lại email/mật khẩu) → đổi mật khẩu lần đầu → mục 9 lấy mã hồ sơ + tạo phiên → đăng nhập SV nộp nhật ký (mục 10) và bài (mục 11) → mentor duyệt → GV đánh giá/duyệt bài → mục 12 nộp + duyệt tờ trình → mục 13 hồ sơ SV.
+Gợi ý thứ tự test P3: đăng nhập Admin (mục 1) → mục 3 tạo tài khoản SV/GV/DN mới (ghi lại email/mật khẩu) → đổi mật khẩu lần đầu → **mục 8 SV tạo CV rồi nộp hồ sơ** (bắt buộc chọn CV) → đăng nhập `hr01@gmail.com` mời PV, nhập kết quả và **chọn Mentor** → mục 9 lấy mã hồ sơ + tạo phiên → đăng nhập SV nộp nhật ký (mục 10) và bài (mục 11) → mentor duyệt nhật ký → GV đánh giá nhật ký và **chấm điểm bài nộp** → mục 12 nộp + duyệt tờ trình → mục 13 hồ sơ SV.
+
+Gợi ý test HR/Mentor: HR (`hr01@gmail.com`) đăng bài + duyệt hồ sơ + gán mentor; Mentor (`mentor01@gmail.com`) chỉ thấy hồ sơ/phiên được gán, duyệt nhật ký và chấm điểm. Mentor thử đăng bài hoặc HR thử chấm điểm → **403**.
 
 Gợi ý thứ tự test P4: Admin tạo 2 bộ rubric DN/GV ở **mục 14** (chọn loại rồi bấm *Tạo bộ rubric*) → tạo phiên ở **mục 9** → đăng nhập mentor, mục 14 nạp rubric DN rồi **mục 15** bấm *Chấm DN* → đăng nhập GV, nạp rubric GV, *Chấm GV* → **mục 16** *Chốt điểm* (GV) → Admin *Khoá / công bố*, xem *Dashboard*, *Xuất CSV* → đăng nhập SV, *SV xem điểm của tôi*.
 
@@ -427,8 +487,9 @@ Gợi ý thứ tự test P5: đăng nhập Admin → **mục 17** dán mã ngư�
 
 | Nhánh | Mục đích |
 |-------|----------|
-| `main` | Bản ổn định / demo |
-| `develop` | Tích hợp tính năng |
-| `feature/*` | Mỗi tính năng một nhánh |
+| `main` | Bản ổn định / demo — nhánh chính, đã gộp đủ P1–P5 + frontend |
+| `develop` | Nhánh tích hợp cũ (có thể đồng bộ lại từ `main` khi cần) |
+| `feature/*` | Mỗi tính năng một nhánh, tách từ `main` |
 
-Quy trình: tạo `feature/...` từ `develop` → commit → push → Pull Request → merge vào `develop`.
+Quy trình: tạo `feature/...` từ `main` → commit → push → Pull Request → merge vào `main`.
+Sau khi merge: `git checkout main; git pull` để lấy bản mới nhất.

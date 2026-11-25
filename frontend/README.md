@@ -1,7 +1,8 @@
 # Frontend — Hệ thống quản lý thực tập tốt nghiệp (OJT)
 
 Giao diện React 18 + TypeScript + Vite + Ant Design 5, phục vụ **8 vai trò**: Admin, GiaoVu,
-GiangVien, SinhVien, NhanVienDN, LanhDaoKhoa, TrungKhoa, TrungBoMon.
+GiangVien, SinhVien, NhanVienDN, LanhDaoKhoa, TrungKhoa, TrungBoMon. Trong `NhanVienDN` có
+2 vai trò nội bộ **HR** / **Mentor** (hoặc `CaHai`), menu và thao tác tự lọc theo `vaiTroNoiBo`.
 
 ## Công nghệ
 
@@ -51,9 +52,9 @@ src/
 ├── constants/labels.ts  # nhãn enum tiếng Việt + màu tag
 ├── lib/                 # storage, http (axios + refresh), format, hooks, apiHelpers, lookups
 ├── auth/                # AuthContext, RequireAuth / RequireRole
-├── components/          # DataTable, StatusTag, PageHeader
-├── layout/              # navigation.tsx (menu theo vai trò), AppLayout.tsx
-└── pages/               # 1 trang/khu tài nguyên dùng chung cho nhiều vai trò
+├── components/          # DataTable, StatusTag, PageHeader, ChonHoSoModal (chọn CV)
+├── layout/              # navigation.tsx (menu theo vai trò + HR/Mentor), AppLayout.tsx
+└── pages/               # 1 trang/khu tài nguyên dùng chung; bang-tin/ (feed SV), HoSoCaNhanPage (nhiều CV)
 ```
 
 Nguyên tắc:
@@ -66,5 +67,6 @@ Nguyên tắc:
 
 ## Tài khoản mẫu
 
-Xem bảng trong `README.md` ở thư mục gốc (8 tài khoản seed). Sau khi chạy
-`backend\scripts\demo-seed.ps1`, hệ thống có sẵn dữ liệu cho mọi màn hình.
+Xem bảng trong `README.md` ở thư mục gốc (9 tài khoản seed, gồm `hr01@gmail.com` — HR và
+`mentor01@gmail.com` — Mentor). Sau khi chạy `backend\scripts\demo-seed.ps1` (hoặc `.\run.ps1 -Demo`
+tại thư mục gốc), hệ thống có sẵn dữ liệu cho mọi màn hình.

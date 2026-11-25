@@ -5,13 +5,14 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\demo-seed.ps1
 #
 # Script di qua dung luong nghiep vu that (goi API nhu nguoi dung):
-#   bai tuyen dung -> duyet / tra ve -> SV ung tuyen -> moi phong van -> tiep nhan
-#   -> phien OJT -> nhat ky tuan -> lich bao cao -> bai nop -> cham diem DN/GV
-#   -> chot + ghi de + khoa diem -> to trinh DN ngoai -> ho so SV -> thong bao.
+#   HR dang bai tuyen dung -> duyet / tra ve -> SV ung tuyen -> HR moi phong van
+#   -> HR tiep nhan + gan mentor -> phien OJT -> mentor duyet nhat ky -> bai nop
+#   -> mentor/GV cham diem -> chot + ghi de + khoa diem -> to trinh DN ngoai
+#   -> ho so SV -> thong bao.
 #
 # Script co the chay lai: moi buoc deu kiem tra du lieu da co truoc khi tao.
-# Luu y: 4 tai khoan seed (tru admin) dang bat buoc doi mat khau lan dau nen
-# phai tat co phai_doi_mat_khau truoc khi chay script (xem README muc du lieu demo).
+# Luu y: cac tai khoan seed nghiep vu (tru admin) dang bat buoc doi mat khau lan
+# dau nen phai tat co phai_doi_mat_khau truoc khi chay script (xem README muc du lieu demo).
 # ============================================================================
 
 [CmdletBinding()]
@@ -104,9 +105,10 @@ function LayHet {
     return @($kq)
 }
 
-Write-Host '=== 1. Dang nhap 4 vai tro ===' -ForegroundColor Cyan
+Write-Host '=== 1. Dang nhap 5 vai tro ===' -ForegroundColor Cyan
 $admin  = Login 'admin@ute.udn.vn'    'Admin@2026'
 $gv     = Login 'gv001@gv.ute.udn.vn' 'GiangVien@2026'
+$hr     = Login 'hr01@gmail.com'      'Ojt@2026'
 $mentor = Login 'mentor01@gmail.com'  'Mentor@2026'
 $sv     = Login 'sv001@sv.ute.udn.vn' 'SinhVien@2026'
 
@@ -120,12 +122,12 @@ $rubricDn      = '10000000-0000-0000-0000-000000000001'
 $rubricGv      = '20000000-0000-0000-0000-000000000002'
 
 Write-Host '=== 2. Bai tuyen dung: tao 3 bai, duyet 1, tra ve 1 ===' -ForegroundColor Cyan
-$dsBai = LayHet "/bai-tuyen-dung?page=1&pageSize=100&maDot=$maDot" $mentor.accessToken
+$dsBai = LayHet "/bai-tuyen-dung?page=1&pageSize=100&maDot=$maDot" $hr.accessToken
 function TimBai($ten) { return ($dsBai | Where-Object { $_.tenViTri -eq $ten } | Select-Object -First 1) }
 
 $bai1 = TimBai $duLieu.bai1.tenViTri
 if (-not $bai1) {
-    $bai1 = Goi 'POST' '/bai-tuyen-dung' $mentor.accessToken $duLieu.bai1
+    $bai1 = Goi 'POST' '/bai-tuyen-dung' $hr.accessToken $duLieu.bai1
 }
 else { Write-Host '  [..] Bai 1 da ton tai, bo qua tao moi.' -ForegroundColor DarkGray }
 
@@ -135,7 +137,7 @@ if ($bai1 -and $bai1.trangThaiDuyet -eq 'ChoDuyet') {
 
 $bai2 = TimBai $duLieu.bai2.tenViTri
 if (-not $bai2) {
-    $bai2 = Goi 'POST' '/bai-tuyen-dung' $mentor.accessToken $duLieu.bai2
+    $bai2 = Goi 'POST' '/bai-tuyen-dung' $hr.accessToken $duLieu.bai2
 }
 else { Write-Host '  [..] Bai 2 da ton tai, bo qua tao moi.' -ForegroundColor DarkGray }
 
@@ -147,7 +149,7 @@ if ($bai2 -and $bai2.trangThaiDuyet -eq 'ChoDuyet') {
 
 $bai3 = TimBai $duLieu.bai3.tenViTri
 if (-not $bai3) {
-    $bai3 = Goi 'POST' '/bai-tuyen-dung' $mentor.accessToken $duLieu.bai3
+    $bai3 = Goi 'POST' '/bai-tuyen-dung' $hr.accessToken $duLieu.bai3
 }
 else { Write-Host '  [..] Bai 3 da ton tai, bo qua tao moi.' -ForegroundColor DarkGray }
 
@@ -179,16 +181,17 @@ if ($bai1) {
     else { Write-Host '  [..] Ho so ung tuyen da ton tai, bo qua nop moi.' -ForegroundColor DarkGray }
 }
 if ($hoSo -and $hoSo.trangThai -eq 'ChoDuyet') {
-    Goi 'PATCH' "/ung-tuyen/$($hoSo.maHoSo)/moi-phong-van" $mentor.accessToken @{
+    Goi 'PATCH' "/ung-tuyen/$($hoSo.maHoSo)/moi-phong-van" $hr.accessToken @{
         ngayPhongVan = '2026-12-05T09:00:00'
         hinhThuc     = 'ONLINE'
         ghiChu       = 'Phong van qua Google Meet, 30 phut.'
     } | Out-Null
 }
 if ($hoSo -and $hoSo.trangThai -in @('ChoDuyet', 'MoiPV')) {
-    Goi 'PATCH' "/ung-tuyen/$($hoSo.maHoSo)/ket-qua" $mentor.accessToken @{
+    Goi 'PATCH' "/ung-tuyen/$($hoSo.maHoSo)/ket-qua" $hr.accessToken @{
         tiepNhan       = $true
         ketQuaPhongVan = 'Dat yeu cau, nhan sinh vien thuc tap.'
+        maMentor       = $maNhanVien
     } | Out-Null
 }
 

@@ -3,7 +3,7 @@
 ## 1. Trạng thái repository (quan trọng)
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
-- Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `web` trong compose).
+- Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `frontend` trong compose).
 - `database/schema.sql` (34 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
@@ -32,6 +32,9 @@
 ## 3. Cách chạy hạ tầng (PowerShell)
 
 ```powershell
+# 0. Chạy nhanh toàn bộ (tự bật Docker Desktop, build, chờ health, mở web 5081)
+.\run.ps1                 # hoặc .\run.ps1 -NoBuild / -Demo / -Status / -Stop / -ResetDb
+
 # 1a. Chạy full stack (PostgreSQL + Redis + MailHog + API + pgAdmin)
 docker compose up -d --build
 
@@ -129,8 +132,7 @@ src/
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
-- Seed có **8 tài khoản**: admin (`Admin@2026`), giáo vụ/GV/SV/mentor (mật khẩu riêng trong `seed.sql`) và 3 vai trò lãnh đạo chỉ xem (`Ojt@2026`).
-- Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Script cần tắt `phai_doi_mat_khau` cho 4 tài khoản nghiệp vụ trước khi chạy.
+- Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Script cần tắt `phai_doi_mat_khau` cho các tài khoản nghiệp vụ (trừ admin) trước khi chạy.
 
 ## 7. Auth & phân quyền
 
