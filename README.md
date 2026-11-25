@@ -235,6 +235,9 @@ Unit test: **215/215 PASS**, build `0 warning / 0 error`.
 
 Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Ojt@2026` cho mọi tài khoản** (`Auth:DefaultPassword`, không sinh ngẫu nhiên từng email) — người dùng phải đổi ở lần đăng nhập đầu.
 
+> Bảng trên áp dụng cho **seed local**. Bản demo online đã đổi mật khẩu admin và tắt
+> bắt buộc đổi mật khẩu cho các tài khoản demo (xem `deploy/README.md`).
+
 ### Dữ liệu demo cho giao diện
 
 `seed.sql` chỉ có dữ liệu danh mục (đợt, lịch, rubric, tài khoản). Để có dữ liệu đầy đủ cho mọi màn hình, chạy script gọi API thật theo đúng luồng nghiệp vụ:
