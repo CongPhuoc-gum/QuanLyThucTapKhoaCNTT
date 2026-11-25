@@ -166,6 +166,7 @@ public class UserService : IUserService
         if (!string.IsNullOrWhiteSpace(request.AnhDaiDien))
             nguoiDung.AnhDaiDien = request.AnhDaiDien;
 
+        await CapNhatMaSoAsync(nguoiDung, request.HoSo, cancellationToken);
         CapNhatHoSo(nguoiDung, request.HoSo);
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -652,6 +653,55 @@ public class UserService : IUserService
 
             default:
                 throw new AppException("Vai trò không hợp lệ.", 422);
+        }
+    }
+
+    /// <summary>
+    /// Cho phép cập nhật mã số hồ sơ khi Khoa cấp mã chính thức (import tạm sinh mã từ email).
+    /// Kiểm tra trùng với hồ sơ khác trước khi ghi.
+    /// </summary>
+    private async Task CapNhatMaSoAsync(
+        NguoiDung nguoiDung, HoSoRequest? hoSo, CancellationToken cancellationToken)
+    {
+        if (hoSo is null) return;
+
+        if (nguoiDung.SinhVien is not null && !string.IsNullOrWhiteSpace(hoSo.MaSoSinhVien))
+        {
+            var ma = hoSo.MaSoSinhVien.Trim();
+            if (ma != nguoiDung.SinhVien.MaSoSinhVien)
+            {
+                if (await _db.SinhViens.AnyAsync(
+                        s => s.MaSoSinhVien == ma && s.Id != nguoiDung.SinhVien.Id, cancellationToken))
+                    throw AppException.Conflict($"Mã số sinh viên {ma} đã tồn tại.");
+
+                nguoiDung.SinhVien.MaSoSinhVien = ma;
+            }
+        }
+
+        if (nguoiDung.GiangVien is not null && !string.IsNullOrWhiteSpace(hoSo.MaSoGiangVien))
+        {
+            var ma = hoSo.MaSoGiangVien.Trim();
+            if (ma != nguoiDung.GiangVien.MaSoGiangVien)
+            {
+                if (await _db.GiangViens.AnyAsync(
+                        g => g.MaSoGiangVien == ma && g.Id != nguoiDung.GiangVien.Id, cancellationToken))
+                    throw AppException.Conflict($"Mã số giảng viên {ma} đã tồn tại.");
+
+                nguoiDung.GiangVien.MaSoGiangVien = ma;
+            }
+        }
+
+        if (nguoiDung.GiaoVu is not null && !string.IsNullOrWhiteSpace(hoSo.MaSoCanBo))
+        {
+            var ma = hoSo.MaSoCanBo.Trim();
+            if (ma != nguoiDung.GiaoVu.MaSoCanBo)
+            {
+                if (await _db.GiaoVus.AnyAsync(
+                        g => g.MaSoCanBo == ma && g.Id != nguoiDung.GiaoVu.Id, cancellationToken))
+                    throw AppException.Conflict($"Mã số cán bộ {ma} đã tồn tại.");
+
+                nguoiDung.GiaoVu.MaSoCanBo = ma;
+            }
         }
     }
 

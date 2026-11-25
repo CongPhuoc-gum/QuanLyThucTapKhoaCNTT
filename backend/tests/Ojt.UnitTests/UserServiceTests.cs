@@ -171,6 +171,61 @@ public class UserServiceTests
         Assert.Equal("GVU999", item.HoSo?.MaSoCanBo);
     }
 
+    [Fact]
+    public async Task Sua_GiangVien_CapNhatDuocMaSoTuEmailSangMaThat()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        var tao = await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Tạm",
+            Email = "gv-tam@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { MaSoGiangVien = "GVTAM", HocVi = "Thạc sĩ" }
+        });
+
+        await service.SuaAsync(tao.MaNguoiDung, new SuaNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Tạm",
+            HoSo = new HoSoRequest { MaSoGiangVien = "GV999", HocVi = "Tiến sĩ" }
+        });
+
+        var giangVien = await db.GiangViens.SingleAsync(g => g.MaNguoiDung == tao.MaNguoiDung);
+        Assert.Equal("GV999", giangVien.MaSoGiangVien);
+        Assert.Equal("Tiến sĩ", giangVien.HocVi);
+    }
+
+    [Fact]
+    public async Task Sua_MaSoGiangVienTrung_BaoLoi409()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Một",
+            Email = "gv-mot@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { MaSoGiangVien = "GV001X" }
+        });
+        var hai = await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Hai",
+            Email = "gv-hai@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { MaSoGiangVien = "GV002X" }
+        });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.SuaAsync(hai.MaNguoiDung, new SuaNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Hai",
+            HoSo = new HoSoRequest { MaSoGiangVien = "GV001X" }
+        }));
+
+        Assert.Equal(409, ex.StatusCode);
+    }
+
     // ---------------------------------------------------------------------
     // P1.7 — import tài khoản hàng loạt (file Excel)
     // ---------------------------------------------------------------------
