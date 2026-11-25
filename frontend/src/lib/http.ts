@@ -7,10 +7,11 @@ import { session } from './storage'
 /** Sự kiện phát ra khi phiên đăng nhập hết hạn (AuthContext lắng nghe). */
 export const UNAUTHORIZED_EVENT = 'ojt:unauthorized'
 
+// Không đặt Content-Type mặc định: axios tự dùng application/json cho object
+// và để trình duyệt tự sinh multipart/boundary khi gửi FormData (upload file CV).
 const client = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30_000,
-  headers: { 'Content-Type': 'application/json' },
 })
 
 interface RetryableConfig extends AxiosRequestConfig {
