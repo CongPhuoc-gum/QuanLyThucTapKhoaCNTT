@@ -234,7 +234,9 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             cancellationToken: cancellationToken);
     }
 
-    private const int KichThuocFileCvToiDa = 5 * 1024 * 1024;
+    // Vercel giới hạn body request 4,5 MB nên chặn ở 4 MB để file đi qua được
+    // toàn bộ đường truyền (multipart còn thêm phần header/boundary).
+    private const int KichThuocFileCvToiDa = 4 * 1024 * 1024;
 
     /// <summary>Magic bytes của PDF: "%PDF-".</summary>
     private static readonly byte[] PdfMagic = { 0x25, 0x50, 0x44, 0x46, 0x2D };
@@ -269,7 +271,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         else if (duLieu.Length == 0)
             loi["file"] = new[] { "File CV rỗng." };
         else if (duLieu.Length > KichThuocFileCvToiDa)
-            loi["file"] = new[] { "File CV tối đa 5 MB." };
+            loi["file"] = new[] { "File CV tối đa 4 MB." };
         else if (duLieu.Length < PdfMagic.Length || !duLieu.AsSpan(0, PdfMagic.Length).SequenceEqual(PdfMagic))
             loi["file"] = new[] { "Nội dung file không phải PDF hợp lệ." };
 

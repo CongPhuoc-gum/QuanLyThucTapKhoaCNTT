@@ -44,7 +44,7 @@ interface FormValues {
   maChungChis: string[]
 }
 
-const KICH_THUOC_CV_TOI_DA = 5 * 1024 * 1024
+const KICH_THUOC_CV_TOI_DA = 4 * 1024 * 1024
 
 /**
  * Hồ sơ ứng tuyển (CV) của sinh viên: mỗi sinh viên tạo nhiều hồ sơ,
@@ -210,7 +210,7 @@ export function HoSoCaNhanPage() {
       return Upload.LIST_IGNORE
     }
     if (file.size > KICH_THUOC_CV_TOI_DA) {
-      message.error('File CV tối đa 5 MB.')
+      message.error('File CV tối đa 4 MB.')
       return Upload.LIST_IGNORE
     }
     setFileMoi(file)
@@ -434,7 +434,7 @@ export function HoSoCaNhanPage() {
             </Col>
           </Row>
 
-          <Form.Item label="File CV (PDF, tối đa 5 MB)">
+          <Form.Item label="File CV (PDF, tối đa 4 MB)">
             <Space direction="vertical" size={8} style={{ width: '100%' }}>
               {fileMoi ? (
                 <Space wrap>

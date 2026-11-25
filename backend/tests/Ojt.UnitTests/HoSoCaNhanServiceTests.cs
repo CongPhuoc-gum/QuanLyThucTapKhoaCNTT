@@ -310,12 +310,12 @@ public class HoSoCaNhanServiceTests
     }
 
     [Fact]
-    public async Task TaiFileCv_Qua5Mb_Tra422()
+    public async Task TaiFileCv_Qua4Mb_Tra422()
     {
         var c = await ChuanBiAsync();
         var service = TaoService(c, SinhVien(c));
         var hoSo = await service.TaoAsync(Request(c));
-        var quaLon = new byte[5 * 1024 * 1024 + 1];
+        var quaLon = new byte[4 * 1024 * 1024 + 1];
         PdfBytes().CopyTo(quaLon, 0);
 
         var ex = await Assert.ThrowsAsync<AppException>(() =>

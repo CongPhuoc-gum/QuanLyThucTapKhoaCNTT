@@ -15,7 +15,7 @@ public interface IHoSoCaNhanService
 
     Task XoaAsync(string maHoSoCaNhan, CancellationToken cancellationToken = default);
 
-    /// <summary>Sinh viên tải file PDF cho hồ sơ của mình (tối đa 5 MB).</summary>
+    /// <summary>Sinh viên tải file PDF cho hồ sơ của mình (tối đa 4 MB).</summary>
     Task<HoSoCaNhanResponse> TaiFileCvAsync(
         string maHoSoCaNhan,
         string tenFile,

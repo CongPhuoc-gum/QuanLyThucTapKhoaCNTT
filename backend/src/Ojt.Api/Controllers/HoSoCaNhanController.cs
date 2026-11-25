@@ -82,7 +82,7 @@ public class HoSoCaNhanController : ControllerBase
         return Ok(ApiResponse<object>.Ok(null!, "Đã xóa hồ sơ.", TraceId));
     }
 
-    /// <summary>Sinh viên tải file CV PDF (tối đa 5 MB) cho hồ sơ của mình.</summary>
+    /// <summary>Sinh viên tải file CV PDF (tối đa 4 MB) cho hồ sơ của mình.</summary>
     [HttpPost("{maHoSoCaNhan}/file-cv")]
     [Authorize(Roles = VaiTro.SinhVien)]
     [RequestSizeLimit(6 * 1024 * 1024)]
