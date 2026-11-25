@@ -151,6 +151,26 @@ public class UserServiceTests
         Assert.Equal(200, ketQua.PageSize);
     }
 
+    [Fact]
+    public async Task DanhSach_GiaoVu_TraVeMaSoCanBoTrongHoSo()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giáo Vụ Mới",
+            Email = "giaovu-moi@ute.udn.vn",
+            VaiTro = VaiTro.GiaoVu,
+            HoSo = new HoSoRequest { MaSoCanBo = "GVU999", BoPhan = "Khoa CNTT", ChucVu = "Giáo vụ" }
+        });
+
+        var ketQua = await service.DanhSachAsync(new NguoiDungQuery { TuKhoa = "giaovu-moi" });
+
+        var item = Assert.Single(ketQua.Items);
+        Assert.Equal("GVU999", item.HoSo?.MaSoCanBo);
+    }
+
     // ---------------------------------------------------------------------
     // P1.7 — import tài khoản hàng loạt (file Excel)
     // ---------------------------------------------------------------------

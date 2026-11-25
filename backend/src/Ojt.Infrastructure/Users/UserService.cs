@@ -36,6 +36,7 @@ public class UserService : IUserService
         var q = _db.NguoiDungs.AsNoTracking()
             .Include(n => n.SinhVien)
             .Include(n => n.GiangVien)
+            .Include(n => n.GiaoVu)
             .Include(n => n.NhanVienDn).ThenInclude(x => x!.DoanhNghiep)
             .AsQueryable();
 
