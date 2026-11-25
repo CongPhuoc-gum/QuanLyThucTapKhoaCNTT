@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using Npgsql;
 using Ojt.Api.Common;
 using Ojt.Api.Filters;
 using Ojt.Api.Middleware;
@@ -44,6 +45,11 @@ using Ojt.Infrastructure.Security;
 using Ojt.Infrastructure.Users;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Render/Vercel/Fly cấp cổng qua biến môi trường PORT; Docker compose dùng ASPNETCORE_URLS.
+var congMoiTruong = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(congMoiTruong) && int.TryParse(congMoiTruong, out var cong))
+    builder.WebHost.UseUrls($"http://0.0.0.0:{cong}");
 
 // ---------------------------------------------------------------------------
 // MVC + validation
@@ -119,8 +125,23 @@ builder.Services.AddSwaggerGen(c =>
 // Database
 // ---------------------------------------------------------------------------
 var connectionString = builder.Configuration.GetConnectionString("Default");
+
+// Hosting cloud (Vercel/Neon, Render, Supabase...) thường cấp DATABASE_URL dạng URI.
+// Vercel Postgres (Neon) còn cấp POSTGRES_URL / POSTGRES_URL_NON_POOLING.
+// Chuyển sang connection string Npgsql để không phải sửa cấu hình thủ công.
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL")
+                  ?? Environment.GetEnvironmentVariable("POSTGRES_URL_NON_POOLING")
+                  ?? Environment.GetEnvironmentVariable("POSTGRES_URL");
+if (!string.IsNullOrWhiteSpace(databaseUrl))
+{
+    connectionString = databaseUrl.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+                       || databaseUrl.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+        ? ChuyenDatabaseUrl(databaseUrl)
+        : databaseUrl;
+}
+
 if (string.IsNullOrWhiteSpace(connectionString))
-    throw new InvalidOperationException("Thiếu ConnectionStrings:Default trong appsettings.json");
+    throw new InvalidOperationException("Thiếu ConnectionStrings:Default (hoặc biến môi trường DATABASE_URL).");
 
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
@@ -313,10 +334,15 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 
 app.UseCors("Default");
 
-// Trang test console (chỉ dùng khi phát triển): http://localhost:5080/test
-app.UseDefaultFiles();
-app.UseStaticFiles();
-app.MapGet("/test", () => Results.Redirect("/test-console.html"));
+// Test Console chỉ dành cho dev/nội bộ. Production mặc định tắt để không lộ tài khoản seed.
+var testConsoleEnabled = app.Environment.IsDevelopment()
+                         || app.Configuration.GetValue<bool>("TestConsole:Enabled");
+if (testConsoleEnabled)
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    app.MapGet("/test", () => Results.Redirect("/test-console.html"));
+}
 
 app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();
@@ -328,3 +354,22 @@ app.MapGet("/health", () => new { status = "ok", service = "ojt-api", time = Dat
    .AllowAnonymous();
 
 app.Run();
+
+static string ChuyenDatabaseUrl(string databaseUrl)
+{
+    var uri = new Uri(databaseUrl);
+    var userInfo = uri.UserInfo.Split(':', 2);
+    var laMayCucBo = uri.Host is "localhost" or "127.0.0.1" or "::1";
+
+    var builder = new NpgsqlConnectionStringBuilder
+    {
+        Host = uri.Host,
+        Port = uri.Port > 0 ? uri.Port : 5432,
+        Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
+        Username = Uri.UnescapeDataString(userInfo[0]),
+        Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
+        SslMode = laMayCucBo ? SslMode.Prefer : SslMode.Require,
+    };
+
+    return builder.ConnectionString;
+}

@@ -44,6 +44,7 @@
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       Swagger__Enabled: "true"
+      TestConsole__Enabled: "true"
       ConnectionStrings__Default: "Host=postgres;Port=5432;Database=ojt;Username=postgres;Password=postgres"
       Redis__Enabled: "true"
       Redis__ConnectionString: "redis:6379"
@@ -54,7 +55,7 @@
       Smtp__FromEmail: "no-reply@ojt.local"
       Smtp__FromName: "Hệ thống OJT"
     ports:
-      - "5080:8080"
+      - "5080:80"
     depends_on:
       postgres:
         condition: service_healthy
