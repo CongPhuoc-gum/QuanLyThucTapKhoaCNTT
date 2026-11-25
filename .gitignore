@@ -73,3 +73,6 @@ OLD_ERD_backup/
 KH_ToanBo_DuAn_OJT.md
 KEHOACH_CODE_OJT.md
 BAO_CAO_CSDL_OJT.md
+
+.vercel
+.env*

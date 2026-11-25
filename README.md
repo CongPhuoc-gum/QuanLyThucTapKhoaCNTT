@@ -2,6 +2,14 @@
 
 Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (UTE).
 
+## Link demo online
+
+- Web: **https://ojt-ute.vercel.app**
+- API: `https://ojt-ute.vercel.app/api/v1`
+- Hạ tầng: Vercel (frontend tĩnh + API container) + Neon PostgreSQL.
+- Hướng dẫn deploy lại: [`deploy/README.md`](deploy/README.md).
+- Đây là môi trường demo; không nhập dữ liệu cá nhân thật.
+
 ## Công nghệ
 
 | Lớp | Công nghệ |
@@ -32,7 +40,7 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   └── tests/Ojt.UnitTests/     # xUnit
 ├── frontend/
 │   ├── Dockerfile               # build Vite → nginx
-│   ├── nginx.conf               # SPA fallback + proxy /api → api:8080
+│   ├── nginx.conf               # SPA fallback + proxy /api → api:80
 │   └── src/                     # React Router + Ant Design (8 vai trò)
 ├── database/
 │   ├── schema.sql               # DDL 34 bảng PostgreSQL
@@ -170,7 +178,7 @@ npm run lint     # oxlint
 - Router dùng `react-router-dom` + `lazy()` code-split từng trang; Ant Design 5.
 - Menu và nút hành động lọc theo vai trò; `RequireAuth` / `RequireRole` chặn URL sai quyền → `/403`.
 - Token lưu `localStorage`, axios interceptor tự refresh; 401 hết hạn → tự đăng xuất.
-- Chạy bằng Docker: service `frontend` (nginx, container `ojt_web`) → http://localhost:5081, proxy `/api/` sang `api:8080`.
+- Chạy bằng Docker: service `frontend` (nginx, container `ojt_web`) → http://localhost:5081, proxy `/api/` sang `api:80`.
 - Sinh viên có **bảng tin thực tập** riêng `/bang-tin` (news feed) và **nhiều CV** trong `/ho-so-ca-nhan`; khi ứng tuyển bắt buộc chọn 1 CV.
 
 Màn hình theo vai trò:
@@ -452,7 +460,7 @@ Quy tắc nghiệp vụ P5:
 - **P5.1 thông báo**: mọi thao tác nghiệp vụ chính tự phát thông báo trong ứng dụng + email: mời/kết quả phỏng vấn, bài tuyển dụng được duyệt/trả về (→ **toàn bộ nhân viên DN**, gồm HR và Mentor), nhật ký được duyệt / không duyệt / duyệt thay (→ SV), nhắc hạn nộp trước **3 ngày** (`GioiHanP5.SoNgayNhacHanNop`), điểm được công bố khi khoá (→ SV). Gửi thủ công truyền **đúng một** trong `maNguoiDung` hoặc `vaiTro` (cả hai/rỗng → 422). Job nhắc hạn nộp chống gửi trùng theo `(người dùng, loại sự kiện, URL)`; lỗi gửi mail **không** làm hỏng nghiệp vụ (`daGuiMail = false`, thông báo vẫn lưu).
 - **P5.2 audit log**: `nhat_ky_he_thong` ghi THEM/SUA/XOA/GHI_DE/MO_HAN/KHOA_DIEM; tra cứu lọc theo `tenBang`, `hanhDong`, `maNguoiDung`, `tuNgay`/`denNgay`, `tuKhoa`. Hành động sai → 422. Không audit chính bảng `nhat_ky_he_thong` và `thong_bao`; không log mật khẩu/token/nội dung file.
 - **P5.3 bảo mật**: sai mật khẩu **5 lần → khoá 15 phút** lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s) — không ghi bộ đếm vào DB; Redis tắt thì tự dùng bộ đếm in-memory.
-- **P5.4 Docker**: `backend/Dockerfile` (multi-stage, cổng 8080) + `docker-compose.yml` chạy full stack; API đọc cấu hình qua biến môi trường (`ConnectionStrings__Default`, `Redis__*`, `Smtp__*`).
+- **P5.4 Docker**: `backend/Dockerfile` (multi-stage, cổng 80) + `docker-compose.yml` chạy full stack; API đọc cấu hình qua biến môi trường (`ConnectionStrings__Default`, `Redis__*`, `Smtp__*`).
 
 ### Test Console (UI test bằng chuột)
 

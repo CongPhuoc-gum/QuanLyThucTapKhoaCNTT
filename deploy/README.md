@@ -3,6 +3,15 @@
 Mục tiêu: có một link `https://<ten-du-an>.vercel.app` để ai có link cũng mở được,
 không cần bật máy cá nhân.
 
+## Link đang chạy
+
+- Web: **https://ojt-ute.vercel.app**
+- API: `https://ojt-ute.vercel.app/api/v1`
+- Database: Neon Postgres (Vercel Marketplace), project `ojt-ute`, resource `ojt-db`.
+- Tài khoản admin đã được đổi mật khẩu sau khi deploy (không ghi mật khẩu vào repo).
+- Các tài khoản demo còn lại giữ mật khẩu seed và đã tắt bắt buộc đổi mật khẩu lần đầu
+  để tiện demo 8 vai trò. **Không dùng link này cho dữ liệu thật.**
+
 ## Kiến trúc
 
 ```
@@ -90,11 +99,11 @@ vercel --prod
 Mở link Vercel:
 
 - `/` → trang đăng nhập.
-- Đăng nhập `admin@ute.udn.vn` / `Admin@2026`.
-- **Đổi mật khẩu admin ngay** (menu người dùng → Đổi mật khẩu).
-- Kiểm tra API: mở `/api/v1/auth/me` khi chưa đăng nhập phải trả **401** (không phải 404).
-- `/test` phải trả **404** (Test Console đã tắt).
-- `/swagger` phải trả **404** (Swagger đã tắt).
+- Đăng nhập admin bằng mật khẩu mới (người triển khai giữ).
+- Kiểm tra API: mở `/api/v1/auth/me` khi chưa đăng nhập phải trả **401**.
+- `/health` phải trả JSON `{"status":"ok"}` (rewrite sang service `api`).
+- `/test` và `/swagger` sẽ trả trang SPA (không mở Test Console/Swagger của API).
+  Test Console và Swagger đã tắt ở Production; không bật lại.
 
 ## 4. Bảo mật tối thiểu trước khi gửi link
 

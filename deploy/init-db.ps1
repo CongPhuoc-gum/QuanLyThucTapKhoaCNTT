@@ -15,6 +15,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$DatabaseUrl = $DatabaseUrl.Trim().Trim('"').Trim("'")
 $root = Split-Path -Parent $PSScriptRoot
 $dbDir = Join-Path $root 'database'
 

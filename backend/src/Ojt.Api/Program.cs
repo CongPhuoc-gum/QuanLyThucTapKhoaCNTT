@@ -129,8 +129,9 @@ var connectionString = builder.Configuration.GetConnectionString("Default");
 // Hosting cloud (Vercel/Neon, Render, Supabase...) thường cấp DATABASE_URL dạng URI.
 // Vercel Postgres (Neon) còn cấp POSTGRES_URL / POSTGRES_URL_NON_POOLING.
 // Chuyển sang connection string Npgsql để không phải sửa cấu hình thủ công.
-var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL")
+var databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL_UNPOOLED")
                   ?? Environment.GetEnvironmentVariable("POSTGRES_URL_NON_POOLING")
+                  ?? Environment.GetEnvironmentVariable("DATABASE_URL")
                   ?? Environment.GetEnvironmentVariable("POSTGRES_URL");
 if (!string.IsNullOrWhiteSpace(databaseUrl))
 {
@@ -359,7 +360,27 @@ static string ChuyenDatabaseUrl(string databaseUrl)
 {
     var uri = new Uri(databaseUrl);
     var userInfo = uri.UserInfo.Split(':', 2);
-    var laMayCucBo = uri.Host is "localhost" or "127.0.0.1" or "::1";
+
+    // Tôn trọng ?sslmode=... nếu có; mặc định Prefer để chạy được cả Postgres
+    // local (không SSL) và cloud (Neon/Render/Supabase có SSL).
+    var sslMode = SslMode.Prefer;
+    foreach (var cap in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var phan = cap.Split('=', 2);
+        if (phan.Length == 2 && phan[0].Equals("sslmode", StringComparison.OrdinalIgnoreCase))
+        {
+            sslMode = Uri.UnescapeDataString(phan[1]).ToLowerInvariant() switch
+            {
+                "disable" => SslMode.Disable,
+                "allow" => SslMode.Allow,
+                "prefer" => SslMode.Prefer,
+                "require" => SslMode.Require,
+                "verify-ca" => SslMode.VerifyCA,
+                "verify-full" => SslMode.VerifyFull,
+                _ => SslMode.Prefer,
+            };
+        }
+    }
 
     var builder = new NpgsqlConnectionStringBuilder
     {
@@ -368,7 +389,7 @@ static string ChuyenDatabaseUrl(string databaseUrl)
         Database = Uri.UnescapeDataString(uri.AbsolutePath.TrimStart('/')),
         Username = Uri.UnescapeDataString(userInfo[0]),
         Password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty,
-        SslMode = laMayCucBo ? SslMode.Prefer : SslMode.Require,
+        SslMode = sslMode,
     };
 
     return builder.ConnectionString;
