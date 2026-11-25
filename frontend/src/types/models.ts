@@ -13,6 +13,8 @@ export interface LoginResponse {
   email: string
   hoTen: string
   vaiTro: string
+  /** Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy. */
+  vaiTroPhu?: string | null
   maSinhVien: string | null
   maGiangVien: string | null
   maDoanhNghiep: string | null
@@ -32,6 +34,8 @@ export interface ThongTinNguoiDung {
   hoTen: string
   email: string
   vaiTro: string
+  /** Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy. */
+  vaiTroPhu?: string | null
   trangThai: string
   phaiDoiMatKhau: boolean
   soDienThoai: string | null
@@ -83,6 +87,8 @@ export interface NguoiDung {
   hoTen: string
   email: string
   vaiTro: string
+  /** Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy. */
+  vaiTroPhu?: string | null
   trangThai: string
   phaiDoiMatKhau: boolean
   soDienThoai: string | null

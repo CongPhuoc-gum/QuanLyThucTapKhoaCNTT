@@ -166,10 +166,16 @@ internal sealed class FakeCurrentUser : ICurrentUser
     public string? MaNguoiDung { get; init; } = Guid.NewGuid().ToString();
     public string? Email => "admin@ute.udn.vn";
     public string? VaiTro { get; init; } = "Admin";
+    public string? VaiTroPhu { get; init; }
+    public IReadOnlyList<string> CacVaiTro => new[] { VaiTro ?? string.Empty }
+        .Concat((VaiTroPhu ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.Ordinal)
+        .ToArray();
     public string? MaSinhVien => null;
     public string? MaGiangVien => null;
     public string? MaDoanhNghiep => null;
     public string? IpAddress => "127.0.0.1";
     public bool IsAuthenticated => true;
-    public bool IsInRole(string vaiTro) => VaiTro == vaiTro;
+    public bool IsInRole(string vaiTro) => CacVaiTro.Contains(vaiTro, StringComparer.Ordinal);
 }

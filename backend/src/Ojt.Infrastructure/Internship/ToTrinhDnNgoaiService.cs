@@ -25,7 +25,7 @@ public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
         _audit = audit;
     }
 
-    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
 
     private bool LaQuanLy => VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro);
 

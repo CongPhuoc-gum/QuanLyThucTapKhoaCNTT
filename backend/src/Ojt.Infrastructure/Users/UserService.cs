@@ -131,7 +131,7 @@ public class UserService : IUserService
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.NguoiDung, nguoiDung.Id,
             moTa: $"Cấp tài khoản {nguoiDung.VaiTro}",
-            giaTriMoi: new { nguoiDung.Email, nguoiDung.HoTen, nguoiDung.VaiTro, Cccd = Mask.Cccd(nguoiDung.Cccd) },
+            giaTriMoi: new { nguoiDung.Email, nguoiDung.HoTen, nguoiDung.VaiTro, nguoiDung.VaiTroPhu, Cccd = Mask.Cccd(nguoiDung.Cccd) },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -141,6 +141,7 @@ public class UserService : IUserService
             MaNguoiDung = nguoiDung.Id,
             Email = nguoiDung.Email,
             VaiTro = nguoiDung.VaiTro,
+            VaiTroPhu = nguoiDung.VaiTroPhu,
             PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
             MatKhauBanDau = matKhau
         };
@@ -172,6 +173,7 @@ public class UserService : IUserService
             MaNguoiDung = nguoiDung.Id,
             Email = nguoiDung.Email,
             VaiTro = nguoiDung.VaiTro,
+            VaiTroPhu = nguoiDung.VaiTroPhu,
             PhaiDoiMatKhau = nguoiDung.PhaiDoiMatKhau,
             MatKhauBanDau = MatKhauMacDinh
         };
@@ -187,7 +189,7 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy người dùng.");
 
-        var truoc = new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru };
+        var truoc = new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTroPhu };
 
         nguoiDung.HoTen = request.HoTen.Trim();
         nguoiDung.SoDienThoai = request.SoDienThoai;
@@ -200,13 +202,17 @@ public class UserService : IUserService
         await CapNhatMaSoAsync(nguoiDung, request.HoSo, cancellationToken);
         CapNhatHoSo(nguoiDung, request.HoSo);
 
+        // null = giữ nguyên; chuỗi rỗng = bỏ hết vai trò phụ.
+        if (request.VaiTroPhu is not null)
+            nguoiDung.VaiTroPhu = ChuanHoaVaiTroPhu(request.VaiTroPhu, nguoiDung.VaiTro);
+
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.GhiAsync(
             HanhDong.Sua, TenBang.NguoiDung, nguoiDung.Id,
             moTa: "Cập nhật thông tin người dùng",
             giaTriCu: truoc,
-            giaTriMoi: new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru },
+            giaTriMoi: new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTroPhu },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -393,7 +399,7 @@ public class UserService : IUserService
                 _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
                     HanhDong.Them, TenBang.NguoiDung, nguoiDung.Id,
                     moTa: $"Cấp tài khoản {nguoiDung.VaiTro} (import)",
-                    giaTriMoi: new { nguoiDung.Email, nguoiDung.HoTen, nguoiDung.VaiTro, Cccd = Mask.Cccd(nguoiDung.Cccd) },
+                    giaTriMoi: new { nguoiDung.Email, nguoiDung.HoTen, nguoiDung.VaiTro, nguoiDung.VaiTroPhu, Cccd = Mask.Cccd(nguoiDung.Cccd) },
                     maNguoiDung: _currentUser.MaNguoiDung,
                     ip: _currentUser.IpAddress));
 
@@ -505,6 +511,7 @@ public class UserService : IUserService
             HoTen = request.HoTen.Trim(),
             Email = email,
             VaiTro = request.VaiTro,
+            VaiTroPhu = ChuanHoaVaiTroPhu(request.VaiTroPhu, request.VaiTro),
             MatKhauHash = matKhauHash,
             // Demo: dùng ngay mật khẩu mặc định, người dùng tự đổi trong "Tài khoản của tôi".
             PhaiDoiMatKhau = false,
@@ -518,6 +525,55 @@ public class UserService : IUserService
             MaGiaoVuCap = maGiaoVuCap,
             NgayTao = now
         };
+    }
+
+    /// <summary>
+    /// Chuẩn hoá và kiểm tra vai trò phụ. Hiện chỉ cho phép vai trò lãnh đạo
+    /// (LanhDaoKhoa/TrungKhoa/TrungBoMon) và phải khác vai trò chính — nhờ vậy
+    /// không phát sinh hồ sơ 1-1 thứ hai (sinh viên/giáo vụ/doanh nghiệp).
+    /// </summary>
+    private static string? ChuanHoaVaiTroPhu(string? vaiTroPhu, string vaiTroChinh)
+    {
+        var ds = VaiTro.TachVaiTroPhu(vaiTroPhu);
+        if (ds.Length == 0) return null;
+
+        // Chỉ tài khoản đã có hồ sơ (GV/Giáo vụ/Admin) mới được kiêm nhiệm lãnh đạo.
+        // Sinh viên/doanh nghiệp không nhận vai trò phụ để tránh mở nhầm quyền đọc.
+        if (vaiTroChinh is not (VaiTro.GiangVien or VaiTro.GiaoVu or VaiTro.Admin))
+            throw new AppException(
+                "Chỉ tài khoản Giảng viên, Giáo vụ hoặc Quản trị mới được gắn vai trò phụ lãnh đạo.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["vaiTroPhu"] = new[] { "Vai trò phụ chỉ áp dụng cho Giảng viên/Giáo vụ/Quản trị." }
+                });
+
+        var loi = new Dictionary<string, string[]>();
+        foreach (var vaiTro in ds)
+        {
+            if (!VaiTro.TatCa.Contains(vaiTro, StringComparer.Ordinal))
+            {
+                loi["vaiTroPhu"] = new[] { $"Vai trò phụ '{vaiTro}' không hợp lệ." };
+                break;
+            }
+
+            if (string.Equals(vaiTro, vaiTroChinh, StringComparison.Ordinal))
+            {
+                loi["vaiTroPhu"] = new[] { "Vai trò phụ phải khác vai trò chính." };
+                break;
+            }
+
+            if (!VaiTro.LaLanhDao(vaiTro))
+            {
+                loi["vaiTroPhu"] = new[] { "Vai trò phụ hiện chỉ hỗ trợ LanhDaoKhoa, TrungKhoa hoặc TrungBoMon." };
+                break;
+            }
+        }
+
+        if (loi.Count > 0)
+            throw new AppException("Vai trò phụ không hợp lệ.", 422, loi);
+
+        return string.Join(",", ds);
     }
 
     /// <summary>
@@ -608,6 +664,7 @@ public class UserService : IUserService
                     HocVi = hoSo.HocVi,
                     BoMon = hoSo.BoMon,
                     ChuyenMon = hoSo.ChuyenMon,
+                    ChucVu = hoSo.ChucVu,
                     SoSinhVienToiDa = hoSo.SoSinhVienToiDa
                 });
                 break;
@@ -755,6 +812,7 @@ public class UserService : IUserService
             nguoiDung.GiangVien.HocVi = hoSo.HocVi ?? nguoiDung.GiangVien.HocVi;
             nguoiDung.GiangVien.BoMon = hoSo.BoMon ?? nguoiDung.GiangVien.BoMon;
             nguoiDung.GiangVien.ChuyenMon = hoSo.ChuyenMon ?? nguoiDung.GiangVien.ChuyenMon;
+            nguoiDung.GiangVien.ChucVu = hoSo.ChucVu ?? nguoiDung.GiangVien.ChucVu;
             nguoiDung.GiangVien.SoSinhVienToiDa = hoSo.SoSinhVienToiDa ?? nguoiDung.GiangVien.SoSinhVienToiDa;
         }
 
@@ -833,6 +891,7 @@ public class UserService : IUserService
         HoTen = n.HoTen,
         Email = n.Email,
         VaiTro = n.VaiTro,
+        VaiTroPhu = n.VaiTroPhu,
         TrangThai = n.TrangThai,
         PhaiDoiMatKhau = n.PhaiDoiMatKhau,
         SoDienThoai = n.SoDienThoai,
@@ -859,7 +918,7 @@ public class UserService : IUserService
             SoSinhVienToiDa = n.GiangVien?.SoSinhVienToiDa,
             MaSoCanBo = n.GiaoVu?.MaSoCanBo,
             BoPhan = n.GiaoVu?.BoPhan,
-            ChucVu = n.GiaoVu?.ChucVu,
+            ChucVu = n.GiangVien?.ChucVu ?? n.GiaoVu?.ChucVu,
             MaDoanhNghiep = n.NhanVienDn?.MaDoanhNghiep,
             TenDoanhNghiep = n.NhanVienDn?.DoanhNghiep?.TenDoanhNghiep,
             ChucDanh = n.NhanVienDn?.ChucDanh,

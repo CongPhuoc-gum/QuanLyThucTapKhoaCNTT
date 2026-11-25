@@ -25,7 +25,7 @@ public class BaiNopService : IBaiNopService
         _audit = audit;
     }
 
-    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
 
     // -------------------------------------------------------------------
     // Danh sách / chi tiết

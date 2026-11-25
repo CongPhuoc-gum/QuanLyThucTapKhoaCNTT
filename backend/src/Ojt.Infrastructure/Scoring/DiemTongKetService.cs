@@ -376,7 +376,7 @@ public class DiemTongKetService : IDiemTongKetService
     // -------------------------------------------------------------------
     public async Task<DashboardDiemResponse> DashboardAsync(string maDot, CancellationToken cancellationToken = default)
     {
-        if (!VaiTro.DuocXemToanBo(_currentUser.VaiTro))
+        if (!VaiTro.DuocXemToanBo(_currentUser.CacVaiTro))
             throw AppException.Forbidden("Bạn không có quyền xem dashboard điểm của đợt.");
 
         var dot = await _db.DotOjts.AsNoTracking()
@@ -474,7 +474,7 @@ public class DiemTongKetService : IDiemTongKetService
 
     public async Task<XuatDiemResult> XuatCsvAsync(string maDot, CancellationToken cancellationToken = default)
     {
-        if (!VaiTro.DuocXemToanBo(_currentUser.VaiTro))
+        if (!VaiTro.DuocXemToanBo(_currentUser.CacVaiTro))
             throw AppException.Forbidden("Bạn không có quyền xuất bảng điểm của đợt.");
 
         _ = await _db.DotOjts.AsNoTracking()
@@ -551,7 +551,7 @@ public class DiemTongKetService : IDiemTongKetService
     private async Task<IQueryable<DiemTongKet>> ApDungDataScopeAsync(
         IQueryable<DiemTongKet> q, CancellationToken cancellationToken)
     {
-        if (VaiTro.DuocXemToanBo(_currentUser.VaiTro)) return q;
+        if (VaiTro.DuocXemToanBo(_currentUser.CacVaiTro)) return q;
 
         if (_currentUser.IsInRole(VaiTro.SinhVien))
         {
@@ -584,7 +584,7 @@ public class DiemTongKetService : IDiemTongKetService
 
     private async Task KiemTraQuyenXemAsync(DiemTongKet ban, CancellationToken cancellationToken)
     {
-        if (VaiTro.DuocXemToanBo(_currentUser.VaiTro)) return;
+        if (VaiTro.DuocXemToanBo(_currentUser.CacVaiTro)) return;
 
         var phien = await LayPhienAsync(ban.MaDot, ban.MaSinhVien, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy điểm tổng kết.");

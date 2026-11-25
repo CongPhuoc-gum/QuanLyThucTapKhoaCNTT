@@ -60,6 +60,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.HoTen).HasColumnName("ho_ten").HasMaxLength(100).IsRequired();
             e.Property(x => x.Email).HasColumnName("email").HasMaxLength(150).IsRequired();
             e.Property(x => x.VaiTro).HasColumnName("vai_tro").HasMaxLength(20).IsRequired();
+            e.Property(x => x.VaiTroPhu).HasColumnName("vai_tro_phu").HasMaxLength(100);
             e.Property(x => x.MatKhauHash).HasColumnName("mat_khau_hash").HasMaxLength(255);
             e.Property(x => x.PhaiDoiMatKhau).HasColumnName("phai_doi_mat_khau");
             e.Property(x => x.GioiTinh).HasColumnName("gioi_tinh").HasMaxLength(10);
@@ -116,6 +117,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.HocVi).HasColumnName("hoc_vi").HasMaxLength(30);
             e.Property(x => x.BoMon).HasColumnName("bo_mon").HasMaxLength(100);
             e.Property(x => x.ChuyenMon).HasColumnName("chuyen_mon").HasMaxLength(100);
+            e.Property(x => x.ChucVu).HasColumnName("chuc_vu").HasMaxLength(100);
             e.Property(x => x.SoSinhVienToiDa).HasColumnName("so_sinh_vien_toi_da");
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.NgaySua).HasColumnName("ngay_sua");

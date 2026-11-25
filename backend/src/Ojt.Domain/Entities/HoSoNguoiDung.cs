@@ -25,6 +25,7 @@ public class GiangVien : BaseEntity, IDeleteAuditable
     public string? HocVi { get; set; }
     public string? BoMon { get; set; }
     public string? ChuyenMon { get; set; }
+    public string? ChucVu { get; set; }
     public int? SoSinhVienToiDa { get; set; }
 
     public NguoiDung NguoiDung { get; set; } = null!;

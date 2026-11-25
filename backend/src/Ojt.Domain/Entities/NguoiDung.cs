@@ -6,6 +6,14 @@ public class NguoiDung : BaseEntity, IDeleteAuditable
     public string HoTen { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy — ví dụ giảng viên kiêm
+    /// Trưởng bộ môn. Chỉ dùng để mở thêm quyền đọc; vai trò chính vẫn quyết định
+    /// hồ sơ và phạm vi ghi dữ liệu.
+    /// </summary>
+    public string? VaiTroPhu { get; set; }
+
     public string? MatKhauHash { get; set; }
     public bool PhaiDoiMatKhau { get; set; } = true;
 

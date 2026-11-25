@@ -30,6 +30,67 @@ public class UserServiceTests
         }
     };
 
+    private static TaoNguoiDungRequest YeuCauGiangVien(string email = "gv999@ute.udn.vn") => new()
+    {
+        HoTen = "Giảng Viên Mới",
+        Email = email,
+        VaiTro = VaiTro.GiangVien,
+        VaiTroPhu = VaiTro.TrungBoMon,
+        HoSo = new HoSoRequest
+        {
+            MaSoGiangVien = "GV999",
+            HocVi = "Thạc sĩ",
+            BoMon = "Công nghệ thông tin",
+            ChuyenMon = "Công nghệ thông tin",
+            ChucVu = "Phó Trưởng Bộ môn Công nghệ thông tin",
+            SoSinhVienToiDa = 10
+        }
+    };
+
+    [Fact]
+    public async Task TaoGiangVien_KiemNhiem_LuuVaiTroPhuVaChucVu()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        var ketQua = await service.TaoAsync(YeuCauGiangVien());
+
+        Assert.Equal(VaiTro.TrungBoMon, ketQua.VaiTroPhu);
+
+        var nguoiDung = await db.NguoiDungs.FindAsync(ketQua.MaNguoiDung);
+        Assert.Equal(VaiTro.TrungBoMon, nguoiDung!.VaiTroPhu);
+
+        var giangVien = await db.GiangViens.FirstOrDefaultAsync(g => g.MaNguoiDung == ketQua.MaNguoiDung);
+        Assert.NotNull(giangVien);
+        Assert.Equal("Phó Trưởng Bộ môn Công nghệ thông tin", giangVien!.ChucVu);
+    }
+
+    [Fact]
+    public async Task TaoSinhVien_GanVaiTroPhu_TraVe422()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+        var yeuCau = YeuCauSinhVien();
+        yeuCau.VaiTroPhu = VaiTro.TrungBoMon;
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(yeuCau));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaoGiangVien_VaiTroPhuKhongPhaiLanhDao_TraVe422()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+        var yeuCau = YeuCauGiangVien();
+        yeuCau.VaiTroPhu = VaiTro.GiaoVu;
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(yeuCau));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
     [Fact]
     public async Task TaoSinhVien_ThanhCong_TaoKemHoSoVaMatKhauMacDinh()
     {

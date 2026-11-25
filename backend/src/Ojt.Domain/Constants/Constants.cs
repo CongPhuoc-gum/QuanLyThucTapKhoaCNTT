@@ -25,9 +25,30 @@ public static class VaiTro
     public static bool LaQuanLyDaoTao(string? vaiTro)
         => vaiTro is Admin or GiaoVu;
 
+    /// <summary>Vai trò lãnh đạo (chỉ đọc dữ liệu toàn khoa/bộ môn).</summary>
+    public static bool LaLanhDao(string? vaiTro)
+        => vaiTro is LanhDaoKhoa or TrungKhoa or TrungBoMon;
+
     /// <summary>Vai trò được xem toàn bộ dữ liệu thực tập (không phải dữ liệu của riêng mình).</summary>
     public static bool DuocXemToanBo(string? vaiTro)
         => vaiTro is Admin or GiaoVu or LanhDaoKhoa or TrungKhoa or TrungBoMon;
+
+    /// <summary>
+    /// Xem toàn bộ khi vai trò chính hoặc bất kỳ vai trò phụ nào đủ quyền.
+    /// Giảng viên kiêm Trưởng bộ môn dùng quyền đọc của vai trò phụ, nhưng vẫn
+    /// giữ phạm vi ghi theo vai trò chính (chỉ chấm/duyệt phiên mình phụ trách).
+    /// </summary>
+    public static bool DuocXemToanBo(IEnumerable<string> vaiTros)
+        => vaiTros.Any(v => DuocXemToanBo(v));
+
+    /// <summary>Tách chuỗi vai trò phụ "A,B" thành mảng, bỏ trùng và khoảng trắng.</summary>
+    public static string[] TachVaiTroPhu(string? vaiTroPhu)
+        => string.IsNullOrWhiteSpace(vaiTroPhu)
+            ? Array.Empty<string>()
+            : vaiTroPhu
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
 }
 
 /// <summary>

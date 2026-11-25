@@ -32,6 +32,12 @@ export const COT_IMPORT_NGUOI_DUNG: CotImportNguoiDung[] = [
     bietDanh: ['Email Khoa công bố (@ute.udn.vn)', 'Email gốc (@ute.udn.vn)', 'Email cần dùng khi import (@gv.ute.udn.vn)'],
   },
   { key: 'vaiTro', header: 'Vai trò (*)', width: 18, batBuoc: true, goiY: 'Sinh viên / Giảng viên / Giáo vụ / Nhân viên DN / Quản trị' },
+  {
+    key: 'vaiTroPhu',
+    header: 'Vai trò phụ (kiêm nhiệm)',
+    width: 24,
+    goiY: 'Bỏ trống, hoặc: Lãnh đạo khoa / Trưởng khoa / Trưởng bộ môn (dùng cho GV kiêm nhiệm)',
+  },
   { key: 'soDienThoai', header: 'Số điện thoại', width: 15 },
   { key: 'gioiTinh', header: 'Giới tính', width: 12, goiY: 'Nam / Nữ / Khác' },
   { key: 'ngaySinh', header: 'Ngày sinh (dd/mm/yyyy)', width: 20 },
@@ -137,6 +143,8 @@ export interface DongNguoiDungImport {
   email: string
   vaiTro: string
   vaiTroNhap: string
+  /** Vai trò phụ đã chuẩn hoá (LanhDaoKhoa | TrungKhoa | TrungBoMon) hoặc null. */
+  vaiTroPhu: string | null
   /** Tên doanh nghiệp đã khớp (chỉ dùng để xem trước). */
   tenDoanhNghiep: string | null
   soDienThoai: string | null
@@ -348,6 +356,18 @@ export async function docFileNguoiDung(
         loi.push('Email giảng viên phải có đuôi @gv.ute.udn.vn hoặc @ute.udn.vn.')
       }
 
+      const vaiTroPhuNhap = docCot(row, 'vaiTroPhu')
+      const vaiTroPhu = vaiTroPhuNhap ? (VAI_TRO_THEO_TEN[chuanHoa(vaiTroPhuNhap)] ?? null) : null
+      if (vaiTroPhuNhap) {
+        if (!vaiTroPhu) {
+          loi.push(`Vai trò phụ "${vaiTroPhuNhap}" không hợp lệ.`)
+        } else if (!['LanhDaoKhoa', 'TrungKhoa', 'TrungBoMon'].includes(vaiTroPhu)) {
+          loi.push('Vai trò phụ chỉ hỗ trợ Lãnh đạo khoa, Trưởng khoa hoặc Trưởng bộ môn.')
+        } else if (vaiTroPhu === vaiTro) {
+          loi.push('Vai trò phụ phải khác vai trò chính.')
+        }
+      }
+
       const soDienThoai = docCot(row, 'soDienThoai')
       if (soDienThoai && !/^[0-9]{10,11}$/.test(soDienThoai)) {
         loi.push('Số điện thoại phải gồm 10-11 chữ số.')
@@ -430,6 +450,7 @@ export async function docFileNguoiDung(
         email,
         vaiTro,
         vaiTroNhap,
+        vaiTroPhu,
         tenDoanhNghiep,
         soDienThoai: soDienThoai || null,
         gioiTinh,
@@ -518,6 +539,7 @@ export function taoPayloadNguoiDung(dong: DongNguoiDungImport) {
     hoTen: dong.hoTen,
     email: dong.email,
     vaiTro: dong.vaiTro,
+    vaiTroPhu: dong.vaiTroPhu,
     soDienThoai: dong.soDienThoai,
     gioiTinh: dong.gioiTinh,
     ngaySinh: dong.ngaySinh,

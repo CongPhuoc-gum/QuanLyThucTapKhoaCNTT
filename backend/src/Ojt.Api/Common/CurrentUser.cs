@@ -21,8 +21,16 @@ public class CurrentUser : ICurrentUser
     public string? Email => Context?.User.FindFirstValue(ClaimTypes.Email)
                             ?? Context?.User.FindFirstValue("email");
 
-    public string? VaiTro => Context?.User.FindFirstValue(ClaimTypes.Role)
+    public string? VaiTro => LayClaim("vaiTroChinh")
+                             ?? Context?.User.FindFirstValue(ClaimTypes.Role)
                              ?? Context?.User.FindFirstValue("role");
+
+    public IReadOnlyList<string> CacVaiTro => Context?.User
+        .FindAll(ClaimTypes.Role)
+        .Select(c => c.Value)
+        .Where(v => !string.IsNullOrWhiteSpace(v))
+        .Distinct(StringComparer.Ordinal)
+        .ToArray() ?? Array.Empty<string>();
 
     public string? MaSinhVien => LayClaim("maSinhVien");
     public string? MaGiangVien => LayClaim("maGiangVien");
@@ -32,7 +40,8 @@ public class CurrentUser : ICurrentUser
 
     public bool IsAuthenticated => Context?.User.Identity?.IsAuthenticated ?? false;
 
-    public bool IsInRole(string vaiTro) => string.Equals(VaiTro, vaiTro, StringComparison.Ordinal);
+    public bool IsInRole(string vaiTro)
+        => CacVaiTro.Any(v => string.Equals(v, vaiTro, StringComparison.Ordinal));
 
     private string? LayClaim(string ten)
     {

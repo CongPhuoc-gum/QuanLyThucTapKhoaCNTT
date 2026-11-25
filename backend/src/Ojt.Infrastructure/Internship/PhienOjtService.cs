@@ -25,7 +25,7 @@ public class PhienOjtService : IPhienOjtService
         _audit = audit;
     }
 
-    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
 
     public async Task<PagedResult<PhienOjtResponse>> DanhSachAsync(PhienOjtQuery query, CancellationToken cancellationToken = default)
     {

@@ -17,6 +17,8 @@ CREATE TABLE nguoi_dung (
     ho_ten VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL,
     vai_tro VARCHAR(20) NOT NULL CHECK (vai_tro IN ('SinhVien','GiangVien','GiaoVu','NhanVienDN','Admin','LanhDaoKhoa','TrungKhoa','TrungBoMon')),
+    -- Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy; hiện dùng cho GV kiêm lãnh đạo.
+    vai_tro_phu VARCHAR(100),
     mat_khau_hash VARCHAR(255),
     phai_doi_mat_khau BOOLEAN NOT NULL DEFAULT TRUE,
     gioi_tinh VARCHAR(10),
@@ -62,6 +64,7 @@ CREATE TABLE giang_vien (
     hoc_vi VARCHAR(30),
     bo_mon VARCHAR(100),
     chuyen_mon VARCHAR(100),
+    chuc_vu VARCHAR(100),
     so_sinh_vien_toi_da INT DEFAULT 15 CHECK (so_sinh_vien_toi_da BETWEEN 5 AND 20),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,

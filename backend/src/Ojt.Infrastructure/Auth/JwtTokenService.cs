@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using Ojt.Application.Auth;
+using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Auth;
@@ -11,6 +12,7 @@ namespace Ojt.Infrastructure.Auth;
 /// <summary>Tạo/đọc JWT access token (30 phút) và refresh token (7 ngày).</summary>
 public class JwtTokenService : ITokenService
 {
+    public const string ClaimVaiTroChinh = "vaiTroChinh";
     public const string ClaimMaSinhVien = "maSinhVien";
     public const string ClaimMaGiangVien = "maGiangVien";
     public const string ClaimMaDoanhNghiep = "maDoanhNghiep";
@@ -36,6 +38,7 @@ public class JwtTokenService : ITokenService
             new(JwtRegisteredClaimNames.Email, nguoiDung.Email),
             new(ClaimTypes.NameIdentifier, nguoiDung.Id),
             new(ClaimTypes.Name, nguoiDung.HoTen),
+            new(ClaimVaiTroChinh, nguoiDung.VaiTro),
             new(ClaimTypes.Role, nguoiDung.VaiTro),
             new(ClaimMaSinhVien, maSinhVien ?? string.Empty),
             new(ClaimMaGiangVien, maGiangVien ?? string.Empty),
@@ -44,6 +47,14 @@ public class JwtTokenService : ITokenService
             new(ClaimLoaiToken, LoaiAccess),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
         };
+
+        // Vai trò phụ (kiêm nhiệm) được phát thêm claim role để [Authorize(Roles=...)]
+        // và ICurrentUser.IsInRole nhận đúng; vai trò chính vẫn giữ nguyên thứ tự đầu.
+        foreach (var vaiTroPhu in VaiTro.TachVaiTroPhu(nguoiDung.VaiTroPhu))
+        {
+            if (!string.Equals(vaiTroPhu, nguoiDung.VaiTro, StringComparison.Ordinal))
+                claims.Add(new Claim(ClaimTypes.Role, vaiTroPhu));
+        }
 
         return TaoToken(claims, DateTime.UtcNow.AddMinutes(phut));
     }

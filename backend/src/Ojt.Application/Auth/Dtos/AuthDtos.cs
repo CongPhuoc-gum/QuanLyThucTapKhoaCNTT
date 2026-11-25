@@ -21,6 +21,10 @@ public class LoginResponse
     public string Email { get; set; } = string.Empty;
     public string HoTen { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+
+    /// <summary>Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy; null nếu không có.</summary>
+    public string? VaiTroPhu { get; set; }
+
     public string? MaSinhVien { get; set; }
     public string? MaGiangVien { get; set; }
     public string? MaDoanhNghiep { get; set; }
@@ -69,6 +73,10 @@ public class ThongTinNguoiDungResponse
     public string HoTen { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+
+    /// <summary>Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy; null nếu không có.</summary>
+    public string? VaiTroPhu { get; set; }
+
     public string TrangThai { get; set; } = string.Empty;
     public bool PhaiDoiMatKhau { get; set; }
     public string? SoDienThoai { get; set; }

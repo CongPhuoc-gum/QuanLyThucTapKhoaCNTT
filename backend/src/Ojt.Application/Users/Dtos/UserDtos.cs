@@ -58,6 +58,12 @@ public class TaoNguoiDungRequest
     [Required(ErrorMessage = "Vai trò không được để trống.")]
     public string VaiTro { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Vai trò phụ (kiêm nhiệm), cách nhau bởi dấu phẩy. Hiện chỉ nhận vai trò
+    /// lãnh đạo (LanhDaoKhoa, TrungKhoa, TrungBoMon) và phải khác vai trò chính.
+    /// </summary>
+    public string? VaiTroPhu { get; set; }
+
     public string? SoDienThoai { get; set; }
     public string? GioiTinh { get; set; }
     public DateOnly? NgaySinh { get; set; }
@@ -75,6 +81,9 @@ public class SuaNguoiDungRequest
     [Required(ErrorMessage = "Họ tên không được để trống.")]
     [MaxLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự.")]
     public string HoTen { get; set; } = string.Empty;
+
+    /// <summary>Vai trò phụ (kiêm nhiệm); null = giữ nguyên, chuỗi rỗng = bỏ hết.</summary>
+    public string? VaiTroPhu { get; set; }
 
     public string? SoDienThoai { get; set; }
     public string? GioiTinh { get; set; }
@@ -97,6 +106,7 @@ public class NguoiDungResponse
     public string HoTen { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+    public string? VaiTroPhu { get; set; }
     public string TrangThai { get; set; } = string.Empty;
     public bool PhaiDoiMatKhau { get; set; }
     public string? SoDienThoai { get; set; }
@@ -147,6 +157,7 @@ public class TaoNguoiDungResponse
     public string MaNguoiDung { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string VaiTro { get; set; } = string.Empty;
+    public string? VaiTroPhu { get; set; }
     public bool PhaiDoiMatKhau { get; set; }
 
     /// <summary>Mật khẩu ban đầu (chỉ trả về 1 lần khi cấp tài khoản để giáo vụ gửi cho người dùng).</summary>

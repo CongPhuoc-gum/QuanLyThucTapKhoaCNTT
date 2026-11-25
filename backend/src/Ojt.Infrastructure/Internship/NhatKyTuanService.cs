@@ -51,7 +51,7 @@ public class NhatKyTuanService : INhatKyTuanService
             maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail: true, cancellationToken);
     }
 
-    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.VaiTro);
+    private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
 
     // -------------------------------------------------------------------
     // Danh sách / chi tiết

@@ -84,6 +84,8 @@ interface NguoiDungFormValues {
   hoTen: string
   email: string
   vaiTro: string
+  /** Vai trò phụ (kiêm nhiệm): LanhDaoKhoa | TrungKhoa | TrungBoMon. */
+  vaiTroPhu?: string
   soDienThoai?: string
   gioiTinh?: string
   ngaySinh?: dayjs.Dayjs | null
@@ -153,6 +155,7 @@ export function NguoiDungPage() {
       hoTen: record.hoTen,
       email: record.email,
       vaiTro: record.vaiTro,
+      vaiTroPhu: record.vaiTroPhu ?? undefined,
       soDienThoai: record.soDienThoai ?? undefined,
       ngaySinh: record.ngaySinh ? dayjs(record.ngaySinh) : null,
       cccd: record.cccd ?? undefined,
@@ -206,6 +209,8 @@ export function NguoiDungPage() {
       if (editing) {
         await http.put(`/nguoi-dung/${editing.maNguoiDung}`, {
           hoTen: values.hoTen.trim(),
+          // Chuỗi rỗng = bỏ hết vai trò phụ; null = giữ nguyên.
+          vaiTroPhu: values.vaiTroPhu ?? '',
           soDienThoai: values.soDienThoai?.trim() || null,
           gioiTinh: values.gioiTinh?.trim() || null,
           ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
@@ -223,6 +228,7 @@ export function NguoiDungPage() {
           hoTen: values.hoTen.trim(),
           email: values.email.trim(),
           vaiTro: values.vaiTro,
+          vaiTroPhu: values.vaiTroPhu || null,
           soDienThoai: values.soDienThoai?.trim() || null,
           gioiTinh: values.gioiTinh?.trim() || null,
           ngaySinh: values.ngaySinh ? values.ngaySinh.format('YYYY-MM-DD') : null,
@@ -441,6 +447,15 @@ export function NguoiDungPage() {
       render: (value: string, record) => (
         <Space direction="vertical" size={2}>
           <StatusTag map={VAI_TRO} value={value} />
+          {record.vaiTroPhu
+            ? record.vaiTroPhu
+                .split(',')
+                .map((vaiTroPhu) => vaiTroPhu.trim())
+                .filter(Boolean)
+                .map((vaiTroPhu) => (
+                  <StatusTag key={vaiTroPhu} map={VAI_TRO} value={vaiTroPhu} />
+                ))
+            : null}
           {value === R.NhanVienDN && record.hoSo?.vaiTroNoiBo ? (
             <StatusTag map={VAI_TRO_NOI_BO} value={record.hoSo.vaiTroNoiBo} />
           ) : null}
@@ -644,6 +659,27 @@ export function NguoiDungPage() {
             </Col>
           </Row>
 
+          {isGiangVien || isGiaoVu || vaiTroDangChon === R.Admin ? (
+            <Row gutter={12}>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="vaiTroPhu"
+                  label="Vai trò phụ (kiêm nhiệm)"
+                  extra="Ví dụ giảng viên kiêm Phó Trưởng Bộ môn. Quyền ghi vẫn theo vai trò chính; vai trò phụ chỉ mở quyền xem toàn bộ."
+                >
+                  <Select
+                    allowClear
+                    placeholder="Không kiêm nhiệm"
+                    options={[R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon].map((value) => ({
+                      value,
+                      label: VAI_TRO[value],
+                    }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          ) : null}
+
           <Row gutter={12}>
             <Col xs={12} md={6}>
               <Form.Item name="soDienThoai" label="Số điện thoại">
@@ -740,6 +776,11 @@ export function NguoiDungPage() {
                 <Col xs={12} md={6}>
                   <Form.Item name={['hoSo', 'chuyenMon']} label="Chuyên môn">
                     <Input maxLength={100} />
+                  </Form.Item>
+                </Col>
+                <Col xs={12} md={6}>
+                  <Form.Item name={['hoSo', 'chucVu']} label="Chức vụ">
+                    <Input maxLength={100} placeholder="Phó Trưởng Bộ môn Công nghệ thông tin" />
                   </Form.Item>
                 </Col>
                 <Col xs={12} md={6}>
@@ -1025,7 +1066,14 @@ export function NguoiDungPage() {
                       width: 150,
                       render: (_, record) =>
                         record.vaiTro ? (
-                          <Tag color="blue">{NHAN_VAI_TRO_IMPORT[record.vaiTro] ?? record.vaiTro}</Tag>
+                          <Space size={2} wrap>
+                            <Tag color="blue">{NHAN_VAI_TRO_IMPORT[record.vaiTro] ?? record.vaiTro}</Tag>
+                            {record.vaiTroPhu ? (
+                              <Tag color="purple">
+                                {NHAN_VAI_TRO_IMPORT[record.vaiTroPhu] ?? record.vaiTroPhu}
+                              </Tag>
+                            ) : null}
+                          </Space>
                         ) : (
                           <Text type="danger">{record.vaiTroNhap || '(thiếu)'}</Text>
                         ),

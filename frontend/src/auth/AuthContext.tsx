@@ -24,6 +24,7 @@ function mergeProfile(current: LoginResponse, profile: ThongTinNguoiDung): Login
     email: profile.email,
     hoTen: profile.hoTen,
     vaiTro: profile.vaiTro,
+    vaiTroPhu: profile.vaiTroPhu,
     maSinhVien: profile.maSinhVien,
     maGiangVien: profile.maGiangVien,
     maDoanhNghiep: profile.maDoanhNghiep,
@@ -106,7 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (...roles: string[]) => {
       if (!user) return false
       if (roles.length === 0) return true
-      return roles.includes(user.vaiTro)
+
+      // Vai trò chính + vai trò phụ (kiêm nhiệm). Vai trò phụ chỉ mở thêm
+      // quyền đọc của lãnh đạo; quyền ghi vẫn do backend kiểm tra theo vai trò chính.
+      const cacVaiTro = [user.vaiTro, ...(user.vaiTroPhu ?? '').split(',')]
+        .map((vaiTro) => vaiTro.trim())
+        .filter(Boolean)
+
+      return roles.some((role) => cacVaiTro.includes(role))
     },
     [user],
   )
