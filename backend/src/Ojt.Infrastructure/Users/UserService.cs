@@ -6,6 +6,7 @@ using Ojt.Application.Users;
 using Ojt.Application.Users.Dtos;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Audit;
 
 namespace Ojt.Infrastructure.Users;
 
@@ -96,33 +97,18 @@ public class UserService : IUserService
             throw AppException.Conflict("CCCD đã được sử dụng.");
 
         var matKhau = string.IsNullOrWhiteSpace(request.MatKhau) ? MatKhauMacDinh : request.MatKhau;
-        var now = DateTime.UtcNow;
-
-        var nguoiDung = new NguoiDung
-        {
-            HoTen = request.HoTen.Trim(),
-            Email = email,
-            VaiTro = request.VaiTro,
-            MatKhauHash = BCrypt.Net.BCrypt.HashPassword(matKhau),
-            PhaiDoiMatKhau = true,
-            SoDienThoai = request.SoDienThoai,
-            GioiTinh = request.GioiTinh,
-            NgaySinh = request.NgaySinh,
-            Cccd = request.Cccd,
-            DiaChiThuongTru = request.DiaChiThuongTru,
-            TrangThai = TrangThaiNguoiDung.HoatDong,
-            NgayCapTaiKhoan = DateOnly.FromDateTime(now),
-            NgayTao = now
-        };
 
         // Giáo vụ cấp tài khoản thì lưu vết giáo vụ đó
+        string? maGiaoVuCap = null;
         if (_currentUser.VaiTro == VaiTro.GiaoVu)
         {
-            nguoiDung.MaGiaoVuCap = await _db.GiaoVus
+            maGiaoVuCap = await _db.GiaoVus
                 .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
                 .Select(g => g.Id)
                 .FirstOrDefaultAsync(cancellationToken);
         }
+
+        var nguoiDung = TaoNguoiDungEntity(request, email, BCrypt.Net.BCrypt.HashPassword(matKhau), maGiaoVuCap);
 
         await TaoHoSoAsync(nguoiDung, request, cancellationToken);
 
@@ -289,11 +275,95 @@ public class UserService : IUserService
     {
         var ketQua = new ImportNguoiDungResponse { TongSoDong = request.DanhSach.Count };
 
+        // Nạp trước dữ liệu kiểm tra trùng trong một lượt thay vì 4-6 truy vấn mỗi dòng.
+        // Đây là điểm quyết định tốc độ khi import vài trăm dòng qua mạng.
+        var emailsDaCo = new HashSet<string>(
+            await _db.NguoiDungs.AsNoTracking().Select(n => n.Email).ToListAsync(cancellationToken),
+            StringComparer.OrdinalIgnoreCase);
+
+        var cccdDaCo = new HashSet<string>(
+            await _db.NguoiDungs.AsNoTracking()
+                .Where(n => n.Cccd != null)
+                .Select(n => n.Cccd!)
+                .ToListAsync(cancellationToken));
+
+        var maSoSinhVienDaCo = new HashSet<string>(
+            await _db.SinhViens.AsNoTracking().Select(s => s.MaSoSinhVien).ToListAsync(cancellationToken),
+            StringComparer.OrdinalIgnoreCase);
+
+        var maSoGiangVienDaCo = new HashSet<string>(
+            await _db.GiangViens.AsNoTracking().Select(g => g.MaSoGiangVien).ToListAsync(cancellationToken),
+            StringComparer.OrdinalIgnoreCase);
+
+        var maSoCanBoDaCo = new HashSet<string>(
+            await _db.GiaoVus.AsNoTracking().Select(g => g.MaSoCanBo).ToListAsync(cancellationToken),
+            StringComparer.OrdinalIgnoreCase);
+
+        var doanhNghiepDaCo = new HashSet<string>(
+            await _db.DoanhNghieps.AsNoTracking().Select(d => d.Id).ToListAsync(cancellationToken));
+
+        string? maGiaoVuCap = null;
+        if (_currentUser.VaiTro == VaiTro.GiaoVu)
+        {
+            maGiaoVuCap = await _db.GiaoVus
+                .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
+                .Select(g => g.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        // Mật khẩu ban đầu dùng chung nên chỉ cần băm một lần cho cả lô.
+        var matKhauHashDaTinh = new Dictionary<string, string>(StringComparer.Ordinal);
+
         for (var i = 0; i < request.DanhSach.Count; i++)
         {
+            var yeuCau = request.DanhSach[i];
             try
             {
-                await TaoAsync(request.DanhSach[i], cancellationToken);
+                var email = yeuCau.Email.Trim().ToLowerInvariant();
+                KiemTraEmailTheoVaiTro(email, yeuCau.VaiTro);
+
+                if (emailsDaCo.Contains(email))
+                {
+                    if (request.BoQuaDaTonTai)
+                    {
+                        ketQua.BoQua++;
+                        ketQua.DaBoQua.Add($"Dòng {i + 1}: {email} đã tồn tại — giữ nguyên tài khoản gốc.");
+                        continue;
+                    }
+
+                    throw AppException.Conflict("Email đã được sử dụng.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(yeuCau.Cccd) && cccdDaCo.Contains(yeuCau.Cccd))
+                    throw AppException.Conflict("CCCD đã được sử dụng.");
+
+                var matKhau = string.IsNullOrWhiteSpace(yeuCau.MatKhau) ? MatKhauMacDinh : yeuCau.MatKhau;
+                if (!matKhauHashDaTinh.TryGetValue(matKhau, out var matKhauHash))
+                {
+                    matKhauHash = BCrypt.Net.BCrypt.HashPassword(matKhau);
+                    matKhauHashDaTinh[matKhau] = matKhauHash;
+                }
+
+                var nguoiDung = TaoNguoiDungEntity(yeuCau, email, matKhauHash, maGiaoVuCap);
+
+                await TaoHoSoAsync(
+                    nguoiDung, yeuCau, cancellationToken,
+                    maSoSinhVienDaCo, maSoGiangVienDaCo, maSoCanBoDaCo, doanhNghiepDaCo,
+                    tuSinhMaSo: true);
+
+                _db.NguoiDungs.Add(nguoiDung);
+                emailsDaCo.Add(email);
+
+                if (!string.IsNullOrWhiteSpace(yeuCau.Cccd))
+                    cccdDaCo.Add(yeuCau.Cccd);
+
+                _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
+                    HanhDong.Them, TenBang.NguoiDung, nguoiDung.Id,
+                    moTa: $"Cấp tài khoản {nguoiDung.VaiTro} (import)",
+                    giaTriMoi: new { nguoiDung.Email, nguoiDung.HoTen, nguoiDung.VaiTro, Cccd = Mask.Cccd(nguoiDung.Cccd) },
+                    maNguoiDung: _currentUser.MaNguoiDung,
+                    ip: _currentUser.IpAddress));
+
                 ketQua.ThanhCong++;
             }
             catch (Exception ex)
@@ -317,23 +387,139 @@ public class UserService : IUserService
         };
 
         _db.LanImports.Add(lanImport);
-        await _db.SaveChangesAsync(cancellationToken);
-        ketQua.MaLanImport = lanImport.Id;
-
-        await _audit.GhiAsync(
+        _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
             HanhDong.Them, TenBang.LanImport, lanImport.Id,
             moTa: $"Import tài khoản từ file {lanImport.TenFile}",
-            giaTriMoi: new { lanImport.TenFile, ketQua.TongSoDong, ketQua.ThanhCong, ketQua.ThatBai },
+            giaTriMoi: new { lanImport.TenFile, ketQua.TongSoDong, ketQua.ThanhCong, ketQua.ThatBai, ketQua.BoQua },
             maNguoiDung: _currentUser.MaNguoiDung,
-            ip: _currentUser.IpAddress,
-            cancellationToken: cancellationToken);
+            ip: _currentUser.IpAddress));
 
+        try
+        {
+            // Ghi cả tài khoản, hồ sơ, audit và lan_import trong một lần SaveChanges.
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Hiếm: dữ liệu bị chèn ngang giữa lúc kiểm tra và lúc ghi (unique ở CSDL).
+            // Bỏ lô đã thêm rồi chạy lại từng dòng để vẫn báo lỗi đúng dòng.
+            foreach (var entry in _db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                entry.State = EntityState.Detached;
+
+            ketQua.ThanhCong = 0;
+            ketQua.ThatBai = 0;
+            ketQua.BoQua = 0;
+            ketQua.Loi.Clear();
+            ketQua.DaBoQua.Clear();
+
+            for (var i = 0; i < request.DanhSach.Count; i++)
+            {
+                try
+                {
+                    await TaoAsync(request.DanhSach[i], cancellationToken);
+                    ketQua.ThanhCong++;
+                }
+                catch (Exception ex) when (request.BoQuaDaTonTai && LaLoiEmailDaTonTai(ex))
+                {
+                    ketQua.BoQua++;
+                    ketQua.DaBoQua.Add($"Dòng {i + 1}: email đã tồn tại — giữ nguyên tài khoản gốc.");
+                }
+                catch (Exception ex)
+                {
+                    ketQua.ThatBai++;
+                    ketQua.Loi.Add($"Dòng {i + 1}: {ex.Message}");
+                }
+            }
+
+            lanImport = new LanImport
+            {
+                Id = lanImport.Id,
+                TenFile = lanImport.TenFile,
+                LoaiDuLieu = lanImport.LoaiDuLieu,
+                TongSoDong = ketQua.TongSoDong,
+                ThanhCong = ketQua.ThanhCong,
+                ThatBai = ketQua.ThatBai,
+                NguoiThucHien = lanImport.NguoiThucHien,
+                NgayThucHien = lanImport.NgayThucHien
+            };
+            _db.LanImports.Add(lanImport);
+            await _db.SaveChangesAsync(cancellationToken);
+
+            await _audit.GhiAsync(
+                HanhDong.Them, TenBang.LanImport, lanImport.Id,
+                moTa: $"Import tài khoản từ file {lanImport.TenFile}",
+                giaTriMoi: new { lanImport.TenFile, ketQua.TongSoDong, ketQua.ThanhCong, ketQua.ThatBai, ketQua.BoQua },
+                maNguoiDung: _currentUser.MaNguoiDung,
+                ip: _currentUser.IpAddress,
+                cancellationToken: cancellationToken);
+        }
+
+        ketQua.MaLanImport = lanImport.Id;
         return ketQua;
     }
 
+    private static bool LaLoiEmailDaTonTai(Exception ex)
+        => ex is AppException app && app.StatusCode == 409 && app.Message.Contains("Email", StringComparison.OrdinalIgnoreCase);
+
     // ---------------------------------------------------------------------
 
-    private async Task TaoHoSoAsync(NguoiDung nguoiDung, TaoNguoiDungRequest request, CancellationToken cancellationToken)
+    private static NguoiDung TaoNguoiDungEntity(
+        TaoNguoiDungRequest request, string email, string matKhauHash, string? maGiaoVuCap)
+    {
+        var now = DateTime.UtcNow;
+        return new NguoiDung
+        {
+            HoTen = request.HoTen.Trim(),
+            Email = email,
+            VaiTro = request.VaiTro,
+            MatKhauHash = matKhauHash,
+            PhaiDoiMatKhau = true,
+            SoDienThoai = request.SoDienThoai,
+            GioiTinh = request.GioiTinh,
+            NgaySinh = request.NgaySinh,
+            Cccd = request.Cccd,
+            DiaChiThuongTru = request.DiaChiThuongTru,
+            TrangThai = TrangThaiNguoiDung.HoatDong,
+            NgayCapTaiKhoan = DateOnly.FromDateTime(now),
+            MaGiaoVuCap = maGiaoVuCap,
+            NgayTao = now
+        };
+    }
+
+    /// <summary>
+    /// Sinh mã số tạm từ phần trước @ của email (vd. htmle@ute.udn.vn → HTMLE).
+    /// Chỉ dùng khi import giảng viên/giáo vụ chưa có mã số chính thức; mã sinh ra
+    /// không trùng với mã đã có trong lô hoặc trong CSDL.
+    /// </summary>
+    private static string TaoMaSoTuEmail(string email, HashSet<string> daCo)
+    {
+        var local = email.Split('@')[0];
+        var goc = new string(local.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(goc)) goc = "NGUOIDUNG";
+        if (goc.Length > 15) goc = goc[..15];
+
+        var ma = goc;
+        var thuTu = 1;
+        while (daCo.Contains(ma))
+        {
+            thuTu++;
+            var hauTo = thuTu.ToString();
+            var giuLai = Math.Max(1, 15 - hauTo.Length);
+            ma = goc[..Math.Min(goc.Length, giuLai)] + hauTo;
+        }
+
+        return ma;
+    }
+
+    private async Task TaoHoSoAsync(
+        NguoiDung nguoiDung,
+        TaoNguoiDungRequest request,
+        CancellationToken cancellationToken,
+        HashSet<string>? maSoSinhVienDaCo = null,
+        HashSet<string>? maSoGiangVienDaCo = null,
+        HashSet<string>? maSoCanBoDaCo = null,
+        HashSet<string>? doanhNghiepDaCo = null,
+        bool tuSinhMaSo = false)
     {
         var hoSo = request.HoSo ?? new HoSoRequest();
 
@@ -345,7 +531,11 @@ public class UserService : IUserService
                 if (string.IsNullOrWhiteSpace(maSo))
                     throw new AppException("Mã số sinh viên không được để trống.", 422);
 
-                if (await _db.SinhViens.AnyAsync(s => s.MaSoSinhVien == maSo, cancellationToken))
+                var trung = maSoSinhVienDaCo is not null
+                    ? !maSoSinhVienDaCo.Add(maSo)
+                    : await _db.SinhViens.AnyAsync(s => s.MaSoSinhVien == maSo, cancellationToken);
+
+                if (trung)
                     throw AppException.Conflict($"Mã số sinh viên {maSo} đã tồn tại.");
 
                 _db.SinhViens.Add(new SinhVien
@@ -364,10 +554,17 @@ public class UserService : IUserService
             case VaiTro.GiangVien:
             {
                 var maSo = hoSo.MaSoGiangVien?.Trim();
+                if (string.IsNullOrWhiteSpace(maSo) && tuSinhMaSo && maSoGiangVienDaCo is not null)
+                    maSo = TaoMaSoTuEmail(nguoiDung.Email, maSoGiangVienDaCo);
+
                 if (string.IsNullOrWhiteSpace(maSo))
                     throw new AppException("Mã số giảng viên không được để trống.", 422);
 
-                if (await _db.GiangViens.AnyAsync(g => g.MaSoGiangVien == maSo, cancellationToken))
+                var trung = maSoGiangVienDaCo is not null
+                    ? !maSoGiangVienDaCo.Add(maSo)
+                    : await _db.GiangViens.AnyAsync(g => g.MaSoGiangVien == maSo, cancellationToken);
+
+                if (trung)
                     throw AppException.Conflict($"Mã số giảng viên {maSo} đã tồn tại.");
 
                 _db.GiangViens.Add(new GiangVien
@@ -385,10 +582,17 @@ public class UserService : IUserService
             case VaiTro.GiaoVu:
             {
                 var maSo = hoSo.MaSoCanBo?.Trim();
+                if (string.IsNullOrWhiteSpace(maSo) && tuSinhMaSo && maSoCanBoDaCo is not null)
+                    maSo = TaoMaSoTuEmail(nguoiDung.Email, maSoCanBoDaCo);
+
                 if (string.IsNullOrWhiteSpace(maSo))
                     throw new AppException("Mã số cán bộ không được để trống.", 422);
 
-                if (await _db.GiaoVus.AnyAsync(g => g.MaSoCanBo == maSo, cancellationToken))
+                var trung = maSoCanBoDaCo is not null
+                    ? !maSoCanBoDaCo.Add(maSo)
+                    : await _db.GiaoVus.AnyAsync(g => g.MaSoCanBo == maSo, cancellationToken);
+
+                if (trung)
                     throw AppException.Conflict($"Mã số cán bộ {maSo} đã tồn tại.");
 
                 _db.GiaoVus.Add(new GiaoVu
@@ -406,7 +610,11 @@ public class UserService : IUserService
                 if (string.IsNullOrWhiteSpace(hoSo.MaDoanhNghiep))
                     throw new AppException("Doanh nghiệp không được để trống.", 422);
 
-                if (!await _db.DoanhNghieps.AnyAsync(d => d.Id == hoSo.MaDoanhNghiep, cancellationToken))
+                var coDoanhNghiep = doanhNghiepDaCo is not null
+                    ? doanhNghiepDaCo.Contains(hoSo.MaDoanhNghiep)
+                    : await _db.DoanhNghieps.AnyAsync(d => d.Id == hoSo.MaDoanhNghiep, cancellationToken);
+
+                if (!coDoanhNghiep)
                     throw AppException.NotFound("Không tìm thấy doanh nghiệp.");
 
                 var vaiTroNoiBo = string.IsNullOrWhiteSpace(hoSo.VaiTroNoiBo)
@@ -501,8 +709,12 @@ public class UserService : IUserService
         if (vaiTro == VaiTro.SinhVien && !email.EndsWith("@sv.ute.udn.vn"))
             throw new AppException("Email sinh viên phải có đuôi @sv.ute.udn.vn.", 422);
 
-        if (vaiTro == VaiTro.GiangVien && !email.EndsWith("@gv.ute.udn.vn"))
-            throw new AppException("Email giảng viên phải có đuôi @gv.ute.udn.vn.", 422);
+        if (vaiTro == VaiTro.GiangVien &&
+            !email.EndsWith("@gv.ute.udn.vn") &&
+            !email.EndsWith("@ute.udn.vn"))
+            throw new AppException(
+                "Email giảng viên phải có đuôi @gv.ute.udn.vn hoặc @ute.udn.vn.",
+                422);
     }
 
     /// <summary>

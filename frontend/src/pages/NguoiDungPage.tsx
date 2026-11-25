@@ -14,6 +14,7 @@ import {
   App as AntdApp,
   Button,
   Card,
+  Checkbox,
   Col,
   DatePicker,
   Form,
@@ -115,6 +116,7 @@ export function NguoiDungPage() {
   const [importFile, setImportFile] = useState<{ ten: string; ketQua: KetQuaDocExcel } | null>(null)
   const [importDaGui, setImportDaGui] = useState<DongNguoiDungImport[]>([])
   const [importKetQua, setImportKetQua] = useState<ImportKetQua | null>(null)
+  const [boQuaDaTonTai, setBoQuaDaTonTai] = useState(true)
   const [dangDocFile, setDangDocFile] = useState(false)
   const [dangTaiMau, setDangTaiMau] = useState(false)
 
@@ -273,6 +275,7 @@ export function NguoiDungPage() {
     setImportFile(null)
     setImportDaGui([])
     setImportKetQua(null)
+    setBoQuaDaTonTai(true)
     setImportOpen(true)
   }
 
@@ -332,15 +335,21 @@ export function NguoiDungPage() {
 
   const dongHopLe = importFile?.ketQua.dong.filter((dong) => !dong.loi.length) ?? []
   const soDongLoi = (importFile?.ketQua.dong.length ?? 0) - dongHopLe.length
+  const nhieuSheetTrongFile = new Set(importFile?.ketQua.dong.map((dong) => dong.sheet) ?? []).size > 1
 
   /** Backend đánh số theo danh sách đã gửi; đổi lại thành số dòng thật trong file Excel. */
-  const hienThiLoiImport = (danhSachLoi: string[]) =>
-    danhSachLoi.map((thongBao) => {
+  const hienThiLoiImport = (danhSachLoi: string[]) => {
+    const nhieuSheet = new Set(importDaGui.map((dong) => dong.sheet)).size > 1
+    return danhSachLoi.map((thongBao) => {
       const khop = /^Dòng (\d+):\s*(.*)$/.exec(thongBao)
       if (!khop) return thongBao
-      const dongExcel = importDaGui[Number(khop[1]) - 1]?.dong
-      return dongExcel ? `Dòng ${dongExcel} (Excel): ${khop[2]}` : thongBao
+      const dongGui = importDaGui[Number(khop[1]) - 1]
+      if (!dongGui) return thongBao
+      return nhieuSheet
+        ? `Dòng ${dongGui.dong} (${dongGui.sheet}): ${khop[2]}`
+        : `Dòng ${dongGui.dong} (Excel): ${khop[2]}`
     })
+  }
 
   const lamLaiImport = () => {
     setImportFile(null)
@@ -355,15 +364,25 @@ export function NguoiDungPage() {
     }
     setSaving(true)
     try {
-      const data = await http.post<ImportKetQua>('/nguoi-dung/import', {
-        tenFile: importFile.ten,
-        danhSach: dongHopLe.map(taoPayloadNguoiDung),
-      })
+      const data = await http.post<ImportKetQua>(
+        '/nguoi-dung/import',
+        {
+          tenFile: importFile.ten,
+          danhSach: dongHopLe.map(taoPayloadNguoiDung),
+          boQuaDaTonTai,
+        },
+        // Import vài trăm dòng có thể lâu hơn 30 giây mặc định; backend đã gộp lô
+        // nhưng vẫn cần thời gian mạng khi API và database khác region.
+        { timeout: 180_000 },
+      )
       setImportKetQua(data)
       setImportDaGui(dongHopLe)
       if (data.thanhCong > 0) {
-        message.success(`Import xong: ${data.thanhCong} thành công, ${data.thatBai} lỗi`)
+        const boQua = data.boQua > 0 ? `, bỏ qua ${data.boQua} tài khoản đã có` : ''
+        message.success(`Import xong: ${data.thanhCong} thành công, ${data.thatBai} lỗi${boQua}`)
         list.reload()
+      } else if (data.boQua > 0) {
+        message.info(`Không có tài khoản mới — ${data.boQua} tài khoản đã tồn tại được giữ nguyên.`)
       } else {
         message.warning(`Không tạo được tài khoản nào — ${data.thatBai} dòng lỗi.`)
       }
@@ -867,6 +886,14 @@ export function NguoiDungPage() {
               }
             />
 
+            <Checkbox
+              checked={boQuaDaTonTai}
+              onChange={(event) => setBoQuaDaTonTai(event.target.checked)}
+              style={{ marginBottom: 12 }}
+            >
+              Bỏ qua tài khoản đã tồn tại — giữ nguyên email, mật khẩu và hồ sơ gốc
+            </Checkbox>
+
             <Upload.Dragger
               accept=".xlsx"
               maxCount={1}
@@ -918,13 +945,27 @@ export function NguoiDungPage() {
 
                 <Table<DongNguoiDungImport>
                   size="small"
-                  rowKey="dong"
+                  rowKey={(record) => `${record.sheet}::${record.dong}`}
                   dataSource={importFile.ketQua.dong}
                   pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }}
                   scroll={{ x: 760, y: 300 }}
                   rowClassName={(record) => (record.loi.length ? 'ojt-row-loi' : '')}
                   columns={[
-                    { title: 'Dòng', dataIndex: 'dong', width: 70 },
+                    {
+                      title: 'Dòng',
+                      key: 'dong',
+                      width: 110,
+                      render: (_, record) => (
+                        <div>
+                          <div>{record.dong}</div>
+                          {nhieuSheetTrongFile ? (
+                            <div className="ojt-muted" style={{ fontSize: 11 }}>
+                              {record.sheet}
+                            </div>
+                          ) : null}
+                        </div>
+                      ),
+                    },
                     {
                       title: 'Họ tên / Email',
                       key: 'nguoiDung',
@@ -954,6 +995,9 @@ export function NguoiDungPage() {
                         const ma =
                           record.hoSo.maSoSinhVien ?? record.hoSo.maSoGiangVien ?? record.hoSo.maSoCanBo ?? ''
                         if (ma) return ma
+                        if (record.vaiTro === 'GiangVien' || record.vaiTro === 'GiaoVu') {
+                          return <Text type="secondary">Tự sinh từ email</Text>
+                        }
                         if (record.vaiTro === 'NhanVienDN') {
                           const nhanVien = record.tenDoanhNghiep ?? 'Nhân viên DN'
                           return record.hoSo.vaiTroNoiBo ? `${nhanVien} · ${record.hoSo.vaiTroNoiBo}` : nhanVien
@@ -992,14 +1036,28 @@ export function NguoiDungPage() {
             <Alert
               type={importKetQua.thatBai > 0 ? 'warning' : 'success'}
               showIcon
-              message={`Tổng ${importKetQua.tongSoDong} dòng · Thành công ${importKetQua.thanhCong} · Thất bại ${importKetQua.thatBai}`}
+              message={`Tổng ${importKetQua.tongSoDong} dòng · Thành công ${importKetQua.thanhCong} · Bỏ qua ${importKetQua.boQua} · Thất bại ${importKetQua.thatBai}`}
               description={
-                importKetQua.loi.length ? (
-                  <ul style={{ marginBottom: 0, maxHeight: 220, overflow: 'auto' }}>
-                    {hienThiLoiImport(importKetQua.loi).map((loi, index) => (
-                      <li key={index}>{loi}</li>
-                    ))}
-                  </ul>
+                importKetQua.loi.length || importKetQua.boQua > 0 ? (
+                  <>
+                    {importKetQua.loi.length ? (
+                      <ul style={{ marginBottom: 0, maxHeight: 220, overflow: 'auto' }}>
+                        {hienThiLoiImport(importKetQua.loi).map((loi, index) => (
+                          <li key={index}>{loi}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {importKetQua.boQua > 0 ? (
+                      <div style={{ marginTop: importKetQua.loi.length ? 8 : 0 }}>
+                        <Text strong>{importKetQua.boQua} tài khoản đã tồn tại được giữ nguyên:</Text>
+                        <ul style={{ marginBottom: 0, maxHeight: 160, overflow: 'auto' }}>
+                          {hienThiLoiImport(importKetQua.daBoQua).map((thongBao, index) => (
+                            <li key={index}>{thongBao}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </>
                 ) : (
                   'Import hoàn tất. Người dùng dùng mật khẩu ban đầu chung và phải đổi ở lần đăng nhập đầu tiên.'
                 )
@@ -1009,7 +1067,7 @@ export function NguoiDungPage() {
               style={{ marginTop: 12 }}
               type="info"
               showIcon
-              message={`Đã gửi ${importDaGui.length} dòng hợp lệ · Tạo mới ${importKetQua.thanhCong} · Lỗi ${importKetQua.thatBai}`}
+              message={`Đã gửi ${importDaGui.length} dòng hợp lệ · Tạo mới ${importKetQua.thanhCong} · Bỏ qua ${importKetQua.boQua} · Lỗi ${importKetQua.thatBai}`}
               description={
                 soDongLoi
                   ? `${soDongLoi} dòng lỗi trong file chưa được gửi lên. Tải file kết quả để xem chi tiết, sửa lại rồi import tiếp.`

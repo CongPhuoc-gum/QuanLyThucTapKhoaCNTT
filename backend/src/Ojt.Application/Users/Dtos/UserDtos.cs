@@ -162,6 +162,12 @@ public class ImportNguoiDungRequest
     [Required(ErrorMessage = "Danh sách người dùng không được để trống.")]
     [MinLength(1, ErrorMessage = "Cần ít nhất 1 dòng dữ liệu.")]
     public List<TaoNguoiDungRequest> DanhSach { get; set; } = new();
+
+    /// <summary>
+    /// Bỏ qua dòng có email đã tồn tại thay vì báo lỗi. Dùng khi import lại file đã
+    /// từng import một phần: tài khoản gốc được giữ nguyên, chỉ tạo tài khoản mới.
+    /// </summary>
+    public bool BoQuaDaTonTai { get; set; }
 }
 
 public class ImportNguoiDungResponse
@@ -170,5 +176,12 @@ public class ImportNguoiDungResponse
     public int TongSoDong { get; set; }
     public int ThanhCong { get; set; }
     public int ThatBai { get; set; }
+
+    /// <summary>Số dòng bị bỏ qua vì email đã tồn tại (khi bật <see cref="ImportNguoiDungRequest.BoQuaDaTonTai"/>).</summary>
+    public int BoQua { get; set; }
+
     public List<string> Loi { get; set; } = new();
+
+    /// <summary>Chi tiết các dòng được giữ nguyên vì tài khoản đã tồn tại.</summary>
+    public List<string> DaBoQua { get; set; } = new();
 }

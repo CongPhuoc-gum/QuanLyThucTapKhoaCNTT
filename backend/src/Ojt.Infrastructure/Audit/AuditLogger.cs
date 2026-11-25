@@ -8,11 +8,6 @@ namespace Ojt.Infrastructure.Audit;
 /// <summary>Ghi nhật ký hệ thống vào bảng nhat_ky_he_thong.</summary>
 public class AuditLogger : IAuditLogger
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
-
     private readonly IAppDbContext _db;
 
     public AuditLogger(IAppDbContext db)
@@ -31,20 +26,34 @@ public class AuditLogger : IAuditLogger
         string? ip = null,
         CancellationToken cancellationToken = default)
     {
-        var log = new NhatKyHeThong
+        _db.NhatKyHeThongs.Add(TaoBanGhi(
+            hanhDong, tenBang, maBanGhi, moTa, giaTriCu, giaTriMoi, maNguoiDung, ip));
+
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>Tạo entity nhật ký (chưa lưu) để caller có thể gộp vào một SaveChanges.</summary>
+    public static NhatKyHeThong TaoBanGhi(
+        string hanhDong,
+        string tenBang,
+        string maBanGhi,
+        string? moTa = null,
+        object? giaTriCu = null,
+        object? giaTriMoi = null,
+        string? maNguoiDung = null,
+        string? ip = null)
+    {
+        return new NhatKyHeThong
         {
             HanhDong = hanhDong,
             TenBang = tenBang,
             MaBanGhi = maBanGhi,
             MoTa = moTa,
-            GiaTriCu = giaTriCu is null ? null : JsonSerializer.Serialize(giaTriCu, JsonOptions),
-            GiaTriMoi = giaTriMoi is null ? null : JsonSerializer.Serialize(giaTriMoi, JsonOptions),
+            GiaTriCu = giaTriCu is null ? null : JsonSerializer.Serialize(giaTriCu, AuditJson.Options),
+            GiaTriMoi = giaTriMoi is null ? null : JsonSerializer.Serialize(giaTriMoi, AuditJson.Options),
             MaNguoiDung = maNguoiDung,
             DiaChiIp = ip,
             NgayTao = DateTime.UtcNow
         };
-
-        _db.NhatKyHeThongs.Add(log);
-        await _db.SaveChangesAsync(cancellationToken);
     }
 }

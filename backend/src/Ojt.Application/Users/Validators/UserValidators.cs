@@ -6,8 +6,15 @@ namespace Ojt.Application.Users.Validators;
 
 public class TaoNguoiDungRequestValidator : AbstractValidator<TaoNguoiDungRequest>
 {
-    public TaoNguoiDungRequestValidator()
+    private readonly bool _choPhepTuSinhMaSo;
+
+    /// <param name="choPhepTuSinhMaSo">
+    /// Import hàng loạt cho phép bỏ trống mã số giảng viên/giáo vụ: service sẽ sinh mã
+    /// tạm từ phần trước @ của email (file gốc của Khoa chưa có mã số chính thức).
+    /// </param>
+    public TaoNguoiDungRequestValidator(bool choPhepTuSinhMaSo = false)
     {
+        _choPhepTuSinhMaSo = choPhepTuSinhMaSo;
         RuleFor(x => x.HoTen).NotEmpty().WithMessage("Họ tên không được để trống.")
             .MaximumLength(100).WithMessage("Họ tên tối đa 100 ký tự.");
 
@@ -38,12 +45,12 @@ public class TaoNguoiDungRequestValidator : AbstractValidator<TaoNguoiDungReques
             .OverridePropertyName("hoSo.maSoSinhVien");
 
         RuleFor(x => x)
-            .Must(x => x.VaiTro != VaiTro.GiangVien || !string.IsNullOrWhiteSpace(x.HoSo?.MaSoGiangVien))
+            .Must(x => x.VaiTro != VaiTro.GiangVien || _choPhepTuSinhMaSo || !string.IsNullOrWhiteSpace(x.HoSo?.MaSoGiangVien))
             .WithMessage("Mã số giảng viên không được để trống.")
             .OverridePropertyName("hoSo.maSoGiangVien");
 
         RuleFor(x => x)
-            .Must(x => x.VaiTro != VaiTro.GiaoVu || !string.IsNullOrWhiteSpace(x.HoSo?.MaSoCanBo))
+            .Must(x => x.VaiTro != VaiTro.GiaoVu || _choPhepTuSinhMaSo || !string.IsNullOrWhiteSpace(x.HoSo?.MaSoCanBo))
             .WithMessage("Mã số cán bộ không được để trống.")
             .OverridePropertyName("hoSo.maSoCanBo");
 
@@ -59,8 +66,8 @@ public class TaoNguoiDungRequestValidator : AbstractValidator<TaoNguoiDungReques
             .When(x => x.VaiTro == VaiTro.SinhVien);
 
         RuleFor(x => x.Email)
-            .Must(e => e.Trim().ToLower().EndsWith("@gv.ute.udn.vn"))
-            .WithMessage("Email giảng viên phải có đuôi @gv.ute.udn.vn.")
+            .Must(e => e.Trim().ToLower().EndsWith("@gv.ute.udn.vn") || e.Trim().ToLower().EndsWith("@ute.udn.vn"))
+            .WithMessage("Email giảng viên phải có đuôi @gv.ute.udn.vn hoặc @ute.udn.vn.")
             .When(x => x.VaiTro == VaiTro.GiangVien);
     }
 }
@@ -85,7 +92,7 @@ public class ImportNguoiDungRequestValidator : AbstractValidator<ImportNguoiDung
             .WithMessage($"Mỗi lần chỉ import tối đa {SoDongToiDa} dòng.");
 
         RuleForEach(x => x.DanhSach)
-            .SetValidator(new TaoNguoiDungRequestValidator());
+            .SetValidator(new TaoNguoiDungRequestValidator(choPhepTuSinhMaSo: true));
     }
 }
 
