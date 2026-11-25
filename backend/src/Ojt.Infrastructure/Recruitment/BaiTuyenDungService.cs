@@ -57,6 +57,10 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             .Select(x => (string?)x.MaDoanhNghiep)
             .FirstOrDefaultAsync(cancellationToken);
 
+    private Task<NhanVienDn?> LayNhanVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.NhanVienDns.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
     public async Task<PagedResult<BaiTuyenDungResponse>> DanhSachAsync(BaiTuyenDungQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
@@ -110,6 +114,9 @@ public class BaiTuyenDungService : IBaiTuyenDungService
                 TenDot = b.DotOjt != null ? b.DotOjt.TenDot : null,
                 MaDoanhNghiep = b.MaDoanhNghiep,
                 TenDoanhNghiep = b.DoanhNghiep != null ? b.DoanhNghiep.TenDoanhNghiep : null,
+                MaHrPhuTrach = b.MaHrPhuTrach,
+                TenHrPhuTrach = b.HrPhuTrach != null && b.HrPhuTrach.NguoiDung != null
+                    ? b.HrPhuTrach.NguoiDung.HoTen : null,
                 TenViTri = b.TenViTri,
                 MoTaCongViec = b.MoTaCongViec,
                 YeuCauChung = b.YeuCauChung,
@@ -124,6 +131,9 @@ public class BaiTuyenDungService : IBaiTuyenDungService
                 MoTaKinhNghiem = b.MoTaKinhNghiem,
                 TrangThaiDuyet = b.TrangThaiDuyet,
                 NguoiDuyet = b.NguoiDuyet,
+                TenNguoiDuyet = b.NguoiDuyet == null
+                    ? null
+                    : _db.NguoiDungs.Where(n => n.Id == b.NguoiDuyet).Select(n => n.HoTen).FirstOrDefault(),
                 NgayDuyet = b.NgayDuyet,
                 LyDoTraVe = b.LyDoTraVe,
                 TrangThaiTuyen = b.TrangThaiTuyen,
@@ -164,6 +174,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         var bai = await _db.BaiTuyenDungs.AsNoTracking()
             .Include(b => b.DoanhNghiep)
             .Include(b => b.DotOjt)
+            .Include(b => b.HrPhuTrach).ThenInclude(n => n!.NguoiDung)
             .Include(b => b.YeuCauKyNangs).ThenInclude(k => k.DanhMucKyNang)
             .Include(b => b.YeuCauNgoaiNgus)
             .FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken)
@@ -171,13 +182,27 @@ public class BaiTuyenDungService : IBaiTuyenDungService
 
         await KiemTraQuyenXemAsync(bai, cancellationToken);
 
-        return Map(bai, await _db.HoSoUngTuyens.CountAsync(h => h.MaBai == maBai, cancellationToken));
+        return Map(
+            bai,
+            await _db.HoSoUngTuyens.CountAsync(h => h.MaBai == maBai, cancellationToken),
+            bai.NguoiDuyet == null
+                ? null
+                : await _db.NguoiDungs.AsNoTracking()
+                    .Where(n => n.Id == bai.NguoiDuyet)
+                    .Select(n => n.HoTen)
+                    .FirstOrDefaultAsync(cancellationToken));
     }
 
     public async Task<BaiTuyenDungResponse> TaoAsync(TaoBaiTuyenDungRequest request, CancellationToken cancellationToken = default)
     {
-        var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken)
-            ?? throw AppException.Forbidden("Tài khoản chưa được gắn với doanh nghiệp nào.");
+        var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken);
+        if (nhanVien is null)
+            throw AppException.Forbidden("Tài khoản chưa được gắn với doanh nghiệp nào.");
+
+        if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+            throw AppException.Forbidden("Chỉ nhân viên HR của doanh nghiệp được đăng bài tuyển dụng.");
+
+        var maDn = nhanVien.MaDoanhNghiep;
 
         var dot = await _db.DotOjts.AsNoTracking()
             .FirstOrDefaultAsync(d => d.Id == request.MaDot, cancellationToken)
@@ -192,6 +217,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         {
             MaDot = dot.Id,
             MaDoanhNghiep = maDn,
+            MaHrPhuTrach = nhanVien.Id,
             TenViTri = request.TenViTri.Trim(),
             MoTaCongViec = request.MoTaCongViec,
             YeuCauChung = request.YeuCauChung,
@@ -373,6 +399,10 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         if (bai.TrangThaiDuyet != TrangThaiDuyetBaiTuyenDung.DaDuyet)
             throw AppException.Conflict("Chỉ đóng được bài đã được duyệt.");
 
+        if (!LaQuanLy && bai.SoLuongConLai > 0)
+            throw AppException.Conflict(
+                $"Bài tuyển dụng còn {bai.SoLuongConLai} chỉ tiêu chưa tuyển đủ. Doanh nghiệp chỉ đóng được khi đã tuyển đủ số lượng; cần dừng sớm thì liên hệ giáo vụ.");
+
         bai.TrangThaiTuyen = TrangThaiTuyen.DaDong;
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -385,6 +415,17 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        if (LaQuanLy)
+        {
+            await ThongBaoChoDoanhNghiepAsync(
+                bai.MaDoanhNghiep,
+                LoaiSuKienThongBao.HeThong,
+                "Bài tuyển dụng đã bị đóng",
+                $"Bài tuyển dụng \"{bai.TenViTri}\" đã bị giáo vụ/admin đóng.",
+                $"/bai-tuyen-dung/{bai.Id}",
+                cancellationToken);
+        }
 
         return await ChiTietAsync(bai.Id, cancellationToken);
     }
@@ -456,9 +497,12 @@ public class BaiTuyenDungService : IBaiTuyenDungService
     {
         if (LaQuanLy) return;
 
-        var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(maDn) || maDn != bai.MaDoanhNghiep)
+        var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken);
+        if (nhanVien is null || nhanVien.MaDoanhNghiep != bai.MaDoanhNghiep)
             throw AppException.NotFound("Không tìm thấy bài tuyển dụng.");
+
+        if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+            throw AppException.Forbidden("Chỉ nhân viên HR của doanh nghiệp được sửa/đóng bài tuyển dụng.");
     }
 
     private async Task KiemTraKyNangAsync(List<YeuCauKyNangRequest> yeuCau, CancellationToken cancellationToken)
@@ -550,13 +594,15 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         }
     }
 
-    private static BaiTuyenDungResponse Map(BaiTuyenDung b, int soHoSo) => new()
+    private static BaiTuyenDungResponse Map(BaiTuyenDung b, int soHoSo, string? tenNguoiDuyet = null) => new()
     {
         MaBai = b.Id,
         MaDot = b.MaDot,
         TenDot = b.DotOjt?.TenDot,
         MaDoanhNghiep = b.MaDoanhNghiep,
         TenDoanhNghiep = b.DoanhNghiep?.TenDoanhNghiep,
+        MaHrPhuTrach = b.MaHrPhuTrach,
+        TenHrPhuTrach = b.HrPhuTrach?.NguoiDung?.HoTen,
         TenViTri = b.TenViTri,
         MoTaCongViec = b.MoTaCongViec,
         YeuCauChung = b.YeuCauChung,
@@ -571,6 +617,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         MoTaKinhNghiem = b.MoTaKinhNghiem,
         TrangThaiDuyet = b.TrangThaiDuyet,
         NguoiDuyet = b.NguoiDuyet,
+        TenNguoiDuyet = tenNguoiDuyet,
         NgayDuyet = b.NgayDuyet,
         LyDoTraVe = b.LyDoTraVe,
         TrangThaiTuyen = b.TrangThaiTuyen,

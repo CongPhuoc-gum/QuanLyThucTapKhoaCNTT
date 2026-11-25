@@ -95,6 +95,11 @@ public class BaiTuyenDungResponse
     public string? TenDot { get; set; }
     public string MaDoanhNghiep { get; set; } = string.Empty;
     public string? TenDoanhNghiep { get; set; }
+
+    /// <summary>HR đăng bài tuyển dụng.</summary>
+    public string? MaHrPhuTrach { get; set; }
+    public string? TenHrPhuTrach { get; set; }
+
     public string TenViTri { get; set; } = string.Empty;
     public string? MoTaCongViec { get; set; }
     public string? YeuCauChung { get; set; }
@@ -109,6 +114,7 @@ public class BaiTuyenDungResponse
     public string? MoTaKinhNghiem { get; set; }
     public string TrangThaiDuyet { get; set; } = string.Empty;
     public string? NguoiDuyet { get; set; }
+    public string? TenNguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }
     public string? LyDoTraVe { get; set; }
     public string TrangThaiTuyen { get; set; } = string.Empty;

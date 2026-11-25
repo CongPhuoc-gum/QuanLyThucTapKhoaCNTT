@@ -105,10 +105,11 @@ public class BaiTuyenDungController : ControllerBase
         return Ok(ApiResponse<BaiTuyenDungResponse>.Ok(data, "Đã trả bài tuyển dụng về doanh nghiệp.", TraceId));
     }
 
-    /// <summary>Doanh nghiệp đóng bài tuyển dụng (hết nhu cầu).</summary>
+    /// <summary>Giáo vụ / Admin đóng bài (bài spam, sai nội dung); doanh nghiệp chỉ đóng khi đã tuyển đủ chỉ tiêu.</summary>
     [HttpPatch("{maBai}/dong")]
-    [Authorize(Roles = VaiTro.NhanVienDN)]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiTuyenDungResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Dong(string maBai, CancellationToken cancellationToken)
     {

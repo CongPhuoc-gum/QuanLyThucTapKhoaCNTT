@@ -40,11 +40,24 @@ interface KetQuaValues {
   tiepNhan: boolean
   lyDoTuChoi?: string
   ketQuaPhongVan?: string
+  maMentor?: string
+}
+
+interface GanMentorValues {
+  maMentor: string
+}
+
+interface NhanVienDnOption {
+  maNhanVien: string
+  hoTen: string | null
+  email: string | null
+  chucDanh: string | null
+  vaiTroNoiBo: string
 }
 
 /** Hồ sơ ứng tuyển: doanh nghiệp mời phỏng vấn / nhập kết quả, sinh viên theo dõi. */
 export function UngTuyenPage() {
-  const { hasRole } = useAuth()
+  const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const [searchParams] = useSearchParams()
 
@@ -55,11 +68,18 @@ export function UngTuyenPage() {
   const [detail, setDetail] = useState<HoSoUngTuyen | null>(null)
   const [pvTarget, setPvTarget] = useState<HoSoUngTuyen | null>(null)
   const [resultTarget, setResultTarget] = useState<HoSoUngTuyen | null>(null)
+  const [mentorTarget, setMentorTarget] = useState<HoSoUngTuyen | null>(null)
+  const [mentors, setMentors] = useState<NhanVienDnOption[]>([])
   const [saving, setSaving] = useState(false)
   const [pvForm] = Form.useForm<MoiPvValues>()
   const [resultForm] = Form.useForm<KetQuaValues>()
+  const [mentorForm] = Form.useForm<GanMentorValues>()
 
-  const canDecide = hasRole(R.NhanVienDN)
+  // HR/CaHai của doanh nghiệp hoặc Giáo vụ/Admin được lọc hồ sơ, mời PV và gán mentor.
+  const laHr =
+    hasRole(...R_QUAN_LY) ||
+    (hasRole(R.NhanVienDN) && (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai'))
+  const canDecide = laHr
 
   const list = usePagedList<HoSoUngTuyen>(
     (page, pageSize) =>
@@ -72,6 +92,16 @@ export function UngTuyenPage() {
       }),
     [maBai, trangThai, tuKhoa],
   )
+
+  const loadMentors = async () => {
+    if (mentors.length > 0) return
+    try {
+      const data = await http.get<NhanVienDnOption[]>('/ung-tuyen/mentor')
+      setMentors(data)
+    } catch {
+      setMentors([])
+    }
+  }
 
   const submitMoiPv = async (values: MoiPvValues) => {
     if (!pvTarget) return
@@ -102,6 +132,7 @@ export function UngTuyenPage() {
           tiepNhan: values.tiepNhan,
           lyDoTuChoi: values.tiepNhan ? null : values.lyDoTuChoi?.trim() || null,
           ketQuaPhongVan: values.ketQuaPhongVan?.trim() || null,
+          maMentor: values.tiepNhan ? values.maMentor || null : null,
         },
       )
       message.success(
@@ -110,6 +141,21 @@ export function UngTuyenPage() {
           : 'Đã ghi nhận từ chối ứng viên',
       )
       setResultTarget(null)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const submitGanMentor = async (values: GanMentorValues) => {
+    if (!mentorTarget) return
+    setSaving(true)
+    try {
+      await http.patch(`/ung-tuyen/${mentorTarget.maHoSo}/gan-mentor`, { maMentor: values.maMentor })
+      message.success('Đã gán mentor phụ trách hồ sơ')
+      setMentorTarget(null)
       list.reload()
     } catch (err) {
       message.error(toApiError(err).message)
@@ -163,14 +209,40 @@ export function UngTuyenPage() {
         ),
     },
     {
+      title: 'Mentor phụ trách',
+      key: 'mentor',
+      width: 160,
+      render: (_, record) =>
+        record.tenMentor ? (
+          <div>
+            <div>{record.tenMentor}</div>
+            <div className="ojt-muted">{record.emailMentor ?? ''}</div>
+          </div>
+        ) : (
+          <span className="ojt-muted">Chưa gán</span>
+        ),
+    },
+    {
       title: '',
       key: 'actions',
-      width: 210,
+      width: 280,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
             Chi tiết
           </Button>
+          {canDecide && record.trangThai !== 'TuChoi' ? (
+            <Button
+              size="small"
+              onClick={() => {
+                void loadMentors()
+                mentorForm.setFieldsValue({ maMentor: record.maMentor ?? undefined })
+                setMentorTarget(record)
+              }}
+            >
+              Gán mentor
+            </Button>
+          ) : null}
           {canDecide && record.trangThai === 'ChoDuyet' ? (
             <Button
               size="small"
@@ -189,6 +261,7 @@ export function UngTuyenPage() {
               size="small"
               type="primary"
               onClick={() => {
+                void loadMentors()
                 resultForm.setFieldsValue({ tiepNhan: true })
                 setResultTarget(record)
               }}
@@ -208,7 +281,9 @@ export function UngTuyenPage() {
         description={
           hasRole(R.SinhVien)
             ? 'Các hồ sơ bạn đã nộp và kết quả xử lý từ doanh nghiệp.'
-            : 'Danh sách sinh viên ứng tuyển vào bài tuyển dụng của doanh nghiệp.'
+            : hasRole(R.NhanVienDN) && user?.vaiTroNoiBo === 'Mentor'
+              ? 'Các hồ sơ HR đã gán bạn phụ trách hướng dẫn.'
+              : 'Danh sách sinh viên ứng tuyển vào bài tuyển dụng của doanh nghiệp.'
         }
         extra={
           <Button icon={<ReloadOutlined />} onClick={list.reload}>
@@ -261,9 +336,25 @@ export function UngTuyenPage() {
             <div>Vị trí: {detail.tenViTri}</div>
             <div>Doanh nghiệp: {detail.tenDoanhNghiep}</div>
             <div>
+              Hồ sơ (CV): {detail.tieuDeHoSo ?? '—'}
+              {detail.viTriMongMuon ? ` · ${detail.viTriMongMuon}` : ''}
+              {detail.urlFileCv ? (
+                <>
+                  {' · '}
+                  <a href={detail.urlFileCv} target="_blank" rel="noreferrer">
+                    Xem file CV
+                  </a>
+                </>
+              ) : null}
+            </div>
+            <div>
               Trạng thái: <StatusTag map={TRANG_THAI_UNG_TUYEN} value={detail.trangThai} />
             </div>
             <div>Ngày nộp: {formatDateTime(detail.ngayNop)}</div>
+            <div>
+              Mentor phụ trách: {detail.tenMentor ?? '—'}
+              {detail.ngayGanMentor ? ` · gán ${formatDateTime(detail.ngayGanMentor)}` : ''}
+            </div>
             <div>Phỏng vấn: {detail.ngayPhongVan ? formatDateTime(detail.ngayPhongVan) : '—'}</div>
             <div>Kết quả phỏng vấn: {detail.ketQuaPhongVan || '—'}</div>
             <div>Lý do từ chối: {detail.lyDoTuChoi || '—'}</div>
@@ -313,12 +404,40 @@ export function UngTuyenPage() {
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.tiepNhan !== next.tiepNhan}>
             {({ getFieldValue }) =>
               getFieldValue('tiepNhan') ? (
-                <Alert
-                  type="success"
-                  showIcon
-                  style={{ marginBottom: 16 }}
-                  message="Tiếp nhận sinh viên sẽ trừ 1 slot tuyển dụng của bài đăng."
-                />
+                <>
+                  <Alert
+                    type="success"
+                    showIcon
+                    style={{ marginBottom: 16 }}
+                    message="Tiếp nhận sinh viên sẽ trừ 1 slot tuyển dụng của bài đăng."
+                  />
+                  <Form.Item
+                    name="maMentor"
+                    label="Mentor phụ trách"
+                    rules={
+                      mentors.length > 0
+                        ? [{ required: true, message: 'Chọn mentor phụ trách cho sinh viên.' }]
+                        : []
+                    }
+                    extra={
+                      mentors.length > 0
+                        ? 'HR lọc hồ sơ rồi chuyển cho mentor hướng dẫn.'
+                        : 'Doanh nghiệp chưa có nhân viên loại Mentor — có thể bổ sung khi tạo phiên thực tập.'
+                    }
+                  >
+                    <Select
+                      allowClear
+                      placeholder="Chọn mentor"
+                      options={mentors.map((m) => ({
+                        value: m.maNhanVien,
+                        label: `${m.hoTen ?? m.email ?? m.maNhanVien}${m.chucDanh ? ` — ${m.chucDanh}` : ''}`,
+                      }))}
+                      onOpenChange={(open) => {
+                        if (open) void loadMentors()
+                      }}
+                    />
+                  </Form.Item>
+                </>
               ) : (
                 <Form.Item name="lyDoTuChoi" label="Lý do từ chối" rules={[{ required: true, message: 'Nhập lý do từ chối.' }]}>
                   <Input.TextArea rows={2} maxLength={500} showCount />
@@ -328,6 +447,35 @@ export function UngTuyenPage() {
           </Form.Item>
           <Form.Item name="ketQuaPhongVan" label="Nhận xét / kết quả phỏng vấn">
             <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(mentorTarget)}
+        title={`Gán mentor phụ trách: ${mentorTarget?.hoTenSinhVien ?? ''}`}
+        okText="Gán mentor"
+        cancelText="Hủy"
+        confirmLoading={saving}
+        onCancel={() => setMentorTarget(null)}
+        onOk={() => mentorForm.submit()}
+        forceRender
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Mentor sẽ thấy hồ sơ này, hướng dẫn nhật ký và chấm điểm quá trình."
+        />
+        <Form<GanMentorValues> form={mentorForm} layout="vertical" onFinish={submitGanMentor}>
+          <Form.Item name="maMentor" label="Mentor" rules={[{ required: true, message: 'Chọn mentor phụ trách.' }]}>
+            <Select
+              placeholder="Chọn mentor của doanh nghiệp"
+              options={mentors.map((m) => ({
+                value: m.maNhanVien,
+                label: `${m.hoTen ?? m.email ?? m.maNhanVien}${m.chucDanh ? ` — ${m.chucDanh}` : ''}`,
+              }))}
+            />
           </Form.Item>
         </Form>
       </Modal>

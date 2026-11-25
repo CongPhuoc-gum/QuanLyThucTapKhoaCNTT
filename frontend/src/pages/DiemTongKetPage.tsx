@@ -33,11 +33,16 @@ import type { DiemTongKet, DotOjt, PhienOjt } from '../types/models'
 
 /** Điểm tổng kết P4.4–P4.6: giảng viên chốt/ghi đè, giáo vụ khóa (công bố) và mở khóa. */
 export function DiemTongKetPage() {
-  const { hasRole } = useAuth()
+  const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
 
   const canChot = hasRole(R.GiangVien, R.Admin)
   const canKhoa = hasRole(...R_QUAN_LY)
+
+  // Chỉ giảng viên phụ trách phiên (hoặc Admin) được ghi đè điểm của dòng đó
+  const coTheChot = (record: DiemTongKet) =>
+    hasRole(R.Admin) ||
+    (hasRole(R.GiangVien) && Boolean(record.maGiangVien) && record.maGiangVien === user?.maGiangVien)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [xepLoai, setXepLoai] = useState<string | undefined>(undefined)
@@ -188,7 +193,7 @@ export function DiemTongKetPage() {
           <Button size="small" onClick={() => setDetail(record)}>
             Chi tiết
           </Button>
-          {canChot && record.trangThaiKhoa !== 'DaKhoa' ? (
+          {coTheChot(record) && record.trangThaiKhoa !== 'DaKhoa' ? (
             <Tooltip title="Ghi đè điểm tổng kết (kèm lý do)">
               <Button
                 size="small"
@@ -292,7 +297,7 @@ export function DiemTongKetPage() {
 
       <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width={680} onClose={() => setDetail(null)}>
         {detail ? (
-          <Descriptions column={2} size="small" bordered>
+          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
             <Descriptions.Item label="Sinh viên">
               {detail.hoTenSinhVien} ({detail.maSoSinhVien ?? '—'})
             </Descriptions.Item>

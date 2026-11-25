@@ -1,8 +1,9 @@
-import { CheckOutlined, CloseOutlined, SendOutlined } from '@ant-design/icons'
-import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Space, Tag, Typography } from 'antd'
+import { CheckOutlined, CloseOutlined, SendOutlined, StopOutlined } from '@ant-design/icons'
+import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
+import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { StatusTag } from '../../components/StatusTag'
 import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN } from '../../constants/labels'
 import { http, toApiError } from '../../lib/http'
@@ -24,11 +25,21 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const { message } = AntdApp.useApp()
   const [returnOpen, setReturnOpen] = useState(false)
   const [applying, setApplying] = useState(false)
+  const [chonHoSoOpen, setChonHoSoOpen] = useState(false)
   const [form] = Form.useForm<{ lyDo: string }>()
 
   const canApprove = hasRole(...R_QUAN_LY)
-  const isOwner = hasRole(R.NhanVienDN) && !!record?.maDoanhNghiep && user?.maDoanhNghiep === record.maDoanhNghiep
+  const isOwner =
+    hasRole(R.NhanVienDN) &&
+    (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai') &&
+    !!record?.maDoanhNghiep &&
+    user?.maDoanhNghiep === record.maDoanhNghiep
   const canEdit = !!record && isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
+  const canClose =
+    !!record &&
+    record.trangThaiDuyet === 'DaDuyet' &&
+    record.trangThaiTuyen === 'DangTuyen' &&
+    (canApprove || (isOwner && record.soLuongConLai <= 0))
 
   const act = async (url: string, body: unknown, success: string) => {
     try {
@@ -41,12 +52,13 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
     }
   }
 
-  const apply = async () => {
+  const apply = async (maHoSoCaNhan: string) => {
     if (!record) return
     setApplying(true)
     try {
-      await http.post('/ung-tuyen', { maBai: record.maBai })
+      await http.post('/ung-tuyen', { maBai: record.maBai, maHoSoCaNhan })
       message.success('Đã nộp hồ sơ ứng tuyển. Theo dõi kết quả ở mục Hồ sơ ứng tuyển.')
+      setChonHoSoOpen(false)
       onChanged()
       onClose()
     } catch (err) {
@@ -67,7 +79,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           <Space wrap>
             {canEdit ? <Button onClick={() => onEdit(record)}>Sửa</Button> : null}
             {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
-              <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => void apply()}>
+              <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => setChonHoSoOpen(true)}>
                 Ứng tuyển
               </Button>
             ) : null}
@@ -85,8 +97,20 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
                 </Button>
               </>
             ) : null}
-            {isOwner && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
-              <Button onClick={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}>Đóng tuyển</Button>
+            {canClose ? (
+              <Popconfirm
+                title="Đóng bài tuyển dụng?"
+                description={
+                  canApprove
+                    ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
+                    : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
+                }
+                okText="Đóng"
+                cancelText="Hủy"
+                onConfirm={() => void act(`/bai-tuyen-dung/${record.maBai}/dong`, {}, 'Đã đóng tuyển')}
+              >
+                <Button icon={<StopOutlined />}>Đóng tuyển</Button>
+              </Popconfirm>
             ) : null}
           </Space>
         ) : null
@@ -100,9 +124,12 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
             <Tag>Phiên bản {record.phienBan}</Tag>
           </Space>
 
-          <Descriptions column={2} size="small" bordered>
+          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
             <Descriptions.Item label="Đợt">{record.tenDot ?? record.maDot}</Descriptions.Item>
             <Descriptions.Item label="Doanh nghiệp">{record.tenDoanhNghiep ?? record.maDoanhNghiep}</Descriptions.Item>
+            {record.tenHrPhuTrach ? (
+              <Descriptions.Item label="HR phụ trách">{record.tenHrPhuTrach}</Descriptions.Item>
+            ) : null}
             <Descriptions.Item label="Số lượng">
               {record.soLuongConLai}/{record.soLuong} còn lại
             </Descriptions.Item>
@@ -116,7 +143,9 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
               {record.soNamKinhNghiemToiThieu ? `${record.soNamKinhNghiemToiThieu} năm` : 'Không yêu cầu'}
             </Descriptions.Item>
             <Descriptions.Item label="Hồ sơ ứng tuyển">{record.soHoSoUngTuyen}</Descriptions.Item>
-            <Descriptions.Item label="Người duyệt">{record.nguoiDuyet ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="Người duyệt">
+              {record.tenNguoiDuyet ?? (record.nguoiDuyet ? 'Cán bộ giáo vụ' : '-')}
+            </Descriptions.Item>
           </Descriptions>
 
           {record.lyDoTraVe ? (
@@ -208,6 +237,13 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           </Modal>
         </>
       ) : null}
+
+      <ChonHoSoModal
+        open={chonHoSoOpen}
+        submitting={applying}
+        onCancel={() => setChonHoSoOpen(false)}
+        onChon={(maHoSoCaNhan) => void apply(maHoSoCaNhan)}
+      />
     </Drawer>
   )
 }

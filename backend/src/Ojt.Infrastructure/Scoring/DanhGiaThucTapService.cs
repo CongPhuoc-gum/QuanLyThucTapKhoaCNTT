@@ -295,8 +295,14 @@ public class DanhGiaThucTapService : IDanhGiaThucTapService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            var maDn = await DanhGiaHelper.LayMaDoanhNghiepCuaToiAsync(_db, _currentUser, cancellationToken);
-            return maDn is null ? q.Where(_ => false) : q.Where(x => x.PhienOjt!.MaDoanhNghiep == maDn);
+            var nhanVien = await DanhGiaHelper.LayNhanVienCuaToiAsync(_db, _currentUser, cancellationToken);
+            if (nhanVien is null)
+                return q.Where(_ => false);
+
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+                return q.Where(x => x.PhienOjt!.MaNhanVien == nhanVien.Id);
+
+            return q.Where(x => x.PhienOjt!.MaDoanhNghiep == nhanVien.MaDoanhNghiep);
         }
 
         if (_currentUser.IsInRole(VaiTro.GiangVien))
@@ -323,7 +329,11 @@ public class DanhGiaThucTapService : IDanhGiaThucTapService
 
         if (_currentUser.IsInRole(VaiTro.NhanVienDN))
         {
-            if (await DanhGiaHelper.LayMaDoanhNghiepCuaToiAsync(_db, _currentUser, cancellationToken) != phien.MaDoanhNghiep)
+            var nhanVien = await DanhGiaHelper.LayNhanVienCuaToiAsync(_db, _currentUser, cancellationToken);
+            if (nhanVien is null || nhanVien.MaDoanhNghiep != phien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy phiếu đánh giá thực tập.");
+
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo) && phien.MaNhanVien != nhanVien.Id)
                 throw AppException.NotFound("Không tìm thấy phiếu đánh giá thực tập.");
             return;
         }
@@ -348,11 +358,14 @@ public class DanhGiaThucTapService : IDanhGiaThucTapService
                ?? throw AppException.NotFound("Không tìm thấy thông tin nhân viên doanh nghiệp.");
     }
 
-    /// <summary>Mentor phải thuộc đúng doanh nghiệp; nếu phiên đã gán mentor cụ thể thì phải đúng người đó.</summary>
+    /// <summary>Chỉ mentor (hoặc CaHai) của đúng doanh nghiệp mới được chấm điểm quá trình.</summary>
     private static void KiemTraMentorCuaPhien(PhienOjt phien, NhanVienDn nhanVien)
     {
         if (phien.MaDoanhNghiep != nhanVien.MaDoanhNghiep)
             throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        if (!VaiTroNoiBo.LaMentor(nhanVien.VaiTroNoiBo))
+            throw AppException.Forbidden("Chỉ mentor của doanh nghiệp được chấm điểm quá trình.");
 
         if (!string.IsNullOrWhiteSpace(phien.MaNhanVien) && phien.MaNhanVien != nhanVien.Id)
             throw AppException.NotFound("Không tìm thấy phiên thực tập.");

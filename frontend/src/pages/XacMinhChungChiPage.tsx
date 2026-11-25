@@ -224,7 +224,7 @@ export function XacMinhChungChiPage() {
             columns={columns}
             dataSource={list.data}
             pagination={{ pageSize: 15, showSizeChanger: true }}
-            scroll={{ x: 1150 }}
+            scroll={{ x: 1360 }}
           />
         )}
       </Card>

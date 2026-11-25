@@ -60,3 +60,62 @@ a {
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+/* ---------------------------------------------------------------------------
+   Responsive: Drawer / Modal luôn nằm trong khung màn hình
+   (nhiều màn hình đặt width cố định 640–900px cho desktop)
+   --------------------------------------------------------------------------- */
+@media (max-width: 992px) {
+  .ant-drawer-content-wrapper {
+    max-width: 100vw;
+  }
+
+  .ant-modal {
+    max-width: calc(100vw - 24px);
+  }
+}
+
+@media (max-width: 576px) {
+  .ant-modal {
+    max-width: calc(100vw - 12px);
+    margin: 6px auto;
+  }
+
+  .ant-drawer-body {
+    padding: 12px;
+  }
+
+  /* Header Drawer: tiêu đề dài + nhiều nút hành động -> cho phép xuống dòng */
+  .ant-drawer-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ant-drawer-extra .ant-space {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  /* Footer Modal nhiều nút -> xuống dòng, không đẩy nút chính ra ngoài màn hình */
+  .ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .ant-modal-footer > .ant-btn + .ant-btn {
+    margin-inline-start: 0;
+  }
+
+  /* Nhãn mô tả dài (email, đường dẫn) được xuống dòng thay vì đẩy bảng rộng ra */
+  .ant-descriptions-item-label,
+  .ant-descriptions-item-content {
+    word-break: break-word;
+  }
+
+  .ant-card-body {
+    padding: 14px;
+  }
+}
+

@@ -311,7 +311,7 @@ export function RubricPage() {
       <Drawer open={Boolean(detail)} title={detail?.tenBo} width={720} onClose={() => setDetail(null)}>
         {detail ? (
           <>
-            <Descriptions column={2} size="small" bordered style={{ marginBottom: 16 }}>
+            <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
               <Descriptions.Item label="Đợt">{detail.tenDot ?? detail.maDot}</Descriptions.Item>
               <Descriptions.Item label="Loại">
                 <StatusTag map={LOAI_RUBRIC} value={detail.loai} />
@@ -330,6 +330,7 @@ export function RubricPage() {
               rowKey="maTieuChi"
               size="small"
               pagination={false}
+              scroll={{ x: 720 }}
               dataSource={detail.tieuChis.slice().sort((a, b) => a.thuTu - b.thuTu)}
               columns={[
                 { title: 'Thứ tự', dataIndex: 'thuTu', width: 80 },

@@ -1,4 +1,11 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  StopOutlined,
+  UserAddOutlined,
+} from '@ant-design/icons'
 import { App as AntdApp, Button, Card, Col, Input, Popconfirm, Row, Select, Space, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
@@ -16,6 +23,7 @@ import type { PagedResult } from '../../types/api'
 import type { BaiTuyenDung, DotOjt } from '../../types/models'
 import { BaiTuyenDungDetail } from './BaiTuyenDungDetail'
 import { BaiTuyenDungForm } from './BaiTuyenDungForm'
+import { ThemSinhVienModal } from './ThemSinhVienModal'
 
 /** Danh sách bài tuyển dụng: DN đăng bài, giáo vụ duyệt, sinh viên ứng tuyển. */
 export function BaiTuyenDungPage() {
@@ -31,8 +39,11 @@ export function BaiTuyenDungPage() {
   const [detail, setDetail] = useState<BaiTuyenDung | null>(null)
   const [editing, setEditing] = useState<BaiTuyenDung | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [themBai, setThemBai] = useState<BaiTuyenDung | null>(null)
 
-  const canCreate = hasRole(R.NhanVienDN)
+  const laHrDn =
+    hasRole(R.NhanVienDN) && (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai')
+  const canCreate = laHrDn
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const list = usePagedList<BaiTuyenDung>(
@@ -52,6 +63,16 @@ export function BaiTuyenDungPage() {
     try {
       await http.del(`/bai-tuyen-dung/${record.maBai}`)
       message.success('Đã xóa bài tuyển dụng')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const dongBai = async (record: BaiTuyenDung) => {
+    try {
+      await http.patch(`/bai-tuyen-dung/${record.maBai}/dong`, {})
+      message.success('Đã đóng bài tuyển dụng')
       list.reload()
     } catch (err) {
       message.error(toApiError(err).message)
@@ -112,16 +133,45 @@ export function BaiTuyenDungPage() {
     {
       title: '',
       key: 'actions',
-      width: 170,
+      width: 220,
       render: (_, record) => {
-        const isOwner = hasRole(R.NhanVienDN) && user?.maDoanhNghiep === record.maDoanhNghiep
+        const isOwner = laHrDn && user?.maDoanhNghiep === record.maDoanhNghiep
         const editable = isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
         const deletable = hasRole(...R_QUAN_LY) || isOwner
+        const coTheThemSinhVien =
+          hasRole(R.GiangVien, ...R_QUAN_LY) && record.trangThaiDuyet === 'DaDuyet'
+        const coTheDong =
+          record.trangThaiDuyet === 'DaDuyet' &&
+          record.trangThaiTuyen === 'DangTuyen' &&
+          (hasRole(...R_QUAN_LY) || (isOwner && record.soLuongConLai <= 0))
         return (
           <Space>
             <Button size="small" onClick={() => setDetail(record)}>
               Chi tiết
             </Button>
+            {coTheThemSinhVien ? (
+              <Button
+                size="small"
+                icon={<UserAddOutlined />}
+                title="Thêm sinh viên vào bài tuyển dụng"
+                onClick={() => setThemBai(record)}
+              />
+            ) : null}
+            {coTheDong ? (
+              <Popconfirm
+                title="Đóng bài tuyển dụng?"
+                description={
+                  hasRole(...R_QUAN_LY)
+                    ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
+                    : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
+                }
+                okText="Đóng"
+                cancelText="Hủy"
+                onConfirm={() => void dongBai(record)}
+              >
+                <Button size="small" icon={<StopOutlined />} title="Đóng tuyển" />
+              </Popconfirm>
+            ) : null}
             {editable ? (
               <Button
                 size="small"
@@ -231,6 +281,10 @@ export function BaiTuyenDungPage() {
         onClose={() => setFormOpen(false)}
         onSaved={list.reload}
       />
+
+      {themBai ? (
+        <ThemSinhVienModal bai={themBai} onClose={() => setThemBai(null)} onSaved={list.reload} />
+      ) : null}
     </div>
   )
 }

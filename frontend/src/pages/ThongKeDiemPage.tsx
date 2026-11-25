@@ -63,7 +63,7 @@ export function ThongKeDiemPage() {
         extra={
           <Space wrap>
             <Select
-              style={{ minWidth: 280 }}
+              style={{ width: '100%', maxWidth: 320, minWidth: 220 }}
               placeholder="Chọn đợt thực tập"
               value={maDot}
               onChange={setMaDotChon}
@@ -161,6 +161,7 @@ export function ThongKeDiemPage() {
                   rowKey="maDoanhNghiep"
                   size="small"
                   pagination={false}
+                  scroll={{ x: 520 }}
                   dataSource={data.danhSachDoanhNghiep}
                   locale={{ emptyText: 'Chưa có dữ liệu doanh nghiệp' }}
                   columns={[

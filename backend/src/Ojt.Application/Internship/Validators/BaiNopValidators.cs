@@ -24,16 +24,15 @@ public class TaoBaiNopRequestValidator : AbstractValidator<TaoBaiNopRequest>
     }
 }
 
-public class DuyetBaiNopRequestValidator : AbstractValidator<DuyetBaiNopRequest>
+public class ChamBaiNopRequestValidator : AbstractValidator<ChamBaiNopRequest>
 {
-    public DuyetBaiNopRequestValidator()
+    public ChamBaiNopRequestValidator()
     {
-        RuleFor(x => x.NhanXet).MaximumLength(1000).WithMessage("Nhận xét tối đa 1000 ký tự.");
+        RuleFor(x => x.Diem)
+            .InclusiveBetween(0, 10)
+            .WithMessage("Điểm phải nằm trong khoảng 0 đến 10.");
 
         RuleFor(x => x.NhanXet)
-            .NotEmpty()
-            .WithMessage("Phải ghi nhận xét khi không duyệt bài nộp.")
-            .When(x => !x.Duyet)
-            .OverridePropertyName("nhanXet");
+            .MaximumLength(1000).WithMessage("Nhận xét tối đa 1000 ký tự.");
     }
 }

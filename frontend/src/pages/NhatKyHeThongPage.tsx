@@ -221,7 +221,7 @@ export function NhatKyHeThongPage() {
       <Drawer open={Boolean(detail)} title="Chi tiết nhật ký" width={760} onClose={() => setDetail(null)}>
         {detail ? (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Descriptions column={2} size="small" bordered>
+            <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
               <Descriptions.Item label="Thời điểm">{formatDateTime(detail.ngayTao)}</Descriptions.Item>
               <Descriptions.Item label="IP">{detail.diaChiIp ?? '—'}</Descriptions.Item>
               <Descriptions.Item label="Người thực hiện">

@@ -628,7 +628,7 @@ public class InternshipServiceTests
     }
 
     [Fact]
-    public async Task P35_GiangVienDuyetBai_TraKetQua()
+    public async Task P35_BaiNop_KhongCanDuyet_GiangVienChamDiem()
     {
         var c = await ChuanBiAsync();
         var phien = await TaoPhienAsync(c);
@@ -642,18 +642,55 @@ public class InternshipServiceTests
             UrlFile = "/files/bao-cao.pdf"
         });
 
-        var kq = await TaoBaiNopService(c, NguoiDungGiangVien(c)).DuyetAsync(baiNop.MaBaiNop, new DuyetBaiNopRequest
+        // Nộp là có, không chờ duyệt
+        Assert.Equal(TrangThaiDuyetBaiNop.DaDuyet, baiNop.TrangThaiDuyet);
+        Assert.Null(baiNop.Diem);
+
+        var kq = await TaoBaiNopService(c, NguoiDungGiangVien(c)).ChamAsync(baiNop.MaBaiNop, new ChamBaiNopRequest
         {
-            Duyet = true,
-            NhanXet = "Đạt"
+            Diem = 8.5m,
+            NhanXet = "Đạt yêu cầu"
         });
 
-        Assert.Equal(TrangThaiDuyetBaiNop.DaDuyet, kq.TrangThaiDuyet);
+        Assert.Equal(8.5m, kq.Diem);
+        Assert.Equal("Đạt yêu cầu", kq.NhanXet);
+        Assert.Equal(NguoiDungGiangVien(c).MaNguoiDung, kq.NguoiCham);
+        Assert.NotNull(kq.NgayCham);
 
+        // Đã chấm thì sinh viên không xoá được
         var loi = await Assert.ThrowsAsync<AppException>(() => TaoBaiNopService(c, NguoiDungSinhVien(c))
             .XoaAsync(baiNop.MaBaiNop));
 
         Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P35_ChamDiemNgoaiKhoang_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var lich = await TaoLichAsync(c);
+
+        var baiNop = await TaoBaiNopService(c, NguoiDungSinhVien(c)).NopAsync(new TaoBaiNopRequest
+        {
+            MaPhien = phien.MaPhien,
+            MaLich = lich.MaLich,
+            TenGocFile = "bao-cao.pdf",
+            UrlFile = "/files/bao-cao.pdf"
+        });
+
+        var validator = new ChamBaiNopRequestValidator();
+
+        var kq = await validator.ValidateAsync(new ChamBaiNopRequest { Diem = 11m });
+
+        Assert.False(kq.IsValid);
+        Assert.Contains(kq.Errors, e => e.PropertyName == "Diem");
+
+        // Sinh viên không được chấm điểm
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoBaiNopService(c, NguoiDungSinhVien(c))
+            .ChamAsync(baiNop.MaBaiNop, new ChamBaiNopRequest { Diem = 9m }));
+
+        Assert.Equal(404, loi.StatusCode);
     }
 
     // ===================================================================

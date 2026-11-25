@@ -20,6 +20,7 @@ import {
   Select,
   Space,
   Switch,
+  Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
@@ -155,12 +156,17 @@ export function ThongBaoPage() {
       {
         title: 'Tiêu đề',
         dataIndex: 'tieuDe',
+        width: 320,
         render: (_, record) => (
-          <Space>
+          <Space align="start">
             {record.daDoc ? null : <Badge status="processing" />}
-            <Button type="link" style={{ padding: 0 }} onClick={() => void openDetail(record)}>
+            <Typography.Link
+              // Tiêu đề dài phải xuống dòng được: <Button> mặc định nowrap sẽ đẩy bảng rộng ra
+              style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}
+              onClick={() => void openDetail(record)}
+            >
               {record.tieuDe}
-            </Button>
+            </Typography.Link>
           </Space>
         ),
       },
@@ -287,7 +293,7 @@ export function ThongBaoPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maThongBao" emptyText="Bạn chưa có thông báo nào" />
+        <DataTable list={list} columns={columns} rowKey="maThongBao" scrollX={980} emptyText="Bạn chưa có thông báo nào" />
       </Card>
 
       <Modal

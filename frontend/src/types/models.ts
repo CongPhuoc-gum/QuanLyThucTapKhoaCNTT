@@ -16,6 +16,9 @@ export interface LoginResponse {
   maSinhVien: string | null
   maGiangVien: string | null
   maDoanhNghiep: string | null
+  maNhanVien?: string | null
+  /** Vai trò nội bộ doanh nghiệp: HR | Mentor | CaHai */
+  vaiTroNoiBo?: string | null
   phaiDoiMatKhau: boolean
   hanDoiMatKhau: string | null
   soNgayConLaiDoiMatKhau: number | null
@@ -36,6 +39,8 @@ export interface ThongTinNguoiDung {
   maSinhVien: string | null
   maGiangVien: string | null
   maDoanhNghiep: string | null
+  maNhanVien?: string | null
+  vaiTroNoiBo?: string | null
   hanDoiMatKhau: string | null
   soNgayConLaiDoiMatKhau: number | null
   quaHanDoiMatKhau: boolean
@@ -69,6 +74,8 @@ export interface HoSoNguoiDung {
   tenDoanhNghiep?: string | null
   chucDanh?: string | null
   soSinhVienHuongDanToiDa?: number | null
+  /** HR | Mentor | CaHai (nhân viên doanh nghiệp) */
+  vaiTroNoiBo?: string | null
 }
 
 export interface NguoiDung {
@@ -139,6 +146,8 @@ export interface BaiTuyenDung {
   tenDot?: string | null
   maDoanhNghiep: string
   tenDoanhNghiep?: string | null
+  maHrPhuTrach?: string | null
+  tenHrPhuTrach?: string | null
   tenViTri: string
   moTaCongViec: string | null
   yeuCauChung: string | null
@@ -153,6 +162,7 @@ export interface BaiTuyenDung {
   moTaKinhNghiem: string | null
   trangThaiDuyet: string
   nguoiDuyet: string | null
+  tenNguoiDuyet?: string | null
   ngayDuyet: string | null
   lyDoTraVe: string | null
   trangThaiTuyen: string
@@ -177,6 +187,14 @@ export interface HoSoUngTuyen {
   emailSinhVien?: string | null
   lop?: string | null
   nganhHoc?: string | null
+  maHoSoCaNhan?: string | null
+  tieuDeHoSo?: string | null
+  viTriMongMuon?: string | null
+  urlFileCv?: string | null
+  maMentor?: string | null
+  tenMentor?: string | null
+  emailMentor?: string | null
+  ngayGanMentor?: string | null
   trangThai: string
   ngayNop: string | null
   ngayPhongVan: string | null
@@ -293,6 +311,9 @@ export interface BaiNop {
   nguoiDuyet: string | null
   ngayDuyet: string | null
   nhanXet: string | null
+  diem: number | null
+  nguoiCham: string | null
+  ngayCham: string | null
   maSinhVien?: string | null
   maSoSinhVien?: string | null
   hoTenSinhVien?: string | null
@@ -372,6 +393,49 @@ export interface KinhNghiem {
   denNgay: string | null
   moTaCongViec: string | null
   ngayTao: string
+}
+
+// ---------------------------------------------------------------------------
+// Hồ sơ cá nhân (CV) — sinh viên tạo nhiều hồ sơ, chọn khi ứng tuyển
+// ---------------------------------------------------------------------------
+export interface HoSoCaNhan {
+  maHoSoCaNhan: string
+  maSinhVien: string
+  maSoSinhVien?: string | null
+  hoTenSinhVien?: string | null
+  lop?: string | null
+  nganhHoc?: string | null
+  emailSinhVien?: string | null
+  tieuDe: string
+  viTriMongMuon: string | null
+  thuGioiThieu: string | null
+  urlFileCv: string | null
+  kyNangs: KyNangSinhVien[]
+  kinhNghiems: KinhNghiem[]
+  chungChis: ChungChi[]
+  ngayTao: string
+  ngaySua: string | null
+}
+
+export interface LuuHoSoCaNhan {
+  tieuDe: string
+  viTriMongMuon?: string | null
+  thuGioiThieu?: string | null
+  urlFileCv?: string | null
+  maKyNangs: string[]
+  maKinhNghiems: string[]
+  maChungChis: string[]
+}
+
+/** Sinh viên tìm thấy để thêm vào bài tuyển dụng. */
+export interface SinhVienChon {
+  maSinhVien: string
+  maSoSinhVien: string
+  hoTen: string
+  email: string
+  lop: string | null
+  nganhHoc: string | null
+  soHoSoCaNhan: number
 }
 
 // ---------------------------------------------------------------------------

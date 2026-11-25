@@ -40,6 +40,9 @@ public class HoSoRequest
     public string? MaDoanhNghiep { get; set; }
     public string? ChucDanh { get; set; }
     public int? SoSinhVienHuongDanToiDa { get; set; }
+
+    /// <summary>Vai trò nội bộ trong doanh nghiệp: HR / Mentor / CaHai (bỏ trống = CaHai).</summary>
+    public string? VaiTroNoiBo { get; set; }
 }
 
 public class TaoNguoiDungRequest
@@ -136,6 +139,7 @@ public class HoSoResponse
     public string? TenDoanhNghiep { get; set; }
     public string? ChucDanh { get; set; }
     public int? SoSinhVienHuongDanToiDa { get; set; }
+    public string? VaiTroNoiBo { get; set; }
 }
 
 public class TaoNguoiDungResponse

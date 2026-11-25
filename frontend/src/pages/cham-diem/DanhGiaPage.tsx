@@ -258,13 +258,13 @@ export function DanhGiaPage({ loai }: Props) {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDanhGia" scrollX={1150} emptyText="Chưa có phiếu chấm nào" />
+        <DataTable list={list} columns={columns} rowKey="maDanhGia" scrollX={1340} emptyText="Chưa có phiếu chấm nào" />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết phiếu chấm" width={700} onClose={() => setDetail(null)}>
         {detail ? (
           <>
-            <Descriptions column={2} size="small" bordered style={{ marginBottom: 16 }}>
+            <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
               <Descriptions.Item label="Sinh viên">
                 {detail.hoTenSinhVien} ({detail.maSoSinhVien ?? '—'})
               </Descriptions.Item>
@@ -285,6 +285,7 @@ export function DanhGiaPage({ loai }: Props) {
               rowKey="maTieuChi"
               size="small"
               pagination={false}
+              scroll={{ x: 640 }}
               dataSource={detail.diemChiTiet}
               columns={[
                 { title: 'Tiêu chí', dataIndex: 'tenTieuChi' },

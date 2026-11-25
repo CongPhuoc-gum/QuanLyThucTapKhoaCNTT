@@ -30,6 +30,29 @@ public static class VaiTro
         => vaiTro is Admin or GiaoVu or LanhDaoKhoa or TrungKhoa or TrungBoMon;
 }
 
+/// <summary>
+/// Vai trò nội bộ của nhân viên doanh nghiệp (cột nhan_vien_dn.vai_tro_noi_bo):
+/// HR đăng bài/lọc hồ sơ/gán mentor; Mentor hướng dẫn – duyệt nhật ký – chấm điểm;
+/// CaHai dùng được cả hai (doanh nghiệp nhỏ).
+/// </summary>
+public static class VaiTroNoiBo
+{
+    public const string Hr = "HR";
+    public const string Mentor = "Mentor";
+    public const string CaHai = "CaHai";
+
+    public static readonly string[] TatCa = { Hr, Mentor, CaHai };
+
+    public static bool HopLe(string? giaTri)
+        => giaTri is Hr or Mentor or CaHai;
+
+    public static bool LaHr(string? giaTri)
+        => giaTri is Hr or CaHai;
+
+    public static bool LaMentor(string? giaTri)
+        => giaTri is Mentor or CaHai;
+}
+
 /// <summary>Trạng thái tài khoản (CHECK constraint bảng nguoi_dung).</summary>
 public static class TrangThaiNguoiDung
 {
@@ -295,6 +318,7 @@ public static class TenBang
     public const string DotOjt = "dot_ojt";
     public const string BaiTuyenDung = "bai_tuyen_dung";
     public const string HoSoUngTuyen = "ho_so_ung_tuyen";
+    public const string HoSoCaNhan = "ho_so_ca_nhan";
     public const string LanImport = "lan_import";
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV

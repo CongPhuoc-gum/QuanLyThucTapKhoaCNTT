@@ -41,6 +41,15 @@ export const VAI_TRO: LabelMap = {
 
 export const VAI_TRO_OPTIONS = optionsOf(VAI_TRO)
 
+/** Loại nhân viên trong doanh nghiệp (cột vai_tro_noi_bo). */
+export const VAI_TRO_NOI_BO: LabelMap = {
+  HR: { label: 'HR (tuyển dụng)', color: 'magenta' },
+  Mentor: { label: 'Mentor (hướng dẫn)', color: 'cyan' },
+  CaHai: { label: 'Cả hai (HR + Mentor)', color: 'blue' },
+}
+
+export const VAI_TRO_NOI_BO_OPTIONS = optionsOf(VAI_TRO_NOI_BO)
+
 // ---------------------------------------------------------------------------
 // Tài khoản
 // ---------------------------------------------------------------------------

@@ -43,6 +43,18 @@ public class UngTuyenService : IUngTuyenService
             .Select(x => (string?)x.MaDoanhNghiep)
             .FirstOrDefaultAsync(cancellationToken);
 
+    private Task<NhanVienDn?> LayNhanVienCuaToiAsync(CancellationToken cancellationToken)
+        => _db.NhanVienDns.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+
+    /// <summary>HR (hoặc CaHai) mới được đăng bài, lọc hồ sơ và gán mentor.</summary>
+    private static bool LaHr(NhanVienDn? nhanVien)
+        => nhanVien is not null && VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo);
+
+    /// <summary>Mentor (hoặc CaHai) mới được chấm điểm / duyệt nhật ký.</summary>
+    private static bool LaMentor(NhanVienDn? nhanVien)
+        => nhanVien is not null && VaiTroNoiBo.LaMentor(nhanVien.VaiTroNoiBo);
+
     private Task<SinhVien?> LaySinhVienCuaToiAsync(CancellationToken cancellationToken)
         => _db.SinhViens.AsNoTracking()
             .FirstOrDefaultAsync(s => s.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
@@ -65,11 +77,15 @@ public class UngTuyenService : IUngTuyenService
         }
         else if (LaDoanhNghiep && !LaQuanLy)
         {
-            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(maDn))
+            var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken);
+            if (nhanVien is null)
                 return new PagedResult<HoSoUngTuyenResponse> { Items = Array.Empty<HoSoUngTuyenResponse>(), Page = page, PageSize = pageSize };
 
-            q = q.Where(h => h.BaiTuyenDung!.MaDoanhNghiep == maDn);
+            q = q.Where(h => h.BaiTuyenDung!.MaDoanhNghiep == nhanVien.MaDoanhNghiep);
+
+            // Mentor chỉ thấy hồ sơ mình được gán; HR/CaHai thấy toàn bộ hồ sơ của doanh nghiệp.
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+                q = q.Where(h => h.MaMentor == nhanVien.Id);
         }
 
         if (!string.IsNullOrWhiteSpace(query.MaBai))
@@ -109,6 +125,14 @@ public class UngTuyenService : IUngTuyenService
                 EmailSinhVien = h.SinhVien != null ? h.SinhVien.NguoiDung.Email : null,
                 Lop = h.SinhVien != null ? h.SinhVien.Lop : null,
                 NganhHoc = h.SinhVien != null ? h.SinhVien.NganhHoc : null,
+                MaHoSoCaNhan = h.MaHoSoCaNhan,
+                TieuDeHoSo = h.HoSoCaNhan != null ? h.HoSoCaNhan.TieuDe : null,
+                ViTriMongMuon = h.HoSoCaNhan != null ? h.HoSoCaNhan.ViTriMongMuon : null,
+                UrlFileCv = h.HoSoCaNhan != null ? h.HoSoCaNhan.UrlFileCv : null,
+                MaMentor = h.MaMentor,
+                TenMentor = h.Mentor != null && h.Mentor.NguoiDung != null ? h.Mentor.NguoiDung.HoTen : null,
+                EmailMentor = h.Mentor != null && h.Mentor.NguoiDung != null ? h.Mentor.NguoiDung.Email : null,
+                NgayGanMentor = h.NgayGanMentor,
                 TrangThai = h.TrangThai,
                 NgayNop = h.NgayNop,
                 NgayPhongVan = h.NgayPhongVan,
@@ -134,6 +158,8 @@ public class UngTuyenService : IUngTuyenService
         var hoSo = await _db.HoSoUngTuyens.AsNoTracking()
             .Include(h => h.BaiTuyenDung).ThenInclude(b => b!.DoanhNghiep)
             .Include(h => h.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .Include(h => h.HoSoCaNhan)
+            .Include(h => h.Mentor).ThenInclude(n => n!.NguoiDung)
             .FirstOrDefaultAsync(h => h.Id == maHoSo, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
 
@@ -163,6 +189,19 @@ public class UngTuyenService : IUngTuyenService
         if (bai.SoLuongConLai <= 0)
             throw AppException.Conflict("Bài tuyển dụng đã hết slot.");
 
+        // Hồ sơ (CV) phải là của chính sinh viên đang đăng nhập
+        var hoSoCaNhan = await _db.HoSoCaNhans.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.Id == request.MaHoSoCaNhan && h.MaSinhVien == sv.Id, cancellationToken);
+
+        if (hoSoCaNhan is null)
+            throw new AppException(
+                "Hồ sơ ứng tuyển không hợp lệ.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["maHoSoCaNhan"] = new[] { "Hồ sơ không tồn tại hoặc không thuộc về bạn." }
+                });
+
         // Ràng buộc DB là UNIQUE toàn phần nên phải kiểm tra cả bản ghi đã xoá mềm
         var daNop = await _db.HoSoUngTuyens.IgnoreQueryFilters()
             .AnyAsync(h => h.MaSinhVien == sv.Id && h.MaBai == bai.Id, cancellationToken);
@@ -175,6 +214,7 @@ public class UngTuyenService : IUngTuyenService
         {
             MaSinhVien = sv.Id,
             MaBai = bai.Id,
+            MaHoSoCaNhan = hoSoCaNhan.Id,
             TrangThai = TrangThaiHoSoUngTuyen.ChoDuyet,
             NgayNop = now
         };
@@ -184,13 +224,126 @@ public class UngTuyenService : IUngTuyenService
 
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.HoSoUngTuyen, hoSo.Id,
-            moTa: $"Sinh viên nộp hồ sơ vào bài {bai.TenViTri}",
-            giaTriMoi: new { hoSo.MaSinhVien, hoSo.MaBai, hoSo.TrangThai },
+            moTa: $"Sinh viên nộp hồ sơ “{hoSoCaNhan.TieuDe}” vào bài {bai.TenViTri}",
+            giaTriMoi: new { hoSo.MaSinhVien, hoSo.MaBai, hoSo.MaHoSoCaNhan, hoSo.TrangThai },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
         return await ChiTietAsync(hoSo.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Giảng viên / giáo vụ / admin thêm hồ sơ sinh viên vào bài tuyển dụng.
+    /// Bỏ qua hạn nộp và số lượng còn lại; hồ sơ vào thẳng trạng thái Tiếp nhận.
+    /// </summary>
+    public async Task<HoSoUngTuyenResponse> ThemSinhVienAsync(ThemSinhVienVaoBaiRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!LaQuanLy && !_currentUser.IsInRole(VaiTro.GiangVien))
+            throw AppException.Forbidden("Chỉ giảng viên, giáo vụ hoặc admin được thêm sinh viên vào bài tuyển dụng.");
+
+        var bai = await _db.BaiTuyenDungs
+            .FirstOrDefaultAsync(b => b.Id == request.MaBai, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài tuyển dụng.");
+
+        if (bai.TrangThaiDuyet != TrangThaiDuyetBaiTuyenDung.DaDuyet)
+            throw AppException.Conflict("Bài tuyển dụng chưa được duyệt.");
+
+        var sv = await _db.SinhViens.AsNoTracking()
+            .Include(s => s.NguoiDung)
+            .FirstOrDefaultAsync(s => s.Id == request.MaSinhVien, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy sinh viên.");
+
+        string? maHoSoCaNhan = request.MaHoSoCaNhan;
+        if (string.IsNullOrWhiteSpace(maHoSoCaNhan))
+        {
+            maHoSoCaNhan = await _db.HoSoCaNhans.AsNoTracking()
+                .Where(h => h.MaSinhVien == sv.Id)
+                .OrderByDescending(h => h.NgayTao)
+                .Select(h => (string?)h.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+        else
+        {
+            var hopLe = await _db.HoSoCaNhans.AsNoTracking()
+                .AnyAsync(h => h.Id == maHoSoCaNhan && h.MaSinhVien == sv.Id, cancellationToken);
+
+            if (!hopLe)
+                throw new AppException(
+                    "Hồ sơ ứng tuyển không hợp lệ.",
+                    422,
+                    new Dictionary<string, string[]>
+                    {
+                        ["maHoSoCaNhan"] = new[] { "Hồ sơ không tồn tại hoặc không thuộc về sinh viên." }
+                    });
+        }
+
+        var now = DateTime.UtcNow;
+
+        // UNIQUE (ma_sinh_vien, ma_bai) là toàn phần → phải xét cả bản ghi xoá mềm
+        var tonTai = await _db.HoSoUngTuyens.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(h => h.MaSinhVien == sv.Id && h.MaBai == bai.Id, cancellationToken);
+
+        if (tonTai is not null && !tonTai.DaXoa)
+            throw AppException.Conflict("Sinh viên đã có hồ sơ ứng tuyển cho bài tuyển dụng này.");
+
+        HoSoUngTuyen hoSo;
+        if (tonTai is not null)
+        {
+            hoSo = tonTai;
+            hoSo.DaXoa = false;
+            hoSo.NgaySua = now;
+        }
+        else
+        {
+            hoSo = new HoSoUngTuyen { MaSinhVien = sv.Id, MaBai = bai.Id };
+            _db.HoSoUngTuyens.Add(hoSo);
+        }
+
+        hoSo.MaHoSoCaNhan = maHoSoCaNhan;
+        hoSo.TrangThai = TrangThaiHoSoUngTuyen.TiepNhan;
+        hoSo.NgayNop = hoSo.NgayNop ?? now;
+        hoSo.NguoiQuyetDinh = _currentUser.MaNguoiDung;
+        hoSo.NgayQuyetDinh = now;
+        hoSo.KetQuaPhongVan = "Được thêm trực tiếp bởi giảng viên/giáo vụ";
+        hoSo.LyDoTuChoi = null;
+
+        // Còn slot thì trừ cho khớp số liệu; đã đủ chỉ tiêu vẫn cho thêm (theo yêu cầu nghiệp vụ)
+        if (bai.SoLuongConLai > 0)
+        {
+            bai.SoLuongConLai -= 1;
+            bai.PhienBan += 1;
+            if (bai.SoLuongConLai == 0)
+                bai.TrangThaiTuyen = TrangThaiTuyen.DaDong;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Them, TenBang.HoSoUngTuyen, hoSo.Id,
+            moTa: $"Thêm sinh viên {sv.MaSoSinhVien} vào bài {bai.TenViTri}",
+            giaTriMoi: new { hoSo.MaSinhVien, hoSo.MaBai, hoSo.MaHoSoCaNhan, hoSo.TrangThai },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        await _notifier.GuiAsync(
+            sv.MaNguoiDung,
+            LoaiSuKienThongBao.HeThong,
+            "Được thêm vào bài tuyển dụng",
+            $"Bạn đã được thêm vào vị trí {bai.TenViTri}. Vui lòng kiểm tra hồ sơ ứng tuyển.",
+            $"/ho-so-ung-tuyen/{hoSo.Id}",
+            guiMail: true,
+            cancellationToken);
+
+        // Trả về bản ghi vừa tạo — không qua kiểm tra quyền xem vì người thêm không phụ trách phiên của SV.
+        var ketQua = await _db.HoSoUngTuyens.AsNoTracking()
+            .Include(h => h.BaiTuyenDung).ThenInclude(b => b!.DoanhNghiep)
+            .Include(h => h.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .Include(h => h.HoSoCaNhan)
+            .FirstAsync(h => h.Id == hoSo.Id, cancellationToken);
+
+        return Map(ketQua);
     }
 
     public async Task<HoSoUngTuyenResponse> MoiPhongVanAsync(string maHoSo, MoiPhongVanRequest request, CancellationToken cancellationToken = default)
@@ -285,6 +438,8 @@ public class UngTuyenService : IUngTuyenService
 
         if (request.TiepNhan)
         {
+            await KiemTraVaGanMentorAsync(hoSo, request.MaMentor, cancellationToken);
+
             // P2.5 — trừ slot trong transaction, khoá dòng bài tuyển dụng để tránh trừ quá số lượng
             var tx = await MoTransactionAsync(cancellationToken);
             try
@@ -338,6 +493,25 @@ public class UngTuyenService : IUngTuyenService
                 $"/ho-so-ung-tuyen/{hoSo.Id}",
                 guiMail: false,
                 cancellationToken);
+
+            if (!string.IsNullOrWhiteSpace(hoSo.MaMentor))
+            {
+                var mentor = await _db.NhanVienDns.AsNoTracking()
+                    .Include(n => n.NguoiDung)
+                    .FirstOrDefaultAsync(n => n.Id == hoSo.MaMentor, cancellationToken);
+
+                if (mentor is not null && !string.IsNullOrWhiteSpace(mentor.MaNguoiDung))
+                {
+                    await _notifier.GuiAsync(
+                        mentor.MaNguoiDung,
+                        LoaiSuKienThongBao.HeThong,
+                        "Bạn được gán phụ trách sinh viên thực tập",
+                        $"Bạn phụ trách sinh viên {hoSo.SinhVien?.NguoiDung.HoTen} cho vị trí {tenViTri}.",
+                        $"/ung-tuyen?maBai={hoSo.MaBai}",
+                        guiMail: true,
+                        cancellationToken);
+                }
+            }
         }
         else
         {
@@ -391,6 +565,78 @@ public class UngTuyenService : IUngTuyenService
         };
     }
 
+    public async Task<HoSoUngTuyenResponse> GanMentorAsync(string maHoSo, GanMentorRequest request, CancellationToken cancellationToken = default)
+    {
+        var hoSo = await _db.HoSoUngTuyens
+            .Include(h => h.BaiTuyenDung)
+            .Include(h => h.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .FirstOrDefaultAsync(h => h.Id == maHoSo, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
+
+        await KiemTraQuyenQuanLyHoSoAsync(hoSo, cancellationToken);
+
+        if (hoSo.TrangThai == TrangThaiHoSoUngTuyen.TuChoi)
+            throw AppException.Conflict("Hồ sơ đã bị từ chối, không thể gán mentor.");
+
+        var mentor = await KiemTraVaGanMentorAsync(hoSo, request.MaMentor, cancellationToken, batBuoc: true);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.HoSoUngTuyen, hoSo.Id,
+            moTa: $"Gán mentor {mentor!.NguoiDung?.HoTen ?? mentor.Id} phụ trách sinh viên",
+            giaTriMoi: new { hoSo.MaMentor, hoSo.NgayGanMentor },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        if (!string.IsNullOrWhiteSpace(mentor.MaNguoiDung))
+        {
+            await _notifier.GuiAsync(
+                mentor.MaNguoiDung,
+                LoaiSuKienThongBao.HeThong,
+                "Bạn được gán phụ trách sinh viên thực tập",
+                $"Bạn phụ trách sinh viên {hoSo.SinhVien?.NguoiDung.HoTen} cho vị trí {hoSo.BaiTuyenDung?.TenViTri}.",
+                $"/ung-tuyen?maBai={hoSo.MaBai}",
+                guiMail: true,
+                cancellationToken);
+        }
+
+        return await ChiTietAsync(hoSo.Id, cancellationToken);
+    }
+
+    public async Task<List<NhanVienDnResponse>> DanhSachMentorAsync(string? maDoanhNghiep, CancellationToken cancellationToken = default)
+    {
+        string? maDn = maDoanhNghiep;
+
+        if (!LaQuanLy)
+        {
+            var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken)
+                ?? throw AppException.Forbidden("Tài khoản chưa được gắn với doanh nghiệp nào.");
+            maDn = nhanVien.MaDoanhNghiep;
+        }
+
+        var q = _db.NhanVienDns.AsNoTracking()
+            .Include(n => n.NguoiDung)
+            .Where(n => n.VaiTroNoiBo == VaiTroNoiBo.Mentor || n.VaiTroNoiBo == VaiTroNoiBo.CaHai);
+
+        if (!string.IsNullOrWhiteSpace(maDn))
+            q = q.Where(n => n.MaDoanhNghiep == maDn);
+
+        return await q
+            .OrderBy(n => n.NguoiDung!.HoTen)
+            .Select(n => new NhanVienDnResponse
+            {
+                MaNhanVien = n.Id,
+                HoTen = n.NguoiDung != null ? n.NguoiDung.HoTen : null,
+                Email = n.NguoiDung != null ? n.NguoiDung.Email : null,
+                ChucDanh = n.ChucDanh,
+                BoPhan = n.BoPhan,
+                VaiTroNoiBo = n.VaiTroNoiBo,
+                SoSinhVienHuongDanToiDa = n.SoSinhVienHuongDanToiDa
+            })
+            .ToListAsync(cancellationToken);
+    }
+
     // -----------------------------------------------------------------------
     // Hỗ trợ nội bộ
     // -----------------------------------------------------------------------
@@ -408,8 +654,12 @@ public class UngTuyenService : IUngTuyenService
 
         if (LaDoanhNghiep)
         {
-            var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-            if (string.IsNullOrWhiteSpace(maDn) || hoSo.BaiTuyenDung?.MaDoanhNghiep != maDn)
+            var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken);
+            if (nhanVien is null || hoSo.BaiTuyenDung?.MaDoanhNghiep != nhanVien.MaDoanhNghiep)
+                throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
+
+            // Mentor chỉ xem hồ sơ mình được gán; HR/CaHai xem toàn bộ hồ sơ của doanh nghiệp.
+            if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo) && hoSo.MaMentor != nhanVien.Id)
                 throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
             return;
         }
@@ -421,9 +671,93 @@ public class UngTuyenService : IUngTuyenService
     {
         if (LaQuanLy) return;
 
-        var maDn = await LayMaDoanhNghiepCuaToiAsync(cancellationToken);
-        if (string.IsNullOrWhiteSpace(maDn) || hoSo.BaiTuyenDung?.MaDoanhNghiep != maDn)
+        var nhanVien = await LayNhanVienCuaToiAsync(cancellationToken);
+        if (nhanVien is null || hoSo.BaiTuyenDung?.MaDoanhNghiep != nhanVien.MaDoanhNghiep)
             throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
+
+        if (!VaiTroNoiBo.LaHr(nhanVien.VaiTroNoiBo))
+            throw AppException.Forbidden("Chỉ HR của doanh nghiệp được lọc hồ sơ, mời phỏng vấn và gán mentor.");
+    }
+
+    /// <summary>
+    /// Kiểm tra mentor hợp lệ và gán cho hồ sơ. Khi tiếp nhận: nếu doanh nghiệp có mentor thì
+    /// bắt buộc phải gán (theo yêu cầu luồng HR lọc hồ sơ rồi chuyển mentor).
+    /// </summary>
+    private async Task<NhanVienDn?> KiemTraVaGanMentorAsync(
+        HoSoUngTuyen hoSo,
+        string? maMentor,
+        CancellationToken cancellationToken,
+        bool batBuoc = false)
+    {
+        var maDn = hoSo.BaiTuyenDung?.MaDoanhNghiep
+            ?? await _db.BaiTuyenDungs.AsNoTracking()
+                .Where(b => b.Id == hoSo.MaBai)
+                .Select(b => b.MaDoanhNghiep)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        var mentorId = !string.IsNullOrWhiteSpace(maMentor) ? maMentor.Trim() : hoSo.MaMentor;
+
+        if (string.IsNullOrWhiteSpace(mentorId))
+        {
+            // HR đồng thời là mentor (CaHai) → tự nhận hồ sơ thay vì bắt chọn lại.
+            var nhanVienCuaToi = await LayNhanVienCuaToiAsync(cancellationToken);
+            if (nhanVienCuaToi is not null
+                && nhanVienCuaToi.MaDoanhNghiep == maDn
+                && VaiTroNoiBo.LaMentor(nhanVienCuaToi.VaiTroNoiBo))
+            {
+                mentorId = nhanVienCuaToi.Id;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(mentorId))
+        {
+            var coMentor = await _db.NhanVienDns.AsNoTracking().AnyAsync(
+                n => n.MaDoanhNghiep == maDn
+                     && (n.VaiTroNoiBo == VaiTroNoiBo.Mentor || n.VaiTroNoiBo == VaiTroNoiBo.CaHai),
+                cancellationToken);
+
+            if (batBuoc || coMentor)
+                throw new AppException(
+                    "Cần gán mentor trước khi tiếp nhận sinh viên.",
+                    422,
+                    new Dictionary<string, string[]>
+                    {
+                        ["maMentor"] = new[] { "Chọn mentor phụ trách cho sinh viên." }
+                    });
+
+            // Doanh nghiệp chưa có mentor nào → cho phép để trống, bổ sung khi tạo phiên thực tập.
+            return null;
+        }
+
+        var mentor = await _db.NhanVienDns
+            .Include(n => n.NguoiDung)
+            .FirstOrDefaultAsync(n => n.Id == mentorId, cancellationToken);
+
+        if (mentor is null || mentor.MaDoanhNghiep != maDn)
+            throw new AppException(
+                "Mentor không hợp lệ.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["maMentor"] = new[] { "Mentor không tồn tại hoặc không thuộc doanh nghiệp." }
+                });
+
+        if (!VaiTroNoiBo.LaMentor(mentor.VaiTroNoiBo))
+            throw new AppException(
+                "Nhân viên được chọn không phải mentor.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["maMentor"] = new[] { "Chỉ nhân viên có loại Mentor hoặc CaHai mới được gán." }
+                });
+
+        if (hoSo.MaMentor != mentor.Id)
+        {
+            hoSo.MaMentor = mentor.Id;
+            hoSo.NgayGanMentor = DateTime.UtcNow;
+        }
+
+        return mentor;
     }
 
     /// <summary>Provider InMemory (unit test) không hỗ trợ transaction nên chỉ mở khi là relational.</summary>
@@ -461,6 +795,14 @@ public class UngTuyenService : IUngTuyenService
         EmailSinhVien = h.SinhVien?.NguoiDung?.Email,
         Lop = h.SinhVien?.Lop,
         NganhHoc = h.SinhVien?.NganhHoc,
+        MaHoSoCaNhan = h.MaHoSoCaNhan,
+        TieuDeHoSo = h.HoSoCaNhan?.TieuDe,
+        ViTriMongMuon = h.HoSoCaNhan?.ViTriMongMuon,
+        UrlFileCv = h.HoSoCaNhan?.UrlFileCv,
+        MaMentor = h.MaMentor,
+        TenMentor = h.Mentor?.NguoiDung?.HoTen,
+        EmailMentor = h.Mentor?.NguoiDung?.Email,
+        NgayGanMentor = h.NgayGanMentor,
         TrangThai = h.TrangThai,
         NgayNop = h.NgayNop,
         NgayPhongVan = h.NgayPhongVan,

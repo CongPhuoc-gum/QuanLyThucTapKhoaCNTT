@@ -6,11 +6,11 @@ import {
   Col,
   Form,
   Input,
+  InputNumber,
   Modal,
   Row,
   Select,
   Space,
-  Switch,
   Tag,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
@@ -19,7 +19,7 @@ import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
-import { TRANG_THAI_DUYET_BAI_NOP, TRANG_THAI_NOP, LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
+import { TRANG_THAI_NOP, LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
 import { formatDateTime } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
@@ -34,29 +34,29 @@ interface NopFormValues {
   urlFile: string
 }
 
-/** Bài nộp theo lịch (P3.5): mỗi lần nộp là một phiên bản, giảng viên duyệt. */
+/** Bài nộp theo lịch (P3.5): mỗi lần nộp là một phiên bản, GV/mentor xem và chấm điểm. */
 export function BaiNopPage() {
-  const { hasRole } = useAuth()
+  const { hasRole, user } = useAuth()
   const { message } = AntdApp.useApp()
 
   const [maPhien, setMaPhien] = useState<string | undefined>(undefined)
   const [maLich, setMaLich] = useState<string | undefined>(undefined)
-  const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)
+  const [trangThaiNop, setTrangThaiNop] = useState<string | undefined>(undefined)
 
   const [formOpen, setFormOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm<NopFormValues>()
 
-  const [approveTarget, setApproveTarget] = useState<BaiNop | null>(null)
-  const [approveForm] = Form.useForm<{ duyet: boolean; nhanXet?: string }>()
+  const [chamTarget, setChamTarget] = useState<BaiNop | null>(null)
+  const [chamForm] = Form.useForm<{ diem: number; nhanXet?: string }>()
 
   const phiens = useAsync(() => http.get<PagedResult<PhienOjt>>('/phien-ojt', { page: 1, pageSize: 200 }).then((r) => r.items), [])
   const lichs = useAsync(() => http.get<PagedResult<LichBaoCao>>('/lich-bao-cao', { page: 1, pageSize: 200 }).then((r) => r.items), [])
 
   const list = usePagedList<BaiNop>(
     (page, pageSize) =>
-      http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, maPhien, maLich, trangThaiDuyet }),
-    [maPhien, maLich, trangThaiDuyet],
+      http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, maPhien, maLich, trangThaiNop }),
+    [maPhien, maLich, trangThaiNop],
   )
 
   const submit = async (values: NopFormValues) => {
@@ -78,16 +78,16 @@ export function BaiNopPage() {
     }
   }
 
-  const submitApprove = async (values: { duyet: boolean; nhanXet?: string }) => {
-    if (!approveTarget) return
+  const submitCham = async (values: { diem: number; nhanXet?: string }) => {
+    if (!chamTarget) return
     setSaving(true)
     try {
-      await http.patch(`/bai-nop/${approveTarget.maBaiNop}/duyet`, {
-        duyet: values.duyet,
+      await http.patch(`/bai-nop/${chamTarget.maBaiNop}/cham`, {
+        diem: values.diem,
         nhanXet: values.nhanXet?.trim() || null,
       })
-      message.success(values.duyet ? 'Đã duyệt bài nộp' : 'Đã từ chối bài nộp')
-      setApproveTarget(null)
+      message.success('Đã lưu điểm bài nộp')
+      setChamTarget(null)
       list.reload()
     } catch (err) {
       message.error(toApiError(err).message)
@@ -95,6 +95,11 @@ export function BaiNopPage() {
       setSaving(false)
     }
   }
+
+  const coTheCham =
+    hasRole(R.GiangVien) ||
+    (hasRole(R.NhanVienDN) &&
+      (!user?.vaiTroNoiBo || user.vaiTroNoiBo === 'Mentor' || user.vaiTroNoiBo === 'CaHai'))
 
   const columns: TableColumnsType<BaiNop> = [
     {
@@ -150,10 +155,10 @@ export function BaiNopPage() {
       render: (value: string) => <StatusTag map={TRANG_THAI_NOP} value={value} />,
     },
     {
-      title: 'Duyệt',
-      dataIndex: 'trangThaiDuyet',
-      width: 130,
-      render: (value: string) => <StatusTag map={TRANG_THAI_DUYET_BAI_NOP} value={value} />,
+      title: 'Điểm',
+      dataIndex: 'diem',
+      width: 90,
+      render: (value: number | null) => (value === null || value === undefined ? '—' : <Tag color="green">{value}/10</Tag>),
     },
     {
       title: 'Nhận xét',
@@ -171,30 +176,33 @@ export function BaiNopPage() {
           '—'
         ),
     },
-    {
-      title: '',
-      key: 'actions',
-      width: 110,
-      render: (_, record) =>
-        hasRole(R.GiangVien, R.GiaoVu, R.Admin) ? (
-          <Button
-            size="small"
-            onClick={() => {
-              approveForm.setFieldsValue({ duyet: true, nhanXet: record.nhanXet ?? undefined })
-              setApproveTarget(record)
-            }}
-          >
-            Duyệt
-          </Button>
-        ) : null,
-    },
+    ...(coTheCham
+      ? [
+          {
+            title: '',
+            key: 'actions',
+            width: 120,
+            render: (_: unknown, record: BaiNop) => (
+              <Button
+                size="small"
+                onClick={() => {
+                  chamForm.setFieldsValue({ diem: record.diem ?? 8, nhanXet: record.nhanXet ?? undefined })
+                  setChamTarget(record)
+                }}
+              >
+                {record.diem === null || record.diem === undefined ? 'Chấm điểm' : 'Sửa điểm'}
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ]
 
   return (
     <div>
       <PageHeader
         title="Bài nộp"
-        description="Sinh viên nộp báo cáo theo lịch; mỗi lần nộp tạo một phiên bản mới, giảng viên duyệt bản hiện tại."
+        description="Sinh viên nộp báo cáo theo lịch; mỗi lần nộp tạo một phiên bản mới. Giảng viên/mentor xem và chấm điểm từng bài."
         extra={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
@@ -252,16 +260,16 @@ export function BaiNopPage() {
           <Col xs={24} sm={12} md={5}>
             <Select
               allowClear
-              placeholder="Trạng thái duyệt"
+              placeholder="Trạng thái nộp"
               style={{ width: '100%' }}
-              value={trangThaiDuyet}
-              onChange={setTrangThaiDuyet}
-              options={optionsOf(TRANG_THAI_DUYET_BAI_NOP)}
+              value={trangThaiNop}
+              onChange={setTrangThaiNop}
+              options={optionsOf(TRANG_THAI_NOP)}
             />
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1270} emptyText="Chưa có bài nộp nào" />
+        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1180} emptyText="Chưa có bài nộp nào" />
       </Card>
 
       <Modal
@@ -309,18 +317,22 @@ export function BaiNopPage() {
       </Modal>
 
       <Modal
-        open={Boolean(approveTarget)}
-        title={`Duyệt bài nộp: ${approveTarget?.tenGocFile ?? ''}`}
-        okText="Lưu"
+        open={Boolean(chamTarget)}
+        title={`Chấm điểm bài nộp: ${chamTarget?.tenGocFile ?? ''}`}
+        okText="Lưu điểm"
         cancelText="Hủy"
         confirmLoading={saving}
-        onCancel={() => setApproveTarget(null)}
-        onOk={() => approveForm.submit()}
+        onCancel={() => setChamTarget(null)}
+        onOk={() => chamForm.submit()}
         forceRender
       >
-        <Form form={approveForm} layout="vertical" onFinish={submitApprove} initialValues={{ duyet: true }}>
-          <Form.Item name="duyet" label="Quyết định" valuePropName="checked">
-            <Switch checkedChildren="Duyệt" unCheckedChildren="Không duyệt" />
+        <Form form={chamForm} layout="vertical" onFinish={submitCham} initialValues={{ diem: 8 }}>
+          <Form.Item
+            name="diem"
+            label="Điểm (0–10)"
+            rules={[{ required: true, message: 'Nhập điểm.' }]}
+          >
+            <InputNumber min={0} max={10} step={0.5} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="nhanXet" label="Nhận xét">
             <Input.TextArea rows={3} maxLength={1000} showCount />

@@ -143,6 +143,7 @@ builder.Services.AddSingleton<ILoginAttemptTracker, RedisLoginAttemptTracker>();
 builder.Services.AddScoped<IDotOjtService, DotOjtService>();
 builder.Services.AddScoped<IBaiTuyenDungService, BaiTuyenDungService>();
 builder.Services.AddScoped<IUngTuyenService, UngTuyenService>();
+builder.Services.AddScoped<IHoSoCaNhanService, HoSoCaNhanService>();
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 
@@ -197,7 +198,7 @@ builder.Services.AddScoped<IValidator<TaoLichBaoCaoRequest>, TaoLichBaoCaoReques
 builder.Services.AddScoped<IValidator<SuaLichBaoCaoRequest>, SuaLichBaoCaoRequestValidator>();
 builder.Services.AddScoped<IValidator<DoiKhoaLichBaoCaoRequest>, DoiKhoaLichBaoCaoRequestValidator>();
 builder.Services.AddScoped<IValidator<TaoBaiNopRequest>, TaoBaiNopRequestValidator>();
-builder.Services.AddScoped<IValidator<DuyetBaiNopRequest>, DuyetBaiNopRequestValidator>();
+builder.Services.AddScoped<IValidator<ChamBaiNopRequest>, ChamBaiNopRequestValidator>();
 builder.Services.AddScoped<IValidator<TaoToTrinhDnNgoaiRequest>, TaoToTrinhDnNgoaiRequestValidator>();
 builder.Services.AddScoped<IValidator<SuaToTrinhDnNgoaiRequest>, SuaToTrinhDnNgoaiRequestValidator>();
 builder.Services.AddScoped<IValidator<DuyetToTrinhRequest>, DuyetToTrinhRequestValidator>();

@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `web` trong compose).
-- `database/schema.sql` (33 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (34 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -54,7 +54,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
-# 5. Kiểm tra 33 bảng
+# 5. Kiểm tra 34 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 
@@ -87,7 +87,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**170 test** phủ auth/tài khoản, import Excel, P2–P3, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**215 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -100,7 +100,7 @@ src/
 ├── constants/labels.ts  # nhãn enum tiếng Việt + màu tag
 ├── lib/                 # storage, http (axios + refresh), format, hooks, apiHelpers, lookups
 ├── auth/                # AuthContext, RequireAuth / RequireRole
-├── components/          # DataTable, StatusTag, PageHeader
+├── components/          # DataTable, StatusTag, PageHeader, ChonHoSoModal (chọn CV khi ứng tuyển)
 ├── layout/              # navigation.tsx (menu theo roles), AppLayout.tsx
 └── pages/               # 1 trang/khu tài nguyên dùng chung cho nhiều vai trò
 ```
@@ -109,7 +109,10 @@ src/
 - API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
 - `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
 - **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (25 cột theo vai trò, sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, bỏ qua dòng lỗi và báo theo đúng số dòng Excel.
-- Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê; tờ trình DN ngoài chỉ Sinh viên + Giáo vụ/Admin (GV chỉ duyệt nhật ký/bài nộp, không duyệt tờ trình).
+- **Sinh viên**: `pages/bang-tin/BangTinPage.tsx` (bảng tin kiểu news feed, chỉ `SinhVien`), `pages/HoSoCaNhanPage.tsx` (nhiều CV, chọn kỹ năng/kinh nghiệm/chứng chỉ đã khai ở `pages/HoSoSinhVienPage.tsx`). Khi ứng tuyển luôn qua `ChonHoSoModal` để chọn 1 CV.
+- **Giảng viên/giáo vụ** thêm sinh viên vào bài tuyển dụng: nút trên `pages/bai-tuyen-dung/BaiTuyenDungPage.tsx` → `ThemSinhVienModal` → `POST /ung-tuyen/them-sinh-vien` (trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu).
+- **Bài nộp không có bước duyệt**: GV/mentor chấm điểm 0–10 + nhận xét ở `pages/BaiNopPage.tsx` (`PATCH /bai-nop/{id}/cham`); Giáo vụ/Admin chỉ xem.
+- Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê **và tờ trình DN ngoài**; không xem phiếu chấm. Tờ trình DN ngoài: Sinh viên tạo, Giáo vụ/Admin duyệt, 3 vai trò lãnh đạo chỉ đọc.
 
 ## 6. Quy tắc database (PostgreSQL)
 
@@ -121,6 +124,8 @@ src/
 - Điểm: `numeric(5,2)`, 0–100. Làm tròn: `Math.Round(x, 2, MidpointRounding.AwayFromZero)`.
 - Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
 - Bảng `nhan_vien_dn` có thêm cột `ma_nguoi_dung` (FK → `nguoi_dung`, unique partial) để nhân viên DN đăng nhập — đã có trong `schema.sql`.
+- **HR / Mentor trong doanh nghiệp** (`database/migrations/20261125_hr_mentor.sql`): `nhan_vien_dn.vai_tro_noi_bo` (`HR`/`Mentor`/`CaHai`, mặc định `CaHai`), `bai_tuyen_dung.ma_hr_phu_trach` (FK → `nhan_vien_dn`), `ho_so_ung_tuyen.ma_mentor` (FK → `nhan_vien_dn`) + `ngay_gan_mentor`. Chỉ mở rộng cột/FK, không thêm bảng (vẫn 34 bảng).
+- Seed có **9 tài khoản**: admin (`Admin@2026`), giáo vụ/GV/SV/mentor (mật khẩu riêng trong `seed.sql`), `hr01@gmail.com` (`Ojt@2026`, `vai_tro_noi_bo = HR`) và 3 vai trò lãnh đạo chỉ xem (`Ojt@2026`).
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
@@ -138,9 +143,11 @@ src/
 - Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
 - DataScope (kiểm tra trong handler, không chỉ controller):
   - `DN` chỉ thấy `ho_so_ung_tuyen` của `ma_doanh_nghiep` của mình.
+  - **`DN` tách 2 vai trò nội bộ** (`nhan_vien_dn.vai_tro_noi_bo`, phản hồi ở `login`/`/auth/me` qua `maNhanVien` + `vaiTroNoiBo`): **HR** đăng bài, lọc/xét hồ sơ, mời PV, gán mentor; **Mentor** chỉ thấy hồ sơ/phiên được gán, duyệt nhật ký, chấm điểm; **CaHai** làm cả hai (mặc định khi bỏ trống). HR thuần **không** chấm điểm/duyệt nhật ký; Mentor thuần **không** đăng/sửa/đóng bài, không gán mentor, không xét hồ sơ (403).
   - `GVHD` chỉ thấy `phien_ojt` có `ma_giang_vien` của mình.
   - `SV` chỉ thấy dữ liệu của `ma_sinh_vien` của mình.
 - Trả **404** thay vì 403 khi truy cập chéo (trừ admin).
+- P3: **lãnh đạo không xem bài nộp** (`GET /bai-nop`, `/bai-nop/{id}` → 403); nộp bài không có bước duyệt, GV/mentor chấm điểm 0–10 + nhận xét, Giáo vụ/Admin chỉ xem. **Đóng bài tuyển dụng**: DN chỉ đóng khi `soLuongConLai = 0`; Giáo vụ/Admin đóng được mọi bài đã duyệt (spam/sai nội dung) và hệ thống gửi thông báo cho DN.
 - P4: chấm phiếu DN = `NhanVienDN` đúng doanh nghiệp của phiên; chấm phiếu GV = `GiangVien` phụ trách phiên; chốt/ghi đè điểm = GV phụ trách hoặc Admin; xác nhận phiếu, khoá/mở khoá điểm, xuất CSV = GiaoVu/Admin; dashboard = `VaiTro.DuocXemToanBo`; SV chỉ thấy điểm khi `trang_thai_khoa = DaKhoa`.
 - P5: mỗi người chỉ xem/đọc/xoá thông báo của mình (chéo → 404); gửi thông báo thủ công + chạy job nhắc hạn = GiaoVu/Admin; tra cứu nhật ký hệ thống = Admin/GiaoVu (SV/GV → 403).
 
@@ -184,6 +191,8 @@ src/
 8. **Thông báo (P5.1)**: tự động cho mọi sự kiện chính (mời/kết quả phỏng vấn, bài tuyển dụng duyệt/trả về, nhật ký duyệt/không duyệt/duyệt thay, nhắc hạn nộp trước 3 ngày, công bố điểm). Sự kiện đã gửi email trực tiếp (mời/kết quả PV) dùng `guiMail: false` để không gửi trùng. Lỗi gửi mail **không** làm hỏng nghiệp vụ.
 9. **Email**: dev dùng **MailHog** trong compose; chạy thật chỉ đổi cấu hình `Smtp:*` sang Gmail, không sửa code.
 10. **Redis**: khoá đăng nhập lưu Redis, không ghi bộ đếm vào DB; Redis tắt thì fallback in-memory để dev vẫn chạy được.
+11. **Đóng bài tuyển dụng**: doanh nghiệp chỉ đóng khi đã tuyển đủ chỉ tiêu (`soLuongConLai = 0`); Giáo vụ/Admin đóng được mọi bài đã duyệt để xử lý bài spam/sai nội dung, có audit + thông báo cho doanh nghiệp. Giáo vụ/Admin vẫn xử lý được hồ sơ ứng tuyển; **lãnh đạo không xem bài nộp/phiếu chấm** (chỉ xem đợt, bài tuyển dụng, phiên, nhật ký, tờ trình, điểm tổng kết, thống kê).
+12. **HR / Mentor doanh nghiệp**: giữ nguyên 8 vai trò đăng nhập, tách vai trò nội bộ trong `nhan_vien_dn.vai_tro_noi_bo`. HR đăng bài + lọc/xét hồ sơ + gán mentor; Mentor hướng dẫn, duyệt nhật ký, chấm điểm. Cho phép kiêm nhiệm (`CaHai`). Khi tiếp nhận, **bắt buộc chọn Mentor nếu DN đã có mentor**; DN chưa có mentor thì cho để trống và bổ sung khi tạo phiên. HR `CaHai` tiếp nhận mà không chọn → tự gán chính mình. Mentor chỉ thấy hồ sơ/phiên/bài nộp được gán; mọi HR cùng DN thấy toàn bộ hồ sơ của DN.
 
 ## 13. P5 — thông báo, audit log, Redis & Docker
 

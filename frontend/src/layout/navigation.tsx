@@ -14,6 +14,7 @@ import {
   FormOutlined,
   IdcardOutlined,
   ProfileOutlined,
+  ReadOutlined,
   SafetyCertificateOutlined,
   SolutionOutlined,
   StarOutlined,
@@ -50,6 +51,11 @@ export interface NavItem {
   icon: ReactNode
   /** Rỗng = mọi vai trò đã đăng nhập. */
   roles: string[]
+  /**
+   * Giới hạn thêm theo loại nhân viên doanh nghiệp (HR / Mentor / CaHai).
+   * Chỉ áp dụng cho tài khoản NhanVienDN; vai trò khác bỏ qua điều kiện này.
+   */
+  noiBo?: string[]
 }
 
 export interface NavGroup {
@@ -72,12 +78,36 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Tuyển dụng thực tập',
     items: [
       { path: '/dot-ojt', label: 'Đợt thực tập', icon: <CalendarOutlined />, roles: [] },
-      { path: '/bai-tuyen-dung', label: 'Bài tuyển dụng', icon: <FileTextOutlined />, roles: [] },
+      {
+        path: '/bang-tin',
+        label: 'Bảng tin thực tập',
+        icon: <ReadOutlined />,
+        roles: [R.SinhVien],
+      },
+      {
+        path: '/bai-tuyen-dung',
+        label: 'Bài tuyển dụng',
+        icon: <FileTextOutlined />,
+        roles: [
+          R.NhanVienDN,
+          R.GiangVien,
+          ...R_QUAN_LY,
+          R.LanhDaoKhoa,
+          R.TrungKhoa,
+          R.TrungBoMon,
+        ],
+      },
       {
         path: '/ung-tuyen',
         label: 'Hồ sơ ứng tuyển',
         icon: <SolutionOutlined />,
         roles: [R.SinhVien, R.NhanVienDN, ...R_QUAN_LY],
+      },
+      {
+        path: '/ho-so-ca-nhan',
+        label: 'CV ứng tuyển',
+        icon: <FileDoneOutlined />,
+        roles: [R.SinhVien],
       },
     ],
   },
@@ -97,13 +127,13 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/bai-nop',
         label: 'Bài nộp',
         icon: <FormOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_QUAN_LY],
       },
       {
         path: '/to-trinh',
         label: 'Tờ trình DN ngoài',
         icon: <BankOutlined />,
-        roles: [R.SinhVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
       },
     ],
   },
@@ -122,6 +152,7 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Chấm điểm quá trình',
         icon: <CheckSquareOutlined />,
         roles: [R.NhanVienDN, ...R_QUAN_LY],
+        noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/cham-diem-san-pham',

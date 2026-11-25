@@ -6,6 +6,9 @@ public class BaiTuyenDung : BaseEntity, IDeleteAuditable
     public string MaDot { get; set; } = string.Empty;
     public string MaDoanhNghiep { get; set; } = string.Empty;
 
+    /// <summary>Nhân viên HR đăng bài (cột ma_hr_phu_trach).</summary>
+    public string? MaHrPhuTrach { get; set; }
+
     public string TenViTri { get; set; } = string.Empty;
     public string? MoTaCongViec { get; set; }
     public string? YeuCauChung { get; set; }
@@ -35,6 +38,7 @@ public class BaiTuyenDung : BaseEntity, IDeleteAuditable
     // Navigation
     public DoanhNghiep? DoanhNghiep { get; set; }
     public DotOjt? DotOjt { get; set; }
+    public NhanVienDn? HrPhuTrach { get; set; }
     public List<YeuCauKyNang> YeuCauKyNangs { get; set; } = new();
     public List<YeuCauNgoaiNgu> YeuCauNgoaiNgus { get; set; } = new();
 }

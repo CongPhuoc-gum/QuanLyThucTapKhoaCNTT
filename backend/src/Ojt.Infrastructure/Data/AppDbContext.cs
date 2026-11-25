@@ -26,6 +26,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<YeuCauKyNang> YeuCauKyNangs => Set<YeuCauKyNang>();
     public DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus => Set<YeuCauNgoaiNgu>();
     public DbSet<HoSoUngTuyen> HoSoUngTuyens => Set<HoSoUngTuyen>();
+    public DbSet<HoSoCaNhan> HoSoCaNhans => Set<HoSoCaNhan>();
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
     public DbSet<PhienOjt> PhienOjts => Set<PhienOjt>();
@@ -180,6 +181,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.NamKinhNghiem).HasColumnName("nam_kinh_nghiem");
             e.Property(x => x.SoSinhVienHuongDanToiDa).HasColumnName("so_sinh_vien_huong_dan_toi_da");
             e.Property(x => x.TrangThaiHuongDan).HasColumnName("trang_thai_huong_dan").HasMaxLength(20);
+            e.Property(x => x.VaiTroNoiBo).HasColumnName("vai_tro_noi_bo").HasMaxLength(20).IsRequired();
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");
@@ -276,6 +278,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.Id).HasColumnName("ma_bai").HasColumnType("char(36)").ValueGeneratedNever();
             e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
             e.Property(x => x.MaDoanhNghiep).HasColumnName("ma_doanh_nghiep").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaHrPhuTrach).HasColumnName("ma_hr_phu_trach").HasColumnType("char(36)");
             e.Property(x => x.TenViTri).HasColumnName("ten_vi_tri").HasMaxLength(150).IsRequired();
             e.Property(x => x.MoTaCongViec).HasColumnName("mo_ta_cong_viec").HasMaxLength(1000);
             e.Property(x => x.YeuCauChung).HasColumnName("yeu_cau_chung").HasMaxLength(1000);
@@ -301,6 +304,8 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaDoanhNghiep);
             e.HasOne(x => x.DotOjt).WithMany()
                 .HasForeignKey(x => x.MaDot);
+            e.HasOne(x => x.HrPhuTrach).WithMany()
+                .HasForeignKey(x => x.MaHrPhuTrach);
         });
 
         b.Entity<YeuCauKyNang>(e =>
@@ -347,6 +352,9 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.Id).HasColumnName("ma_ho_so").HasColumnType("char(36)").ValueGeneratedNever();
             e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
             e.Property(x => x.MaBai).HasColumnName("ma_bai").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaHoSoCaNhan).HasColumnName("ma_ho_so_ca_nhan").HasColumnType("char(36)");
+            e.Property(x => x.MaMentor).HasColumnName("ma_mentor").HasColumnType("char(36)");
+            e.Property(x => x.NgayGanMentor).HasColumnName("ngay_gan_mentor");
             e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();
             e.Property(x => x.NgayNop).HasColumnName("ngay_nop");
             e.Property(x => x.NgayPhongVan).HasColumnName("ngay_phong_van");
@@ -365,6 +373,31 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaBai);
             e.HasOne(x => x.SinhVien).WithMany()
                 .HasForeignKey(x => x.MaSinhVien);
+            e.HasOne(x => x.HoSoCaNhan).WithMany()
+                .HasForeignKey(x => x.MaHoSoCaNhan);
+            e.HasOne(x => x.Mentor).WithMany()
+                .HasForeignKey(x => x.MaMentor);
+        });
+
+        b.Entity<HoSoCaNhan>(e =>
+        {
+            e.ToTable("ho_so_ca_nhan");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_ho_so_ca_nhan").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.TieuDe).HasColumnName("tieu_de").HasMaxLength(150).IsRequired();
+            e.Property(x => x.ViTriMongMuon).HasColumnName("vi_tri_mong_muon").HasMaxLength(150);
+            e.Property(x => x.ThuGioiThieu).HasColumnName("thu_gioi_thieu").HasMaxLength(2000);
+            e.Property(x => x.UrlFileCv).HasColumnName("url_file_cv").HasMaxLength(255);
+            e.Property(x => x.KyNangJson).HasColumnName("ky_nang").IsRequired();
+            e.Property(x => x.KinhNghiemJson).HasColumnName("kinh_nghiem").IsRequired();
+            e.Property(x => x.ChungChiJson).HasColumnName("chung_chi").IsRequired();
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
         });
 
         // -------------------------------------------------------------------
@@ -484,6 +517,9 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.NguoiDuyet).HasColumnName("nguoi_duyet").HasColumnType("char(36)");
             e.Property(x => x.NgayDuyet).HasColumnName("ngay_duyet");
             e.Property(x => x.NhanXet).HasColumnName("nhan_xet").HasMaxLength(1000);
+            e.Property(x => x.Diem).HasColumnName("diem").HasPrecision(5, 2);
+            e.Property(x => x.NguoiCham).HasColumnName("nguoi_cham").HasColumnType("char(36)");
+            e.Property(x => x.NgayCham).HasColumnName("ngay_cham");
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");

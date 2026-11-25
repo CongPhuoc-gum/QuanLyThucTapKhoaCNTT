@@ -29,7 +29,7 @@ interface StatItem {
   load: () => Promise<number>
 }
 
-function buildStats(vaiTro: string): StatItem[] {
+function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
   if (vaiTro === R.SinhVien) {
     return [
       {
@@ -64,14 +64,23 @@ function buildStats(vaiTro: string): StatItem[] {
   }
 
   if (vaiTro === R.NhanVienDN) {
+    // Doanh nghiệp tách 2 vai trò nội bộ: HR tuyển dụng, Mentor hướng dẫn/chấm điểm.
+    // Thiếu thông tin (dữ liệu cũ) thì coi như kiêm nhiệm cả hai.
+    const laHr = !vaiTroNoiBo || vaiTroNoiBo === 'HR' || vaiTroNoiBo === 'CaHai'
+    const laMentor = !vaiTroNoiBo || vaiTroNoiBo === 'Mentor' || vaiTroNoiBo === 'CaHai'
+
     return [
-      {
-        key: 'bai',
-        title: 'Bài tuyển dụng',
-        icon: <CalendarOutlined />,
-        link: '/bai-tuyen-dung',
-        load: () => countOf('/bai-tuyen-dung'),
-      },
+      ...(laHr
+        ? [
+            {
+              key: 'bai',
+              title: 'Bài tuyển dụng',
+              icon: <CalendarOutlined />,
+              link: '/bai-tuyen-dung',
+              load: () => countOf('/bai-tuyen-dung'),
+            } satisfies StatItem,
+          ]
+        : []),
       {
         key: 'ung-tuyen',
         title: 'Hồ sơ ứng tuyển',
@@ -86,13 +95,17 @@ function buildStats(vaiTro: string): StatItem[] {
         link: '/phien-ojt',
         load: () => countOf('/phien-ojt'),
       },
-      {
-        key: 'nhat-ky',
-        title: 'Nhật ký chờ duyệt',
-        icon: <CheckSquareOutlined />,
-        link: '/nhat-ky',
-        load: () => countOf('/nhat-ky-tuan', { trangThaiDuyet: 'ChoDuyet' }),
-      },
+      ...(laMentor
+        ? [
+            {
+              key: 'nhat-ky',
+              title: 'Nhật ký chờ duyệt',
+              icon: <CheckSquareOutlined />,
+              link: '/nhat-ky',
+              load: () => countOf('/nhat-ky-tuan', { trangThaiDuyet: 'ChoDuyet' }),
+            } satisfies StatItem,
+          ]
+        : []),
     ]
   }
 
@@ -195,7 +208,10 @@ function buildStats(vaiTro: string): StatItem[] {
 export function DashboardPage() {
   const { user, hasRole } = useAuth()
   const vaiTro = user?.vaiTro ?? ''
-  const stats = buildStats(vaiTro)
+  const vaiTroNoiBo = user?.vaiTroNoiBo
+  const laHrNoiBo = !vaiTroNoiBo || vaiTroNoiBo === 'HR' || vaiTroNoiBo === 'CaHai'
+  const laMentorNoiBo = !vaiTroNoiBo || vaiTroNoiBo === 'Mentor' || vaiTroNoiBo === 'CaHai'
+  const stats = buildStats(vaiTro, vaiTroNoiBo ?? undefined)
 
   const { data: values, error } = useAsync(async () => {
     const results = await Promise.all(stats.map((item) => item.load().catch(() => 0)))
@@ -205,13 +221,14 @@ export function DashboardPage() {
   const role = meta(VAI_TRO, vaiTro)
 
   const quickLinks = [
-    { show: hasRole(R.SinhVien), to: '/bai-tuyen-dung', label: 'Tìm bài tuyển dụng thực tập' },
+    { show: hasRole(R.SinhVien), to: '/bang-tin', label: 'Lướt bảng tin thực tập' },
     { show: hasRole(R.SinhVien), to: '/nhat-ky', label: 'Viết nhật ký tuần' },
     { show: hasRole(R.SinhVien), to: '/bai-nop', label: 'Nộp báo cáo theo lịch' },
     { show: hasRole(R.GiangVien), to: '/nhat-ky', label: 'Duyệt nhật ký tuần' },
     { show: hasRole(R.GiangVien), to: '/cham-diem-san-pham', label: 'Chấm điểm sản phẩm' },
-    { show: hasRole(R.NhanVienDN), to: '/ung-tuyen', label: 'Xử lý hồ sơ ứng tuyển' },
-    { show: hasRole(R.NhanVienDN), to: '/cham-diem-doanh-nghiep', label: 'Chấm điểm quá trình' },
+    { show: hasRole(R.NhanVienDN) && laHrNoiBo, to: '/bai-tuyen-dung', label: 'Đăng bài tuyển dụng' },
+    { show: hasRole(R.NhanVienDN) && laHrNoiBo, to: '/ung-tuyen', label: 'Xử lý hồ sơ ứng tuyển' },
+    { show: hasRole(R.NhanVienDN) && laMentorNoiBo, to: '/cham-diem-doanh-nghiep', label: 'Chấm điểm quá trình' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản / Import Excel' },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập' },
