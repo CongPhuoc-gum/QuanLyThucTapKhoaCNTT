@@ -91,7 +91,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**223 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**231 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -113,7 +113,7 @@ src/
 - API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
 - `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
 - **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (26 cột theo vai trò, có thêm cột **Vai trò phụ (kiêm nhiệm)**; sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file; đọc **mọi sheet** có đủ cột Họ tên + Email + Vai trò nên file của Khoa tách sheet SV/GV vẫn dùng được; nhận diện thêm cột `Email Khoa công bố (@ute.udn.vn)` và `Mã số GV/CB (cần bổ sung)`) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả, có tuỳ chọn **bỏ qua tài khoản đã tồn tại**). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, gộp lô một lần ghi, bỏ qua dòng lỗi và báo theo đúng số dòng Excel; thiếu mã số giảng viên/giáo vụ thì sinh mã tạm từ phần trước `@` của email.
-- **Sinh viên**: `pages/bang-tin/BangTinPage.tsx` (bảng tin kiểu news feed, chỉ `SinhVien`), `pages/HoSoCaNhanPage.tsx` (nhiều CV, chọn kỹ năng/kinh nghiệm/chứng chỉ đã khai ở `pages/HoSoSinhVienPage.tsx`). Khi ứng tuyển luôn qua `ChonHoSoModal` để chọn 1 CV.
+- **Sinh viên**: `pages/bang-tin/BangTinPage.tsx` (bảng tin kiểu news feed, chỉ `SinhVien`), `pages/HoSoCaNhanPage.tsx` (nhiều CV: tải file PDF hoặc xây nội dung trên web, thêm/sửa nhanh kỹ năng/kinh nghiệm/chứng chỉ qua `CvMucModal`; dữ liệu chọn từ `pages/HoSoSinhVienPage.tsx`). Khi ứng tuyển luôn qua `ChonHoSoModal` để chọn 1 CV; DN/GV xem đầy đủ nội dung và tải PDF ở `pages/UngTuyenPage.tsx`.
 - **Giảng viên/giáo vụ** thêm sinh viên vào bài tuyển dụng: nút trên `pages/bai-tuyen-dung/BaiTuyenDungPage.tsx` → `ThemSinhVienModal` → `POST /ung-tuyen/them-sinh-vien` (trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu).
 - **Bài nộp không có bước duyệt**: GV/mentor chấm điểm 0–10 + nhận xét ở `pages/BaiNopPage.tsx` (`PATCH /bai-nop/{id}/cham`); Giáo vụ/Admin chỉ xem.
 - Menu theo vai trò ở `layout/navigation.tsx`: lãnh đạo (3 vai trò) chỉ đọc đợt/bài tuyển dụng/phiên/nhật ký/điểm tổng kết/thống kê **và tờ trình DN ngoài**; không xem phiếu chấm. Tờ trình DN ngoài: Sinh viên tạo, Giáo vụ/Admin duyệt, 3 vai trò lãnh đạo chỉ đọc.
@@ -133,6 +133,7 @@ src/
 - Seed có **9 tài khoản**, tất cả dùng mật khẩu mặc định `Abc123456@` (admin, giáo vụ, GV, SV, mentor, `hr01@gmail.com` với `vai_tro_noi_bo = HR`, 3 vai trò lãnh đạo chỉ xem).
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
+- File CV PDF lưu trong `ho_so_ca_nhan` (`ten_file_cv`, `loai_file_cv`, `kich_thuoc_file_cv`, `du_lieu_file_cv` kiểu `bytea`; tối đa 4 MB) — migration `database/migrations/20261125_cv_file.sql`; `url_file_cv` chỉ giữ link cũ.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
 - Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Seed đặt `phai_doi_mat_khau = FALSE` cho mọi tài khoản nên chạy demo trực tiếp.
 
@@ -173,6 +174,7 @@ src/
 ## 10. File upload
 
 - Kiểm tra đuôi (.pdf/.png/.jpg/.jpeg), size ≤ 5MB, magic bytes.
+- **File CV ứng tuyển**: chỉ PDF, **tối đa 4 MB** (Vercel chặn body > 4,5 MB), kiểm tra magic bytes `%PDF-`; lưu `bytea` trong `ho_so_ca_nhan`, tải qua endpoint có xác thực `GET /api/v1/ho-so-ca-nhan/{id}/file-cv`.
 - Nếu chưa có MinIO: dùng `LocalFileStorage` (cùng interface `IFileStorage`), không đổi code nghiệp vụ.
 
 ## 11. Definition of Done (mọi feature)
