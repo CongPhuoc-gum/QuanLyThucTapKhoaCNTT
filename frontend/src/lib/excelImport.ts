@@ -17,11 +17,20 @@ export interface CotImportNguoiDung {
   width: number
   batBuoc?: boolean
   goiY?: string
+  /** Tên cột khác dùng trong file thực tế của Khoa (so khớp sau khi bỏ dấu). */
+  bietDanh?: string[]
 }
 
 export const COT_IMPORT_NGUOI_DUNG: CotImportNguoiDung[] = [
-  { key: 'hoTen', header: 'Họ tên (*)', width: 26, batBuoc: true },
-  { key: 'email', header: 'Email (*)', width: 30, batBuoc: true, goiY: 'SV: @sv.ute.udn.vn · GV: @gv.ute.udn.vn' },
+  { key: 'hoTen', header: 'Họ tên (*)', width: 26, batBuoc: true, bietDanh: ['Họ và tên'] },
+  {
+    key: 'email',
+    header: 'Email (*)',
+    width: 30,
+    batBuoc: true,
+    goiY: 'SV: @sv.ute.udn.vn · GV: @gv.ute.udn.vn hoặc email gốc @ute.udn.vn',
+    bietDanh: ['Email Khoa công bố (@ute.udn.vn)', 'Email gốc (@ute.udn.vn)', 'Email cần dùng khi import (@gv.ute.udn.vn)'],
+  },
   { key: 'vaiTro', header: 'Vai trò (*)', width: 18, batBuoc: true, goiY: 'Sinh viên / Giảng viên / Giáo vụ / Nhân viên DN / Quản trị' },
   { key: 'soDienThoai', header: 'Số điện thoại', width: 15 },
   { key: 'gioiTinh', header: 'Giới tính', width: 12, goiY: 'Nam / Nữ / Khác' },
@@ -34,12 +43,24 @@ export const COT_IMPORT_NGUOI_DUNG: CotImportNguoiDung[] = [
   { key: 'nganhHoc', header: 'Ngành học', width: 24 },
   { key: 'heDaoTao', header: 'Hệ đào tạo', width: 14 },
   { key: 'diemTichLuy', header: 'Điểm tích lũy', width: 13 },
-  { key: 'maSoGiangVien', header: 'Mã số giảng viên', width: 18, goiY: 'Bắt buộc với vai trò Giảng viên' },
+  {
+    key: 'maSoGiangVien',
+    header: 'Mã số giảng viên',
+    width: 18,
+    goiY: 'Bắt buộc với vai trò Giảng viên; bỏ trống khi import thì hệ thống sinh tạm từ email',
+    bietDanh: ['Mã số GV/CB (cần bổ sung)', 'Mã số GV/CB', 'Mã số giảng viên/CB'],
+  },
   { key: 'hocVi', header: 'Học vị', width: 12 },
   { key: 'boMon', header: 'Bộ môn', width: 22 },
   { key: 'chuyenMon', header: 'Chuyên môn', width: 22 },
   { key: 'soSinhVienToiDa', header: 'Số SV tối đa', width: 13 },
-  { key: 'maSoCanBo', header: 'Mã số cán bộ', width: 16, goiY: 'Bắt buộc với vai trò Giáo vụ' },
+  {
+    key: 'maSoCanBo',
+    header: 'Mã số cán bộ',
+    width: 16,
+    goiY: 'Bắt buộc với vai trò Giáo vụ; bỏ trống khi import thì hệ thống sinh tạm từ email',
+    bietDanh: ['Mã số GV/CB (cần bổ sung)', 'Mã số GV/CB', 'Mã số giảng viên/CB'],
+  },
   { key: 'boPhan', header: 'Bộ phận', width: 20 },
   { key: 'chucVu', header: 'Chức vụ', width: 18 },
   { key: 'tenDoanhNghiep', header: 'Doanh nghiệp (tên hoặc mã)', width: 30, goiY: 'Bắt buộc với vai trò Nhân viên DN' },
@@ -110,6 +131,8 @@ export interface HoSoImport {
 export interface DongNguoiDungImport {
   /** Số dòng thật trong file Excel (để báo lỗi cho người dùng). */
   dong: number
+  /** Tên sheet chứa dòng này (file có thể có nhiều sheet danh sách). */
+  sheet: string
   hoTen: string
   email: string
   vaiTro: string
@@ -126,6 +149,7 @@ export interface DongNguoiDungImport {
 }
 
 export interface KetQuaDocExcel {
+  /** Tên các sheet có dữ liệu, nối bằng dấu phẩy. */
   tenSheet: string | null
   dong: DongNguoiDungImport[]
   loiFile: string[]
@@ -144,11 +168,21 @@ function chuanHoa(value: string): string {
   return boDau(value).toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 
-const COT_THEO_HEADER = new Map<string, string>()
+const COT_THEO_HEADER = new Map<string, string[]>()
+function themTieuDe(tieuDe: string, key: string) {
+  const khoa = chuanHoa(tieuDe)
+  const danhSach = COT_THEO_HEADER.get(khoa)
+  if (danhSach) {
+    if (!danhSach.includes(key)) danhSach.push(key)
+  } else {
+    COT_THEO_HEADER.set(khoa, [key])
+  }
+}
 COT_IMPORT_NGUOI_DUNG.forEach((cot) => {
-  COT_THEO_HEADER.set(chuanHoa(cot.header), cot.key)
-  COT_THEO_HEADER.set(chuanHoa(cot.header.replace(/\s*\(\*\)\s*$/, '')), cot.key)
-  COT_THEO_HEADER.set(chuanHoa(cot.key), cot.key)
+  themTieuDe(cot.header, cot.key)
+  themTieuDe(cot.header.replace(/\s*\(\*\)\s*$/, ''), cot.key)
+  themTieuDe(cot.key, cot.key)
+  cot.bietDanh?.forEach((tieuDe) => themTieuDe(tieuDe, cot.key))
 })
 
 type ExcelJsApi = typeof import('exceljs')
@@ -224,6 +258,9 @@ function dongTrong(giaTri: string[]): boolean {
 /**
  * Đọc file .xlsx do người dùng tải lên, ánh xạ cột theo tên tiêu đề và kiểm tra
  * dữ liệu ngay trên trình duyệt (backend vẫn kiểm tra lại toàn bộ).
+ *
+ * File thực tế của Khoa có thể tách danh sách sinh viên và giảng viên ở nhiều sheet,
+ * nên hàm đọc mọi sheet có đủ cột Họ tên + Email + Vai trò rồi gộp lại.
  */
 export async function docFileNguoiDung(
   file: File,
@@ -235,215 +272,233 @@ export async function docFileNguoiDung(
   const workbook = new ExcelJS.Workbook()
   await workbook.xlsx.load(await file.arrayBuffer())
 
-  const sheet = workbook.worksheets[0]
-  if (!sheet) {
+  if (!workbook.worksheets.length) {
     return { tenSheet: null, dong: [], loiFile: ['File Excel không có sheet dữ liệu nào.'] }
-  }
-
-  // Tìm dòng tiêu đề trong 20 dòng đầu (chấp nhận file có dòng tiêu đề phụ).
-  let dongTieuDe = 0
-  let cotTheoKey = new Map<string, number>()
-  for (let r = 1; r <= Math.min(20, sheet.rowCount); r += 1) {
-    const anhXa = new Map<string, number>()
-    sheet.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
-      const key = COT_THEO_HEADER.get(chuanHoa(giaTriChu(cell.value)))
-      if (key && !anhXa.has(key)) anhXa.set(key, col)
-    })
-    if (anhXa.has('hoTen') && anhXa.has('email') && anhXa.has('vaiTro')) {
-      dongTieuDe = r
-      cotTheoKey = anhXa
-      break
-    }
-  }
-
-  if (!dongTieuDe) {
-    return {
-      tenSheet: sheet.name,
-      dong: [],
-      loiFile: ['Không tìm thấy dòng tiêu đề. Hãy dùng file mẫu và giữ nguyên tên các cột (Họ tên, Email, Vai trò…).'],
-    }
   }
 
   const doanhNghiepTheoMa = new Map(doanhNghieps.map((item) => [item.maDoanhNghiep.toLowerCase(), item]))
   const doanhNghiepTheoTen = new Map(doanhNghieps.map((item) => [chuanHoa(item.tenDoanhNghiep), item]))
 
-  const docCot = (row: { getCell: (col: number) => { value: unknown } }, key: string): string => {
-    const col = cotTheoKey.get(key)
-    return col ? giaTriChu(row.getCell(col).value) : ''
-  }
-
   const ketQua: DongNguoiDungImport[] = []
+  const tenSheetDaDoc: string[] = []
 
-  for (let r = dongTieuDe + 1; r <= sheet.rowCount; r += 1) {
-    const row = sheet.getRow(r)
-    const giaTri = COT_IMPORT_NGUOI_DUNG.map((cot) => docCot(row, cot.key))
-    if (dongTrong(giaTri)) continue
-
-    const loi: string[] = []
-    const hoTen = docCot(row, 'hoTen')
-    const email = docCot(row, 'email').toLowerCase()
-    const vaiTroNhap = docCot(row, 'vaiTro')
-    const vaiTro = VAI_TRO_THEO_TEN[chuanHoa(vaiTroNhap)] ?? ''
-
-    if (!hoTen) loi.push('Thiếu họ tên.')
-    if (hoTen.length > 100) loi.push('Họ tên tối đa 100 ký tự.')
-
-    if (!email) {
-      loi.push('Thiếu email.')
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      loi.push('Email không đúng định dạng.')
-    } else if (email.length > 150) {
-      loi.push('Email tối đa 150 ký tự.')
-    }
-
-    if (!vaiTroNhap) {
-      loi.push('Thiếu vai trò.')
-    } else if (!vaiTro) {
-      loi.push(`Vai trò "${vaiTroNhap}" không hợp lệ.`)
-    }
-
-    if (vaiTro === 'SinhVien' && email && !email.endsWith('@sv.ute.udn.vn')) {
-      loi.push('Email sinh viên phải có đuôi @sv.ute.udn.vn.')
-    }
-    if (vaiTro === 'GiangVien' && email && !email.endsWith('@gv.ute.udn.vn')) {
-      loi.push('Email giảng viên phải có đuôi @gv.ute.udn.vn.')
-    }
-
-    const soDienThoai = docCot(row, 'soDienThoai')
-    if (soDienThoai && !/^[0-9]{10,11}$/.test(soDienThoai)) {
-      loi.push('Số điện thoại phải gồm 10-11 chữ số.')
-    }
-
-    const cccd = docCot(row, 'cccd')
-    if (cccd && !/^[0-9]{12}$/.test(cccd)) {
-      loi.push('CCCD phải gồm 12 chữ số.')
-    }
-
-    const gioiTinhNhap = docCot(row, 'gioiTinh')
-    const gioiTinh = chuanHoaGioiTinh(gioiTinhNhap)
-    if (gioiTinhNhap && !gioiTinh) {
-      loi.push('Giới tính phải là Nam, Nữ hoặc Khác.')
-    }
-
-    const ngaySinhNhap = docCot(row, 'ngaySinh')
-    const ngaySinh = ngayIso(ngaySinhNhap)
-    if (ngaySinhNhap && !ngaySinh) {
-      loi.push('Ngày sinh không đúng định dạng (dd/mm/yyyy).')
-    } else if (ngaySinh && dayjs(ngaySinh).isAfter(dayjs(), 'day')) {
-      loi.push('Ngày sinh không được ở tương lai.')
-    }
-
-    const diemTichLuyNhap = docCot(row, 'diemTichLuy')
-    const diemTichLuy = soThuc(diemTichLuyNhap)
-    if (diemTichLuyNhap && (diemTichLuy == null || diemTichLuy < 0 || diemTichLuy > 100)) {
-      loi.push('Điểm tích lũy phải trong khoảng 0-100.')
-    }
-
-    const soSinhVienToiDaNhap = docCot(row, 'soSinhVienToiDa')
-    const soSinhVienToiDa = soNguyen(soSinhVienToiDaNhap)
-    if (soSinhVienToiDaNhap && (soSinhVienToiDa == null || soSinhVienToiDa < 0 || soSinhVienToiDa > 100)) {
-      loi.push('Số SV tối đa phải là số nguyên 0-100.')
-    }
-
-    const soSinhVienHuongDanNhap = docCot(row, 'soSinhVienHuongDanToiDa')
-    const soSinhVienHuongDanToiDa = soNguyen(soSinhVienHuongDanNhap)
-    if (
-      soSinhVienHuongDanNhap &&
-      (soSinhVienHuongDanToiDa == null || soSinhVienHuongDanToiDa < 0 || soSinhVienHuongDanToiDa > 100)
-    ) {
-      loi.push('SV hướng dẫn tối đa phải là số nguyên 0-100.')
-    }
-
-    const maSoSinhVien = docCot(row, 'maSoSinhVien')
-    const maSoGiangVien = docCot(row, 'maSoGiangVien')
-    const maSoCanBo = docCot(row, 'maSoCanBo')
-    if (vaiTro === 'SinhVien' && !maSoSinhVien) loi.push('Sinh viên phải có mã số sinh viên.')
-    if (vaiTro === 'GiangVien' && !maSoGiangVien) loi.push('Giảng viên phải có mã số giảng viên.')
-    if (vaiTro === 'GiaoVu' && !maSoCanBo) loi.push('Giáo vụ phải có mã số cán bộ.')
-
-    const doanhNghiepNhap = docCot(row, 'tenDoanhNghiep')
-    let maDoanhNghiep: string | null = null
-    let tenDoanhNghiep: string | null = null
-    if (doanhNghiepNhap) {
-      const theoMa = doanhNghiepTheoMa.get(doanhNghiepNhap.toLowerCase())
-      const theoTen = doanhNghiepTheoTen.get(chuanHoa(doanhNghiepNhap))
-      maDoanhNghiep = theoMa?.maDoanhNghiep ?? theoTen?.maDoanhNghiep ?? null
-      tenDoanhNghiep = theoMa?.tenDoanhNghiep ?? theoTen?.tenDoanhNghiep ?? doanhNghiepNhap
-    }
-    if (vaiTro === 'NhanVienDN') {
-      if (!doanhNghiepNhap) {
-        loi.push('Nhân viên doanh nghiệp phải có doanh nghiệp.')
-      } else if (!maDoanhNghiep) {
-        loi.push(`Không tìm thấy doanh nghiệp "${doanhNghiepNhap}".`)
+  for (const sheet of workbook.worksheets) {
+    // Tìm dòng tiêu đề trong 20 dòng đầu (chấp nhận file có dòng tiêu đề phụ).
+    let dongTieuDe = 0
+    let cotTheoKey = new Map<string, number>()
+    for (let r = 1; r <= Math.min(20, sheet.rowCount); r += 1) {
+      const anhXa = new Map<string, number>()
+      sheet.getRow(r).eachCell({ includeEmpty: false }, (cell, col) => {
+        const cacKey = COT_THEO_HEADER.get(chuanHoa(giaTriChu(cell.value)))
+        cacKey?.forEach((key) => {
+          if (!anhXa.has(key)) anhXa.set(key, col)
+        })
+      })
+      if (anhXa.has('hoTen') && anhXa.has('email') && anhXa.has('vaiTro')) {
+        dongTieuDe = r
+        cotTheoKey = anhXa
+        break
       }
     }
 
-    const vaiTroNoiBoNhap = docCot(row, 'vaiTroNoiBo')
-    const vaiTroNoiBo = chuanHoaVaiTroNoiBo(vaiTroNoiBoNhap)
-    if (vaiTroNoiBoNhap && !vaiTroNoiBo) {
-      loi.push('Loại nhân viên phải là HR, Mentor hoặc Cả hai.')
+    if (!dongTieuDe) continue
+
+    const docCot = (row: { getCell: (col: number) => { value: unknown } }, key: string): string => {
+      const col = cotTheoKey.get(key)
+      return col ? giaTriChu(row.getCell(col).value) : ''
     }
 
-    ketQua.push({
-      dong: r,
-      hoTen,
-      email,
-      vaiTro,
-      vaiTroNhap,
-      tenDoanhNghiep,
-      soDienThoai: soDienThoai || null,
-      gioiTinh,
-      ngaySinh,
-      cccd: cccd || null,
-      diaChiThuongTru: docCot(row, 'diaChiThuongTru') || null,
-      hoSo: {
-        maSoSinhVien: maSoSinhVien || null,
-        lop: docCot(row, 'lop') || null,
-        khoa: docCot(row, 'khoa') || null,
-        nganhHoc: docCot(row, 'nganhHoc') || null,
-        heDaoTao: docCot(row, 'heDaoTao') || null,
-        diemTichLuy,
-        maSoGiangVien: maSoGiangVien || null,
-        hocVi: docCot(row, 'hocVi') || null,
-        boMon: docCot(row, 'boMon') || null,
-        chuyenMon: docCot(row, 'chuyenMon') || null,
-        soSinhVienToiDa,
-        maSoCanBo: maSoCanBo || null,
-        boPhan: docCot(row, 'boPhan') || null,
-        chucVu: docCot(row, 'chucVu') || null,
-        maDoanhNghiep,
-        chucDanh: docCot(row, 'chucDanh') || null,
-        soSinhVienHuongDanToiDa,
-        vaiTroNoiBo,
-      },
-      loi,
-    })
+    for (let r = dongTieuDe + 1; r <= sheet.rowCount; r += 1) {
+      const row = sheet.getRow(r)
+      const giaTri = COT_IMPORT_NGUOI_DUNG.map((cot) => docCot(row, cot.key))
+      if (dongTrong(giaTri)) continue
+
+      const loi: string[] = []
+      const hoTen = docCot(row, 'hoTen')
+      const email = docCot(row, 'email').toLowerCase()
+      const vaiTroNhap = docCot(row, 'vaiTro')
+      const vaiTro = VAI_TRO_THEO_TEN[chuanHoa(vaiTroNhap)] ?? ''
+
+      if (!hoTen) loi.push('Thiếu họ tên.')
+      if (hoTen.length > 100) loi.push('Họ tên tối đa 100 ký tự.')
+
+      if (!email) {
+        loi.push('Thiếu email.')
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        loi.push('Email không đúng định dạng.')
+      } else if (email.length > 150) {
+        loi.push('Email tối đa 150 ký tự.')
+      }
+
+      if (!vaiTroNhap) {
+        loi.push('Thiếu vai trò.')
+      } else if (!vaiTro) {
+        loi.push(`Vai trò "${vaiTroNhap}" không hợp lệ.`)
+      }
+
+      if (vaiTro === 'SinhVien' && email && !email.endsWith('@sv.ute.udn.vn')) {
+        loi.push('Email sinh viên phải có đuôi @sv.ute.udn.vn.')
+      }
+      if (
+        vaiTro === 'GiangVien' &&
+        email &&
+        !email.endsWith('@gv.ute.udn.vn') &&
+        !email.endsWith('@ute.udn.vn')
+      ) {
+        loi.push('Email giảng viên phải có đuôi @gv.ute.udn.vn hoặc @ute.udn.vn.')
+      }
+
+      const soDienThoai = docCot(row, 'soDienThoai')
+      if (soDienThoai && !/^[0-9]{10,11}$/.test(soDienThoai)) {
+        loi.push('Số điện thoại phải gồm 10-11 chữ số.')
+      }
+
+      const cccd = docCot(row, 'cccd')
+      if (cccd && !/^[0-9]{12}$/.test(cccd)) {
+        loi.push('CCCD phải gồm 12 chữ số.')
+      }
+
+      const gioiTinhNhap = docCot(row, 'gioiTinh')
+      const gioiTinh = chuanHoaGioiTinh(gioiTinhNhap)
+      if (gioiTinhNhap && !gioiTinh) {
+        loi.push('Giới tính phải là Nam, Nữ hoặc Khác.')
+      }
+
+      const ngaySinhNhap = docCot(row, 'ngaySinh')
+      const ngaySinh = ngayIso(ngaySinhNhap)
+      if (ngaySinhNhap && !ngaySinh) {
+        loi.push('Ngày sinh không đúng định dạng (dd/mm/yyyy).')
+      } else if (ngaySinh && dayjs(ngaySinh).isAfter(dayjs(), 'day')) {
+        loi.push('Ngày sinh không được ở tương lai.')
+      }
+
+      const diemTichLuyNhap = docCot(row, 'diemTichLuy')
+      const diemTichLuy = soThuc(diemTichLuyNhap)
+      if (diemTichLuyNhap && (diemTichLuy == null || diemTichLuy < 0 || diemTichLuy > 100)) {
+        loi.push('Điểm tích lũy phải trong khoảng 0-100.')
+      }
+
+      const soSinhVienToiDaNhap = docCot(row, 'soSinhVienToiDa')
+      const soSinhVienToiDa = soNguyen(soSinhVienToiDaNhap)
+      if (soSinhVienToiDaNhap && (soSinhVienToiDa == null || soSinhVienToiDa < 0 || soSinhVienToiDa > 100)) {
+        loi.push('Số SV tối đa phải là số nguyên 0-100.')
+      }
+
+      const soSinhVienHuongDanNhap = docCot(row, 'soSinhVienHuongDanToiDa')
+      const soSinhVienHuongDanToiDa = soNguyen(soSinhVienHuongDanNhap)
+      if (
+        soSinhVienHuongDanNhap &&
+        (soSinhVienHuongDanToiDa == null || soSinhVienHuongDanToiDa < 0 || soSinhVienHuongDanToiDa > 100)
+      ) {
+        loi.push('SV hướng dẫn tối đa phải là số nguyên 0-100.')
+      }
+
+      const maSoSinhVien = docCot(row, 'maSoSinhVien')
+      const maSoGiangVien = docCot(row, 'maSoGiangVien')
+      const maSoCanBo = docCot(row, 'maSoCanBo')
+      if (vaiTro === 'SinhVien' && !maSoSinhVien) loi.push('Sinh viên phải có mã số sinh viên.')
+      // Giảng viên/giáo vụ được phép bỏ trống mã số: backend sinh mã tạm từ email
+      // (file gốc của Khoa chưa có mã số chính thức).
+
+      const doanhNghiepNhap = docCot(row, 'tenDoanhNghiep')
+      let maDoanhNghiep: string | null = null
+      let tenDoanhNghiep: string | null = null
+      if (doanhNghiepNhap) {
+        const theoMa = doanhNghiepTheoMa.get(doanhNghiepNhap.toLowerCase())
+        const theoTen = doanhNghiepTheoTen.get(chuanHoa(doanhNghiepNhap))
+        maDoanhNghiep = theoMa?.maDoanhNghiep ?? theoTen?.maDoanhNghiep ?? null
+        tenDoanhNghiep = theoMa?.tenDoanhNghiep ?? theoTen?.tenDoanhNghiep ?? doanhNghiepNhap
+      }
+      if (vaiTro === 'NhanVienDN') {
+        if (!doanhNghiepNhap) {
+          loi.push('Nhân viên doanh nghiệp phải có doanh nghiệp.')
+        } else if (!maDoanhNghiep) {
+          loi.push(`Không tìm thấy doanh nghiệp "${doanhNghiepNhap}".`)
+        }
+      }
+
+      const vaiTroNoiBoNhap = docCot(row, 'vaiTroNoiBo')
+      const vaiTroNoiBo = chuanHoaVaiTroNoiBo(vaiTroNoiBoNhap)
+      if (vaiTroNoiBoNhap && !vaiTroNoiBo) {
+        loi.push('Loại nhân viên phải là HR, Mentor hoặc Cả hai.')
+      }
+
+      ketQua.push({
+        dong: r,
+        sheet: sheet.name,
+        hoTen,
+        email,
+        vaiTro,
+        vaiTroNhap,
+        tenDoanhNghiep,
+        soDienThoai: soDienThoai || null,
+        gioiTinh,
+        ngaySinh,
+        cccd: cccd || null,
+        diaChiThuongTru: docCot(row, 'diaChiThuongTru') || null,
+        hoSo: {
+          maSoSinhVien: maSoSinhVien || null,
+          lop: docCot(row, 'lop') || null,
+          khoa: docCot(row, 'khoa') || null,
+          nganhHoc: docCot(row, 'nganhHoc') || null,
+          heDaoTao: docCot(row, 'heDaoTao') || null,
+          diemTichLuy,
+          maSoGiangVien: maSoGiangVien || null,
+          hocVi: docCot(row, 'hocVi') || null,
+          boMon: docCot(row, 'boMon') || null,
+          chuyenMon: docCot(row, 'chuyenMon') || null,
+          soSinhVienToiDa,
+          maSoCanBo: maSoCanBo || null,
+          boPhan: docCot(row, 'boPhan') || null,
+          chucVu: docCot(row, 'chucVu') || null,
+          maDoanhNghiep,
+          chucDanh: docCot(row, 'chucDanh') || null,
+          soSinhVienHuongDanToiDa,
+          vaiTroNoiBo,
+        },
+        loi,
+      })
+    }
+
+    tenSheetDaDoc.push(sheet.name)
   }
 
+  if (!tenSheetDaDoc.length) {
+    return {
+      tenSheet: null,
+      dong: [],
+      loiFile: ['Không tìm thấy dòng tiêu đề. Hãy dùng file mẫu và giữ nguyên tên các cột (Họ tên, Email, Vai trò…).'],
+    }
+  }
+
+  const nhieuSheet = tenSheetDaDoc.length > 1
+  const viTri = (dong: DongNguoiDungImport) =>
+    nhieuSheet ? `dòng ${dong.dong} (sheet ${dong.sheet})` : `dòng ${dong.dong}`
+
   // Trùng khoá ngay trong file: báo ở dòng sau để người dùng sửa trước khi gửi lên.
-  const theoEmail = new Map<string, number>()
-  const theoCccd = new Map<string, number>()
-  const theoMaSo = new Map<string, number>()
+  const theoEmail = new Map<string, DongNguoiDungImport>()
+  const theoCccd = new Map<string, DongNguoiDungImport>()
+  const theoMaSo = new Map<string, DongNguoiDungImport>()
 
   ketQua.forEach((dong) => {
     if (dong.loi.length) return
 
     const trungEmail = theoEmail.get(dong.email)
-    if (trungEmail) dong.loi.push(`Email trùng với dòng ${trungEmail} trong file.`)
-    else theoEmail.set(dong.email, dong.dong)
+    if (trungEmail) dong.loi.push(`Email trùng với ${viTri(trungEmail)} trong file.`)
+    else theoEmail.set(dong.email, dong)
 
     if (dong.cccd) {
       const trungCccd = theoCccd.get(dong.cccd)
-      if (trungCccd) dong.loi.push(`CCCD trùng với dòng ${trungCccd} trong file.`)
-      else theoCccd.set(dong.cccd, dong.dong)
+      if (trungCccd) dong.loi.push(`CCCD trùng với ${viTri(trungCccd)} trong file.`)
+      else theoCccd.set(dong.cccd, dong)
     }
 
     const maSo = dong.hoSo.maSoSinhVien ?? dong.hoSo.maSoGiangVien ?? dong.hoSo.maSoCanBo
     if (maSo) {
       const khoa = `${dong.vaiTro}:${maSo}`
       const trungMaSo = theoMaSo.get(khoa)
-      if (trungMaSo) dong.loi.push(`Mã số trùng với dòng ${trungMaSo} trong file.`)
-      else theoMaSo.set(khoa, dong.dong)
+      if (trungMaSo) dong.loi.push(`Mã số trùng với ${viTri(trungMaSo)} trong file.`)
+      else theoMaSo.set(khoa, dong)
     }
   })
 
@@ -454,7 +509,7 @@ export async function docFileNguoiDung(
     loiFile.push(`Mỗi lần chỉ import tối đa ${SO_DONG_IMPORT_TOI_DA} dòng; file hiện có ${ketQua.length} dòng.`)
   }
 
-  return { tenSheet: sheet.name, dong: ketQua, loiFile }
+  return { tenSheet: tenSheetDaDoc.join(', '), dong: ketQua, loiFile }
 }
 
 /** Chuyển một dòng đã đọc thành payload đúng DTO `TaoNguoiDungRequest` của backend. */
@@ -550,8 +605,10 @@ export async function taiFileMauNguoiDung() {
     'Mỗi dòng trong sheet "Tai khoan" là một tài khoản. Không sửa tên cột và không chèn thêm dòng tiêu đề.',
     'Cột có dấu (*) là bắt buộc. Các cột hồ sơ chỉ cần điền đúng theo vai trò.',
     'Vai trò nhập bằng tiếng Việt (Sinh viên, Giảng viên, Giáo vụ, Nhân viên DN, Quản trị, Lãnh đạo khoa, Trưởng khoa, Trưởng bộ môn) hoặc mã (SinhVien, GiangVien, GiaoVu, NhanVienDN, Admin…).',
-    'Sinh viên: email @sv.ute.udn.vn và bắt buộc có Mã số sinh viên. Giảng viên: email @gv.ute.udn.vn và bắt buộc có Mã số giảng viên.',
-    'Giáo vụ: bắt buộc có Mã số cán bộ. Nhân viên doanh nghiệp: bắt buộc có Doanh nghiệp (ghi đúng tên doanh nghiệp đã có trong hệ thống, hoặc mã doanh nghiệp).',
+    'Sinh viên: email @sv.ute.udn.vn và bắt buộc có Mã số sinh viên. Giảng viên: dùng email @gv.ute.udn.vn hoặc email gốc @ute.udn.vn; nếu chưa có mã số, hệ thống sinh mã tạm từ phần trước @ của email.',
+    'Giáo vụ: bắt buộc có Mã số cán bộ (có thể bỏ trống khi import để hệ thống sinh mã tạm từ email). Nhân viên doanh nghiệp: bắt buộc có Doanh nghiệp (ghi đúng tên doanh nghiệp đã có trong hệ thống, hoặc mã doanh nghiệp).',
+    'File có nhiều sheet danh sách (ví dụ sheet sinh viên và sheet giảng viên) đều được đọc nếu có đủ cột Họ tên, Email, Vai trò. Cột “Email Khoa công bố (@ute.udn.vn)” được ưu tiên hơn cột email chuyển đổi.',
+    'Tài khoản đã tồn tại (trùng email) được giữ nguyên nếu chọn “Bỏ qua tài khoản đã tồn tại”; chỉ tài khoản mới được tạo.',
     'Mật khẩu ban đầu dùng chung theo cấu hình hệ thống (mặc định Ojt@2026); người dùng phải đổi mật khẩu ở lần đăng nhập đầu tiên.',
     `Tối đa ${SO_DONG_IMPORT_TOI_DA} dòng mỗi lần import. Dòng lỗi được báo lại chi tiết, các dòng hợp lệ vẫn được tạo.`,
   ]
@@ -601,6 +658,7 @@ export async function xuatKetQuaImport(
 
   sheet.columns = [
     { header: 'STT', key: 'stt', width: 8 },
+    { header: 'Sheet', key: 'sheet', width: 24 },
     { header: 'Dòng Excel', key: 'dong', width: 12 },
     { header: 'Họ tên', key: 'hoTen', width: 28 },
     { header: 'Email', key: 'email', width: 32 },
@@ -612,21 +670,36 @@ export async function xuatKetQuaImport(
   sheet.views = [{ state: 'frozen', ySplit: 1 }]
 
   // Lỗi backend được đánh số theo danh sách đã gửi (1..n) → quy về đúng dòng Excel.
-  const chiSoGuiTheoDong = new Map(dongDaGui.map((dong, index) => [dong.dong, index]))
+  const chiSoGuiTheoDong = new Map(dongDaGui.map((dong, index) => [`${dong.sheet}::${dong.dong}`, index]))
+  const chiSoGuiTheoViTri = new Map(dongDaGui.map((dong, index) => [dong, index]))
   const loiTheoChiSoGui = new Map<number, string>()
   ketQua.loi.forEach((thongBao) => {
     const khop = /^Dòng (\d+):\s*(.*)$/.exec(thongBao)
     if (khop) loiTheoChiSoGui.set(Number(khop[1]), khop[2])
   })
 
+  const boQuaTheoChiSoGui = new Map<number, string>()
+  ;(ketQua.daBoQua ?? []).forEach((thongBao) => {
+    const khop = /^Dòng (\d+):\s*(.*)$/.exec(thongBao)
+    if (khop) boQuaTheoChiSoGui.set(Number(khop[1]), khop[2])
+  })
+
   tatCaDong.forEach((dong, index) => {
-    const laDongGui = chiSoGuiTheoDong.get(dong.dong)
+    const laDongGui = chiSoGuiTheoDong.get(`${dong.sheet}::${dong.dong}`) ?? chiSoGuiTheoViTri.get(dong)
     const loiBackend = laDongGui === undefined ? undefined : loiTheoChiSoGui.get(laDongGui + 1)
-    const loi = dong.loi.length ? dong.loi.join(' ') : loiBackend
-    const trangThai = dong.loi.length ? 'Lỗi (không gửi)' : loiBackend ? 'Lỗi' : 'Thành công'
+    const boQuaBackend = laDongGui === undefined ? undefined : boQuaTheoChiSoGui.get(laDongGui + 1)
+    const loi = dong.loi.length ? dong.loi.join(' ') : (loiBackend ?? boQuaBackend)
+    const trangThai = dong.loi.length
+      ? 'Lỗi (không gửi)'
+      : loiBackend
+        ? 'Lỗi'
+        : boQuaBackend
+          ? 'Bỏ qua'
+          : 'Thành công'
 
     sheet.addRow({
       stt: index + 1,
+      sheet: dong.sheet,
       dong: dong.dong,
       hoTen: dong.hoTen,
       email: dong.email,
@@ -638,7 +711,9 @@ export async function xuatKetQuaImport(
 
   sheet.getColumn('ketQua').eachCell({ includeEmpty: false }, (cell, rowNumber) => {
     if (rowNumber === 1) return
-    cell.font = { color: { argb: String(cell.value).startsWith('Lỗi') ? 'FFB91C1C' : 'FF15803D' }, bold: true }
+    const giaTri = String(cell.value)
+    const mau = giaTri.startsWith('Lỗi') ? 'FFB91C1C' : giaTri === 'Bỏ qua' ? 'FFB45309' : 'FF15803D'
+    cell.font = { color: { argb: mau }, bold: true }
   })
 
   const buffer = await workbook.xlsx.writeBuffer()

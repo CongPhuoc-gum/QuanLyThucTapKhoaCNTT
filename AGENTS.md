@@ -91,7 +91,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**215 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**220 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -112,7 +112,7 @@ src/
 - 1 trang phục vụ nhiều vai trò, hành động hiển thị theo `roles`; guard chặn URL sai quyền → `/403`.
 - API qua Vite proxy `/api` (dev) và nginx proxy (compose, web `http://localhost:5081`).
 - `npm run dev` (5173) · `npm run build` (tsc -b + vite build) · `npm run lint` (oxlint).
-- **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (25 cột theo vai trò, sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, bỏ qua dòng lỗi và báo theo đúng số dòng Excel.
+- **Import tài khoản hàng loạt**: `src/lib/excelImport.ts` (25 cột theo vai trò, sheet `Huong dan`, kiểm tra trùng email/CCCD/mã số trong file; đọc **mọi sheet** có đủ cột Họ tên + Email + Vai trò nên file của Khoa tách sheet SV/GV vẫn dùng được; nhận diện thêm cột `Email Khoa công bố (@ute.udn.vn)` và `Mã số GV/CB (cần bổ sung)`) + modal trong `pages/NguoiDungPage.tsx` (tải file mẫu → xem trước → import → tải kết quả, có tuỳ chọn **bỏ qua tài khoản đã tồn tại**). Backend `POST /api/v1/nguoi-dung/import` nhận tối đa 500 dòng, gộp lô một lần ghi, bỏ qua dòng lỗi và báo theo đúng số dòng Excel; thiếu mã số giảng viên/giáo vụ thì sinh mã tạm từ phần trước `@` của email.
 - **Sinh viên**: `pages/bang-tin/BangTinPage.tsx` (bảng tin kiểu news feed, chỉ `SinhVien`), `pages/HoSoCaNhanPage.tsx` (nhiều CV, chọn kỹ năng/kinh nghiệm/chứng chỉ đã khai ở `pages/HoSoSinhVienPage.tsx`). Khi ứng tuyển luôn qua `ChonHoSoModal` để chọn 1 CV.
 - **Giảng viên/giáo vụ** thêm sinh viên vào bài tuyển dụng: nút trên `pages/bai-tuyen-dung/BaiTuyenDungPage.tsx` → `ThemSinhVienModal` → `POST /ung-tuyen/them-sinh-vien` (trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu).
 - **Bài nộp không có bước duyệt**: GV/mentor chấm điểm 0–10 + nhận xét ở `pages/BaiNopPage.tsx` (`PATCH /bai-nop/{id}/cham`); Giáo vụ/Admin chỉ xem.
@@ -143,7 +143,7 @@ src/
 - Mật khẩu ban đầu khi cấp tài khoản mới: **giống nhau cho tất cả mọi người** (`Ojt@2026`, cấu hình `Auth:DefaultPassword`), **không** sinh ngẫu nhiên theo từng email; response trả `matKhauBanDau` đúng 1 lần để giáo vụ gửi cho người dùng.
 - Sai ≥5 lần: khóa 15 phút lưu trong **Redis** (`ojt:dang-nhap-sai:*`, `ojt:dang-nhap-khoa:*`, TTL 900s; Redis tắt → in-memory); ≥10 lần: `trang_thai = TamKhoa`.
 - 8 vai trò: `SinhVien`, `GiangVien`, `GiaoVu`, `NhanVienDN`, `Admin`, `LanhDaoKhoa`, `TrungKhoa`, `TrungBoMon`.
-- Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
+- Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn` **hoặc email gốc `@ute.udn.vn`** (dùng đúng email Khoa công bố khi import), DN mail cá nhân cũng được (không giới hạn domain).
 - DataScope (kiểm tra trong handler, không chỉ controller):
   - `DN` chỉ thấy `ho_so_ung_tuyen` của `ma_doanh_nghiep` của mình.
   - **`DN` tách 2 vai trò nội bộ** (`nhan_vien_dn.vai_tro_noi_bo`, phản hồi ở `login`/`/auth/me` qua `maNhanVien` + `vaiTroNoiBo`): **HR** đăng bài, lọc/xét hồ sơ, mời PV, gán mentor; **Mentor** chỉ thấy hồ sơ/phiên được gán, duyệt nhật ký, chấm điểm; **CaHai** làm cả hai (mặc định khi bỏ trống). HR thuần **không** chấm điểm/duyệt nhật ký; Mentor thuần **không** đăng/sửa/đóng bài, không gán mentor, không xét hồ sơ (403).

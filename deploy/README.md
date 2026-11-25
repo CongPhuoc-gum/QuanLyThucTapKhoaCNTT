@@ -113,6 +113,17 @@ Mở link Vercel:
 - Dữ liệu demo là dữ liệu thật trong DB; đừng nhập thông tin cá nhân/thật.
 - Neon free có thể tạm ngủ; request đầu tiên có thể chậm vài giây.
 
+## 4.1. Import tài khoản từ Excel
+
+- Màn hình **Tài khoản** → **Import Excel** đọc **mọi sheet** có đủ cột Họ tên, Email, Vai trò;
+  file của Khoa tách sheet sinh viên và giảng viên vẫn dùng được trong một lần import.
+- Cột `Email Khoa công bố (@ute.udn.vn)` được ưu tiên hơn cột email chuyển đổi; giảng viên
+  dùng email gốc `@ute.udn.vn` vẫn đăng nhập được.
+- Thiếu mã số giảng viên/giáo vụ: backend sinh mã tạm từ phần trước `@` của email
+  (ví dụ `htmle@ute.udn.vn` → `HTMLE`).
+- Mặc định bật **Bỏ qua tài khoản đã tồn tại** để import lại file không sửa/tạo trùng dữ liệu gốc.
+- Backend gộp cả lô vào một lần ghi; frontend cho request import chạy tới 180 giây.
+
 ## 5. Cập nhật code sau này
 
 GitHub `main` → Vercel tự build lại (nếu đã bật Auto Deploy). Schema thay đổi thì chạy

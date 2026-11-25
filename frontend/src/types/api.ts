@@ -28,7 +28,9 @@ export interface ImportKetQua {
   tongSoDong: number
   thanhCong: number
   thatBai: number
+  boQua: number
   loi: string[]
+  daBoQua: string[]
 }
 
 /** Lỗi API đã chuẩn hoá để hiển thị cho người dùng. */

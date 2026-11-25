@@ -117,8 +117,8 @@ export const http = {
     const response = await client.get<ApiResponse<T>>(url, { params })
     return unwrap(response.data)
   },
-  async post<T>(url: string, body?: unknown): Promise<T> {
-    const response = await client.post<ApiResponse<T>>(url, body)
+  async post<T>(url: string, body?: unknown, config?: AxiosRequestConfig): Promise<T> {
+    const response = await client.post<ApiResponse<T>>(url, body, config)
     return unwrap(response.data)
   },
   async put<T>(url: string, body?: unknown): Promise<T> {

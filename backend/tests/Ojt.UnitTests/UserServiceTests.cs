@@ -151,6 +151,26 @@ public class UserServiceTests
         Assert.Equal(200, ketQua.PageSize);
     }
 
+    [Fact]
+    public async Task DanhSach_GiaoVu_TraVeMaSoCanBoTrongHoSo()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giáo Vụ Mới",
+            Email = "giaovu-moi@ute.udn.vn",
+            VaiTro = VaiTro.GiaoVu,
+            HoSo = new HoSoRequest { MaSoCanBo = "GVU999", BoPhan = "Khoa CNTT", ChucVu = "Giáo vụ" }
+        });
+
+        var ketQua = await service.DanhSachAsync(new NguoiDungQuery { TuKhoa = "giaovu-moi" });
+
+        var item = Assert.Single(ketQua.Items);
+        Assert.Equal("GVU999", item.HoSo?.MaSoCanBo);
+    }
+
     // ---------------------------------------------------------------------
     // P1.7 — import tài khoản hàng loạt (file Excel)
     // ---------------------------------------------------------------------
@@ -291,6 +311,110 @@ public class UserServiceTests
         Assert.Equal(1, ketQua.ThanhCong);
         Assert.Equal(0, ketQua.ThatBai);
         Assert.True(await db.NguoiDungs.IgnoreQueryFilters().AnyAsync(n => n.Cccd == "001203008888" && !n.DaXoa));
+    }
+
+    [Fact]
+    public async Task Import_BoQuaDaTonTai_GiuNguyenTaiKhoanGocVaTaoTaiKhoanMoi()
+    {
+        await using var db = TestSupport.TaoDb();
+        var daCo = await TestSupport.ThemNguoiDungAsync(db, email: "goc@sv.ute.udn.vn");
+        var service = TaoService(db);
+
+        var ketQua = await service.ImportAsync(new ImportNguoiDungRequest
+        {
+            TenFile = "import-lai.xlsx",
+            BoQuaDaTonTai = true,
+            DanhSach = new List<TaoNguoiDungRequest>
+            {
+                YeuCauSinhVien("goc@sv.ute.udn.vn", "2112991"),
+                YeuCauSinhVien("moi-sau-bo-qua@sv.ute.udn.vn", "2112992")
+            }
+        });
+
+        Assert.Equal(2, ketQua.TongSoDong);
+        Assert.Equal(1, ketQua.ThanhCong);
+        Assert.Equal(1, ketQua.BoQua);
+        Assert.Equal(0, ketQua.ThatBai);
+        Assert.Single(ketQua.DaBoQua);
+
+        // Tài khoản gốc không bị sửa hay tạo trùng.
+        var goc = await db.NguoiDungs.SingleAsync(n => n.Email == "goc@sv.ute.udn.vn");
+        Assert.Equal(daCo.Id, goc.Id);
+        Assert.True(await db.NguoiDungs.AnyAsync(n => n.Email == "moi-sau-bo-qua@sv.ute.udn.vn"));
+    }
+
+    [Fact]
+    public async Task Import_GiangVienEmailGocUte_TuSinhMaSoTuEmail()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        var ketQua = await service.ImportAsync(new ImportNguoiDungRequest
+        {
+            TenFile = "giang-vien-khoa.xlsx",
+            DanhSach = new List<TaoNguoiDungRequest>
+            {
+                new()
+                {
+                    HoTen = "Hoàng Thị Mỹ Lệ",
+                    Email = "htmle@ute.udn.vn",
+                    VaiTro = VaiTro.GiangVien,
+                    HoSo = new HoSoRequest { HocVi = "Tiến sĩ", BoMon = "Công nghệ thông tin" }
+                },
+                new()
+                {
+                    HoTen = "Phạm Quỳnh Nhi",
+                    Email = "pqnhi@ute.udn.vn",
+                    VaiTro = VaiTro.GiaoVu,
+                    HoSo = new HoSoRequest { BoPhan = "Khoa Công nghệ số", ChucVu = "Giáo vụ" }
+                }
+            }
+        });
+
+        Assert.Equal(2, ketQua.ThanhCong);
+        Assert.Equal(0, ketQua.ThatBai);
+        Assert.Equal("HTMLE", (await db.GiangViens.SingleAsync()).MaSoGiangVien);
+        Assert.Equal("PQNHI", (await db.GiaoVus.SingleAsync()).MaSoCanBo);
+        Assert.True(await db.NguoiDungs.AnyAsync(n => n.Email == "htmle@ute.udn.vn" && n.VaiTro == VaiTro.GiangVien));
+    }
+
+    [Fact]
+    public void Validator_TaoDonLe_ThieuMaSoGiangVien_VanBaoLoi()
+    {
+        var validator = new Application.Users.Validators.TaoNguoiDungRequestValidator();
+
+        var ketQua = validator.Validate(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Chưa Mã",
+            Email = "chua-ma@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { HocVi = "Thạc sĩ" }
+        });
+
+        Assert.False(ketQua.IsValid);
+        Assert.Contains(ketQua.Errors, e => e.PropertyName.Contains("maSoGiangVien"));
+    }
+
+    [Fact]
+    public void ImportValidator_ThieuMaSoGiangVien_ChoPhepDeTuSinh()
+    {
+        var validator = new Application.Users.Validators.ImportNguoiDungRequestValidator();
+
+        var ketQua = validator.Validate(new ImportNguoiDungRequest
+        {
+            DanhSach = new List<TaoNguoiDungRequest>
+            {
+                new()
+                {
+                    HoTen = "Giảng Viên Chưa Mã",
+                    Email = "chua-ma@ute.udn.vn",
+                    VaiTro = VaiTro.GiangVien,
+                    HoSo = new HoSoRequest { HocVi = "Thạc sĩ" }
+                }
+            }
+        });
+
+        Assert.True(ketQua.IsValid);
     }
 
     [Fact]
