@@ -87,7 +87,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**187 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**215 test** phủ auth/tài khoản, import Excel, P2–P3, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -124,6 +124,8 @@ src/
 - Điểm: `numeric(5,2)`, 0–100. Làm tròn: `Math.Round(x, 2, MidpointRounding.AwayFromZero)`.
 - Nếu đổi schema: cập nhật đồng bộ `database/schema.sql` + `KEHOACH_CODE_OJT.md`.
 - Bảng `nhan_vien_dn` có thêm cột `ma_nguoi_dung` (FK → `nguoi_dung`, unique partial) để nhân viên DN đăng nhập — đã có trong `schema.sql`.
+- **HR / Mentor trong doanh nghiệp** (`database/migrations/20261125_hr_mentor.sql`): `nhan_vien_dn.vai_tro_noi_bo` (`HR`/`Mentor`/`CaHai`, mặc định `CaHai`), `bai_tuyen_dung.ma_hr_phu_trach` (FK → `nhan_vien_dn`), `ho_so_ung_tuyen.ma_mentor` (FK → `nhan_vien_dn`) + `ngay_gan_mentor`. Chỉ mở rộng cột/FK, không thêm bảng (vẫn 34 bảng).
+- Seed có **9 tài khoản**: admin (`Admin@2026`), giáo vụ/GV/SV/mentor (mật khẩu riêng trong `seed.sql`), `hr01@gmail.com` (`Ojt@2026`, `vai_tro_noi_bo = HR`) và 3 vai trò lãnh đạo chỉ xem (`Ojt@2026`).
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
@@ -141,6 +143,7 @@ src/
 - Email đăng nhập: SV `@sv.ute.udn.vn`, GV `@gv.ute.udn.vn`, DN mail cá nhân cũng được (không giới hạn domain).
 - DataScope (kiểm tra trong handler, không chỉ controller):
   - `DN` chỉ thấy `ho_so_ung_tuyen` của `ma_doanh_nghiep` của mình.
+  - **`DN` tách 2 vai trò nội bộ** (`nhan_vien_dn.vai_tro_noi_bo`, phản hồi ở `login`/`/auth/me` qua `maNhanVien` + `vaiTroNoiBo`): **HR** đăng bài, lọc/xét hồ sơ, mời PV, gán mentor; **Mentor** chỉ thấy hồ sơ/phiên được gán, duyệt nhật ký, chấm điểm; **CaHai** làm cả hai (mặc định khi bỏ trống). HR thuần **không** chấm điểm/duyệt nhật ký; Mentor thuần **không** đăng/sửa/đóng bài, không gán mentor, không xét hồ sơ (403).
   - `GVHD` chỉ thấy `phien_ojt` có `ma_giang_vien` của mình.
   - `SV` chỉ thấy dữ liệu của `ma_sinh_vien` của mình.
 - Trả **404** thay vì 403 khi truy cập chéo (trừ admin).
@@ -189,6 +192,7 @@ src/
 9. **Email**: dev dùng **MailHog** trong compose; chạy thật chỉ đổi cấu hình `Smtp:*` sang Gmail, không sửa code.
 10. **Redis**: khoá đăng nhập lưu Redis, không ghi bộ đếm vào DB; Redis tắt thì fallback in-memory để dev vẫn chạy được.
 11. **Đóng bài tuyển dụng**: doanh nghiệp chỉ đóng khi đã tuyển đủ chỉ tiêu (`soLuongConLai = 0`); Giáo vụ/Admin đóng được mọi bài đã duyệt để xử lý bài spam/sai nội dung, có audit + thông báo cho doanh nghiệp. Giáo vụ/Admin vẫn xử lý được hồ sơ ứng tuyển; **lãnh đạo không xem bài nộp/phiếu chấm** (chỉ xem đợt, bài tuyển dụng, phiên, nhật ký, tờ trình, điểm tổng kết, thống kê).
+12. **HR / Mentor doanh nghiệp**: giữ nguyên 8 vai trò đăng nhập, tách vai trò nội bộ trong `nhan_vien_dn.vai_tro_noi_bo`. HR đăng bài + lọc/xét hồ sơ + gán mentor; Mentor hướng dẫn, duyệt nhật ký, chấm điểm. Cho phép kiêm nhiệm (`CaHai`). Khi tiếp nhận, **bắt buộc chọn Mentor nếu DN đã có mentor**; DN chưa có mentor thì cho để trống và bổ sung khi tạo phiên. HR `CaHai` tiếp nhận mà không chọn → tự gán chính mình. Mentor chỉ thấy hồ sơ/phiên/bài nộp được gán; mọi HR cùng DN thấy toàn bộ hồ sơ của DN.
 
 ## 13. P5 — thông báo, audit log, Redis & Docker
 
