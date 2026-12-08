@@ -155,6 +155,21 @@ INSERT INTO dot_ojt (
 ) ON CONFLICT (ma_dot) DO NOTHING;
 
 -- ---------------------------------------------------------------------------
+-- 4b. Học phần & đăng ký môn mẫu (HKDN / TTTN theo đợt)
+-- ---------------------------------------------------------------------------
+INSERT INTO hoc_phan (ma_hoc_phan, ten_hoc_phan, loai_mon, hoc_ky, nam_hoc, so_tin_chi, mo_ta) VALUES
+('abababab-0000-0000-0000-000000000001', 'Học kỳ doanh nghiệp', 'HocKyDoanhNghiep', NULL, NULL, 3,
+ 'Sinh viên đăng ký học kỳ doanh nghiệp tại doanh nghiệp đối tác.'),
+('abababab-0000-0000-0000-000000000002', 'Thực tập tốt nghiệp', 'ThucTapTotNghiep', NULL, NULL, 6,
+ 'Sinh viên đăng ký thực tập tốt nghiệp và làm đồ án/khóa luận tốt nghiệp.')
+ON CONFLICT (ma_hoc_phan) DO NOTHING;
+
+INSERT INTO dang_ky_mon (ma_dang_ky, ma_sinh_vien, ma_hoc_phan, ma_dot, trang_thai) VALUES
+('abababab-0000-0000-0000-000000000101', 'aaaaaaaa-0000-0000-0000-000000000001',
+ 'abababab-0000-0000-0000-000000000002', 'ffffffff-0000-0000-0000-000000000001', 'DaDangKy')
+ON CONFLICT (ma_dang_ky) DO NOTHING;
+
+-- ---------------------------------------------------------------------------
 -- 5. Danh mục kỹ năng
 -- ---------------------------------------------------------------------------
 INSERT INTO danh_muc_ky_nang (ma_danh_muc_ky_nang, ten_ky_nang, nhom_ky_nang, mo_ta) VALUES

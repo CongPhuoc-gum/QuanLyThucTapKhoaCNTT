@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Ojt.Application.Common;
 using Ojt.Application.Internship.Dtos;
 using Ojt.Application.Recruitment;
@@ -22,6 +23,7 @@ public class HrMentorTests
 {
     private const string MaDoanhNghiep = "eeeeeeee-0000-0000-0000-000000000001";
     private const string MaDoanhNghiepKhac = "eeeeeeee-0000-0000-0000-000000000002";
+    private static readonly IConfiguration CauHinh = new ConfigurationBuilder().Build();
 
     private sealed class BoiCanh
     {
@@ -522,7 +524,7 @@ public class HrMentorTests
         var phienCuaMentor = await TaoPhienAsync(c, c.Mentor.Id);
         await TaoPhienAsync(c, c.Hr.Id);
 
-        var service = new PhienOjtService(c.Db, Mentor(c), new FakeAuditLogger());
+        var service = new PhienOjtService(c.Db, Mentor(c), new FakeAuditLogger(), CauHinh);
         var kq = await service.DanhSachAsync(new PhienOjtQuery { Page = 1, PageSize = 20 });
 
         Assert.Equal(1, kq.TotalItems);
@@ -535,7 +537,7 @@ public class HrMentorTests
         var c = await ChuanBiAsync();
         var phienKhac = await TaoPhienAsync(c, c.Hr.Id);
 
-        var service = new PhienOjtService(c.Db, Mentor(c), new FakeAuditLogger());
+        var service = new PhienOjtService(c.Db, Mentor(c), new FakeAuditLogger(), CauHinh);
 
         var ex = await Assert.ThrowsAsync<AppException>(() => service.ChiTietAsync(phienKhac.Id));
 
@@ -548,7 +550,7 @@ public class HrMentorTests
         var c = await ChuanBiAsync();
         await TaoPhienAsync(c, c.Mentor.Id);
 
-        var service = new PhienOjtService(c.Db, Hr(c), new FakeAuditLogger());
+        var service = new PhienOjtService(c.Db, Hr(c), new FakeAuditLogger(), CauHinh);
         var kq = await service.DanhSachAsync(new PhienOjtQuery { Page = 1, PageSize = 20 });
 
         Assert.Equal(1, kq.TotalItems);

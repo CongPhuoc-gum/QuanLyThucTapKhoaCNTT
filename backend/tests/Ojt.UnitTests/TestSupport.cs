@@ -172,9 +172,9 @@ internal sealed class FakeCurrentUser : ICurrentUser
         .Where(v => !string.IsNullOrWhiteSpace(v))
         .Distinct(StringComparer.Ordinal)
         .ToArray();
-    public string? MaSinhVien => null;
-    public string? MaGiangVien => null;
-    public string? MaDoanhNghiep => null;
+    public string? MaSinhVien { get; init; }
+    public string? MaGiangVien { get; init; }
+    public string? MaDoanhNghiep { get; init; }
     public string? IpAddress => "127.0.0.1";
     public bool IsAuthenticated => true;
     public bool IsInRole(string vaiTro) => CacVaiTro.Contains(vaiTro, StringComparer.Ordinal);

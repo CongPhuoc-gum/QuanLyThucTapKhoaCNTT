@@ -25,10 +25,20 @@ public class TaoDotOjtRequestValidator : AbstractValidator<TaoDotOjtRequest>
             .WithMessage("Ngày kết thúc phải sau ngày bắt đầu.")
             .OverridePropertyName("ngayKetThuc");
 
+        // Sinh viên có đúng 1 tháng kể từ ngày bắt đầu đợt để ứng tuyển và chốt vị trí.
+        // Bỏ trống thì service tự điền ngày bắt đầu + 1 tháng.
         RuleFor(x => x.HanUngTuyen)
-            .Must((x, han) => !han.HasValue || han.Value <= x.NgayBatDau)
-            .WithMessage("Hạn ứng tuyển phải trước hoặc bằng ngày bắt đầu đợt.")
+            .Must((x, han) => !han.HasValue
+                              || (han.Value >= x.NgayBatDau && han.Value <= x.NgayBatDau.AddMonths(1)))
+            .WithMessage("Hạn ứng tuyển phải nằm trong vòng 1 tháng kể từ ngày bắt đầu đợt.")
             .OverridePropertyName("hanUngTuyen");
+
+        RuleFor(x => x.NgayChotDanhSach)
+            .Must((x, ngay) => !ngay.HasValue
+                               || !x.HanUngTuyen.HasValue
+                               || ngay.Value >= x.HanUngTuyen.Value)
+            .WithMessage("Ngày chốt danh sách phải sau hoặc bằng hạn ứng tuyển.")
+            .OverridePropertyName("ngayChotDanhSach");
 
         RuleFor(x => x)
             .Must(x => x.TrongSoDiemDoanhNghiep + x.TrongSoGiangVien == 100)

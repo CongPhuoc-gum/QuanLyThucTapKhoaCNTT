@@ -1,0 +1,127 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Ojt.Application.Recruitment.Dtos;
+
+/// <summary>Học phần dùng cho ô chọn khi import đăng ký môn (HKDN / TTTN).</summary>
+public class HocPhanResponse
+{
+    public string MaHocPhan { get; set; } = string.Empty;
+    public string TenHocPhan { get; set; } = string.Empty;
+    public string LoaiMon { get; set; } = string.Empty;
+    public string? HocKy { get; set; }
+    public string? NamHoc { get; set; }
+    public short? SoTinChi { get; set; }
+    public string? MoTa { get; set; }
+
+    /// <summary>Số sinh viên đang đăng ký học phần này (không tính bản ghi đã xoá).</summary>
+    public int SoSinhVienDangKy { get; set; }
+}
+
+/// <summary>Bộ lọc danh sách đăng ký môn của một đợt.</summary>
+public class DangKyMonQuery
+{
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 50;
+    public string? MaHocPhan { get; set; }
+    public string? LoaiMon { get; set; }
+    public string? TrangThai { get; set; }
+    public string? TuKhoa { get; set; }
+}
+
+public class DangKyMonResponse
+{
+    public string MaDangKy { get; set; } = string.Empty;
+    public string MaDot { get; set; } = string.Empty;
+    public string TenDot { get; set; } = string.Empty;
+    public string MaSinhVien { get; set; } = string.Empty;
+    public string MaSoSinhVien { get; set; } = string.Empty;
+    public string HoTen { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string? Lop { get; set; }
+    public string? Khoa { get; set; }
+    public string? NganhHoc { get; set; }
+    public string? HeDaoTao { get; set; }
+    public string MaHocPhan { get; set; } = string.Empty;
+    public string TenHocPhan { get; set; } = string.Empty;
+    public string LoaiMon { get; set; } = string.Empty;
+    public string TrangThai { get; set; } = string.Empty;
+    public DateTime NgayDangKy { get; set; }
+}
+
+/// <summary>Một dòng sinh viên đăng ký môn đọc từ file Excel.</summary>
+public class DongImportDangKyMon
+{
+    /// <summary>Số dòng thật trong file Excel — dùng để báo lỗi đúng vị trí.</summary>
+    public int Dong { get; set; }
+
+    [MaxLength(100, ErrorMessage = "Tên sheet tối đa 100 ký tự.")]
+    public string? Sheet { get; set; }
+
+    [MaxLength(15, ErrorMessage = "Mã số sinh viên tối đa 15 ký tự.")]
+    public string MaSoSinhVien { get; set; } = string.Empty;
+
+    [MaxLength(100, ErrorMessage = "Họ tên sinh viên tối đa 100 ký tự.")]
+    public string? HoTen { get; set; }
+
+    [MaxLength(15, ErrorMessage = "Lớp tối đa 15 ký tự.")]
+    public string? Lop { get; set; }
+
+    [MaxLength(100, ErrorMessage = "Khoa tối đa 100 ký tự.")]
+    public string? Khoa { get; set; }
+
+    [MaxLength(100, ErrorMessage = "Ngành học tối đa 100 ký tự.")]
+    public string? NganhHoc { get; set; }
+
+    [MaxLength(15, ErrorMessage = "Hệ đào tạo tối đa 15 ký tự.")]
+    public string? HeDaoTao { get; set; }
+}
+
+/// <summary>Import danh sách sinh viên đăng ký một học phần trong đợt.</summary>
+public class ImportDangKyMonRequest
+{
+    [Required(ErrorMessage = "Học phần không được để trống.")]
+    public string MaHocPhan { get; set; } = string.Empty;
+
+    /// <summary>Tự tạo tài khoản sinh viên khi MSSV chưa có trong hệ thống.</summary>
+    public bool TaoTaiKhoanThieu { get; set; } = true;
+
+    [MaxLength(255, ErrorMessage = "Tên file tối đa 255 ký tự.")]
+    public string? TenFile { get; set; }
+
+    [Required(ErrorMessage = "Danh sách sinh viên không được để trống.")]
+    [MinLength(1, ErrorMessage = "Cần ít nhất 1 dòng dữ liệu.")]
+    [MaxLength(500, ErrorMessage = "Mỗi lần chỉ import tối đa 500 dòng.")]
+    public List<DongImportDangKyMon> DanhSach { get; set; } = new();
+}
+
+/// <summary>Kết quả import đăng ký môn: báo theo từng dòng, dòng lỗi không chặn dòng khác.</summary>
+public class ImportDangKyMonResponse
+{
+    public string MaLanImport { get; set; } = string.Empty;
+    public string MaHocPhan { get; set; } = string.Empty;
+    public string TenHocPhan { get; set; } = string.Empty;
+    public string LoaiMon { get; set; } = string.Empty;
+    public int TongSoDong { get; set; }
+    public int ThanhCong { get; set; }
+    public int ThatBai { get; set; }
+    public int BoQua { get; set; }
+    public int TaiKhoanMoi { get; set; }
+    public List<string> Loi { get; set; } = new();
+    public List<string> DaBoQua { get; set; } = new();
+}
+
+/// <summary>Đăng ký môn của chính sinh viên đang đăng nhập.</summary>
+public class DangKyCuaToiResponse
+{
+    public string MaDangKy { get; set; } = string.Empty;
+    public string MaDot { get; set; } = string.Empty;
+    public string TenDot { get; set; } = string.Empty;
+    public string HocKy { get; set; } = string.Empty;
+    public string NamHoc { get; set; } = string.Empty;
+    public string MaHocPhan { get; set; } = string.Empty;
+    public string TenHocPhan { get; set; } = string.Empty;
+    public string LoaiMon { get; set; } = string.Empty;
+    public short? SoTinChi { get; set; }
+    public string TrangThai { get; set; } = string.Empty;
+    public DateTime NgayDangKy { get; set; }
+}

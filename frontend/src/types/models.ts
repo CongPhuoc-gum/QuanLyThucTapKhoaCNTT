@@ -119,7 +119,56 @@ export interface DotOjt {
   trongSoGiangVien: number
   ghiChu: string | null
   soBaiTuyenDung: number
+  soDangKyHocKyDoanhNghiep: number
+  soDangKyThucTapTotNghiep: number
   ngayTao: string
+}
+
+// ---------------------------------------------------------------------------
+// Học phần & đăng ký môn theo đợt
+// ---------------------------------------------------------------------------
+export interface HocPhan {
+  maHocPhan: string
+  tenHocPhan: string
+  loaiMon: string
+  hocKy: string | null
+  namHoc: string | null
+  soTinChi: number | null
+  moTa: string | null
+  soSinhVienDangKy: number
+}
+
+export interface DangKyMon {
+  maDangKy: string
+  maDot: string
+  tenDot: string
+  maSinhVien: string
+  maSoSinhVien: string
+  hoTen: string
+  email: string | null
+  lop: string | null
+  khoa: string | null
+  nganhHoc: string | null
+  heDaoTao: string | null
+  maHocPhan: string
+  tenHocPhan: string
+  loaiMon: string
+  trangThai: string
+  ngayDangKy: string
+}
+
+export interface DangKyCuaToi {
+  maDangKy: string
+  maDot: string
+  tenDot: string
+  hocKy: string
+  namHoc: string
+  maHocPhan: string
+  tenHocPhan: string
+  loaiMon: string
+  soTinChi: number | null
+  trangThai: string
+  ngayDangKy: string
 }
 
 // ---------------------------------------------------------------------------
@@ -161,6 +210,8 @@ export interface BaiTuyenDung {
   soLuongConLai: number
   phienBan: number
   hanNopUngTuyen: string | null
+  /** Hạn ứng tuyển chung của đợt (1 tháng kể từ ngày bắt đầu đợt). */
+  hanUngTuyenDot?: string | null
   diaDiem: string | null
   loaiHinhLamViec: string | null
   mucHoTro: string | null

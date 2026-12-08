@@ -16,6 +16,7 @@ const BaiTuyenDungPage = page(() => import('./pages/bai-tuyen-dung/BaiTuyenDungP
 const BangTinPage = page(() => import('./pages/bang-tin/BangTinPage'), 'BangTinPage')
 const ChamDiemDoanhNghiepPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemDoanhNghiepPage')
 const ChamDiemSanPhamPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemSanPhamPage')
+const DangKyCuaToiPage = page(() => import('./pages/DangKyCuaToiPage'), 'DangKyCuaToiPage')
 const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
 const DiemCuaToiPage = page(() => import('./pages/DiemCuaToiPage'), 'DiemCuaToiPage')
 const DiemTongKetPage = page(() => import('./pages/DiemTongKetPage'), 'DiemTongKetPage')
@@ -75,6 +76,14 @@ export default function App() {
 
               {/* Tuyển dụng */}
               <Route path="/dot-ojt" element={<DotOjtPage />} />
+              <Route
+                path="/dang-ky-cua-toi"
+                element={
+                  <RequireRole roles={[R.SinhVien]}>
+                    <DangKyCuaToiPage />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/bang-tin"
                 element={

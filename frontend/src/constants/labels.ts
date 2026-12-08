@@ -70,6 +70,19 @@ export const TRANG_THAI_DOT: LabelMap = {
 }
 
 // ---------------------------------------------------------------------------
+// Học phần & đăng ký môn theo đợt
+// ---------------------------------------------------------------------------
+export const LOAI_HOC_PHAN: LabelMap = {
+  HocKyDoanhNghiep: { label: 'Học kỳ doanh nghiệp', color: 'blue' },
+  ThucTapTotNghiep: { label: 'Thực tập tốt nghiệp', color: 'purple' },
+}
+
+export const TRANG_THAI_DANG_KY: LabelMap = {
+  DaDangKy: { label: 'Đã đăng ký', color: 'green' },
+  DaHuy: { label: 'Đã hủy', color: 'red' },
+}
+
+// ---------------------------------------------------------------------------
 // Bài tuyển dụng
 // ---------------------------------------------------------------------------
 export const TRANG_THAI_DUYET_BAI: LabelMap = {

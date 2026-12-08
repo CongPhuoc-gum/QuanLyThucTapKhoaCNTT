@@ -1,7 +1,7 @@
 import { useAsync } from './hooks'
 import { http } from './http'
 import type { PagedResult } from '../types/api'
-import type { BaiTuyenDung, NguoiDung } from '../types/models'
+import type { HocPhan, NguoiDung } from '../types/models'
 
 /** Danh sách người dùng theo vai trò (dùng cho ô chọn sinh viên / giảng viên / mentor / giáo vụ). */
 export function useNguoiDungTheoVaiTro(vaiTro: string, enabled = true) {
@@ -22,23 +22,31 @@ export function useTatCaNguoiDung(enabled = true) {
 }
 
 /**
- * Danh sách doanh nghiệp suy ra từ bài tuyển dụng (backend chưa có API riêng cho doanh nghiệp).
- * Dùng cho ô chọn doanh nghiệp khi tạo phiên thực tập.
+ * Danh sách doanh nghiệp cho các ô chọn (tạo phiên thực tập, import Excel).
+ * Backend trả toàn bộ doanh nghiệp đang hoạt động, gồm cả doanh nghiệp tạo tự động.
  */
-export async function taiDoanhNghiepOptions(): Promise<{ maDoanhNghiep: string; tenDoanhNghiep: string }[]> {
-  const result = await http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', { page: 1, pageSize: 300 })
-  const map = new Map<string, string>()
-  result.items.forEach((item) => {
-    if (item.maDoanhNghiep && !map.has(item.maDoanhNghiep)) {
-      map.set(item.maDoanhNghiep, item.tenDoanhNghiep ?? item.maDoanhNghiep)
-    }
-  })
-  return Array.from(map, ([maDoanhNghiep, tenDoanhNghiep]) => ({ maDoanhNghiep, tenDoanhNghiep }))
+export interface DoanhNghiepLookup {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  maSoThue?: string | null
+  diaChiTruSo?: string | null
+}
+
+export async function taiDoanhNghiepOptions(): Promise<DoanhNghiepLookup[]> {
+  return http.get<DoanhNghiepLookup[]>('/doanh-nghiep')
 }
 
 export function useDoanhNghiepOptions(enabled = true) {
   return useAsync(async () => {
-    if (!enabled) return [] as { maDoanhNghiep: string; tenDoanhNghiep: string }[]
+    if (!enabled) return [] as DoanhNghiepLookup[]
     return taiDoanhNghiepOptions()
+  }, [enabled])
+}
+
+/** Danh sách học phần (Học kỳ doanh nghiệp / Thực tập tốt nghiệp) cho ô chọn khi import. */
+export function useHocPhanOptions(enabled = true) {
+  return useAsync(async () => {
+    if (!enabled) return [] as HocPhan[]
+    return http.get<HocPhan[]>('/hoc-phan')
   }, [enabled])
 }

@@ -176,6 +176,7 @@ public class UngTuyenService : IUngTuyenService
             ?? throw AppException.Forbidden("Tài khoản chưa có hồ sơ sinh viên.");
 
         var bai = await _db.BaiTuyenDungs.AsNoTracking()
+            .Include(b => b.DotOjt)
             .FirstOrDefaultAsync(b => b.Id == request.MaBai, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy bài tuyển dụng.");
 
@@ -187,6 +188,14 @@ public class UngTuyenService : IUngTuyenService
 
         if (bai.HanNopUngTuyen.HasValue && bai.HanNopUngTuyen.Value < DateOnly.FromDateTime(DateTime.UtcNow))
             throw AppException.Conflict("Đã quá hạn nộp hồ sơ cho bài tuyển dụng này.");
+
+        // Hạn ứng tuyển chung của đợt: sinh viên có 1 tháng kể từ ngày bắt đầu đợt.
+        // Quá hạn thì giáo vụ phân công thực tập trực tiếp, không nhận hồ sơ tự nộp nữa.
+        var hanUngTuyenDot = bai.DotOjt?.HanUngTuyen ?? bai.DotOjt?.NgayChotDanhSach;
+        if (hanUngTuyenDot.HasValue && hanUngTuyenDot.Value < DateOnly.FromDateTime(DateTime.UtcNow))
+            throw AppException.Conflict(
+                $"Đã quá hạn ứng tuyển của đợt ({hanUngTuyenDot.Value:dd/MM/yyyy}). " +
+                "Sinh viên chưa tìm được chỗ thực tập sẽ được giáo vụ phân công.");
 
         if (bai.SoLuongConLai <= 0)
             throw AppException.Conflict("Bài tuyển dụng đã hết slot.");

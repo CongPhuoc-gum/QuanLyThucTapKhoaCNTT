@@ -1,9 +1,19 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import {
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  InboxOutlined,
+  PlusOutlined,
+  ReloadOutlined,
+  SwapOutlined,
+  TeamOutlined,
+} from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
   Button,
   Card,
+  Checkbox,
   Col,
   DatePicker,
   Form,
@@ -14,19 +24,31 @@ import {
   Row,
   Select,
   Space,
+  Table,
+  Tag,
   Tooltip,
+  Upload,
 } from 'antd'
-import type { TableColumnsType } from 'antd'
+import type { TableColumnsType, UploadProps } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
+import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
-import { TRANG_THAI_DOT, optionsOf } from '../constants/labels'
+import { LOAI_HOC_PHAN, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
+import {
+  docFileDangKyMon,
+  xuatKetQuaImportDangKyMon,
+  type DongDangKyMonImport,
+  type ImportDangKyMonKetQua,
+  type KetQuaDocDangKyMonExcel,
+} from '../lib/excelImportDangKyDot'
 import { toDateOnly } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
+import { useHocPhanOptions } from '../lib/lookups'
 import { R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { DotOjt } from '../types/models'
@@ -43,6 +65,9 @@ interface DotFormValues {
   trongSoDiemDoanhNghiep: number
   trongSoGiangVien: number
   ghiChu?: string
+  /** Học phần của file đăng ký import kèm lúc tạo đợt (chỉ khi tạo mới). */
+  maHocPhanDangKy?: string
+  taoTaiKhoanDangKy: boolean
 }
 
 /** Quản lý đợt thực tập (P2.1): mọi vai trò xem, giáo vụ/admin tạo – sửa – đổi trạng thái. */
@@ -72,17 +97,50 @@ export function DotOjtPage() {
   const [saving, setSaving] = useState(false)
   const [statusTarget, setStatusTarget] = useState<DotOjt | null>(null)
   const [statusValue, setStatusValue] = useState<string | undefined>(undefined)
+  const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
   const [form] = Form.useForm<DotFormValues>()
+
+  // File Excel đăng ký học phần tải kèm khi tạo đợt (tùy chọn).
+  const hocPhans = useHocPhanOptions(openForm)
+  const [tepDangKy, setTepDangKy] = useState<{ ten: string; ketQua: KetQuaDocDangKyMonExcel } | null>(null)
+  const [tepDangDoc, setTepDangDoc] = useState(false)
+  const [dangKyDaGui, setDangKyDaGui] = useState<DongDangKyMonImport[]>([])
+  const [ketQuaDangKy, setKetQuaDangKy] = useState<ImportDangKyMonKetQua | null>(null)
+  const [dotVuaTao, setDotVuaTao] = useState<DotOjt | null>(null)
+
+  const dongDangKyLoi = tepDangKy?.ketQua.dong.filter((dong) => dong.loi.length).length ?? 0
+  const dongDangKyHopLe = (tepDangKy?.ketQua.dong.length ?? 0) - dongDangKyLoi
+
+  // Lấy lại bản ghi mới nhất từ danh sách để số lượng đăng ký cập nhật sau khi import.
+  const dangKyDot = dangKyTarget
+    ? (list.items.find((dot) => dot.maDot === dangKyTarget.maDot) ?? dangKyTarget)
+    : null
+
+  const resetDangKyFile = () => {
+    setTepDangKy(null)
+    setDangKyDaGui([])
+    setKetQuaDangKy(null)
+    setDotVuaTao(null)
+  }
 
   const openCreate = () => {
     setEditing(null)
+    resetDangKyFile()
     form.resetFields()
-    form.setFieldsValue({ trongSoDiemDoanhNghiep: 30, trongSoGiangVien: 70, thoiGian: [dayjs(), dayjs().add(4, 'month')] })
+    form.setFieldsValue({
+      trongSoDiemDoanhNghiep: 30,
+      trongSoGiangVien: 70,
+      thoiGian: [dayjs(), dayjs().add(4, 'month')],
+      hanUngTuyen: dayjs().add(1, 'month'),
+      ngayChotDanhSach: dayjs().add(1, 'month'),
+      taoTaiKhoanDangKy: true,
+    })
     setOpenForm(true)
   }
 
   const openEdit = (record: DotOjt) => {
     setEditing(record)
+    resetDangKyFile()
     form.setFieldsValue({
       tenDot: record.tenDot,
       hocKy: record.hocKy,
@@ -102,6 +160,27 @@ export function DotOjtPage() {
     setOpenForm(true)
   }
 
+  /**
+   * Hạn ứng tuyển mặc định = ngày bắt đầu đợt + 1 tháng (đúng quy định).
+   * Chỉ tự điền khi người dùng chưa chọn hoặc hạn cũ nằm ngoài khoảng hợp lệ.
+   */
+  const khiDoiGiaTri = (changed: Partial<DotFormValues>) => {
+    if (!changed.thoiGian) return
+    const [batDau, ketThuc] = changed.thoiGian
+    if (!batDau || !ketThuc) return
+    const hanMacDinh = batDau.add(1, 'month')
+    const hanHienTai = form.getFieldValue('hanUngTuyen') as dayjs.Dayjs | null | undefined
+    if (!hanHienTai || hanHienTai.isBefore(batDau, 'day') || hanHienTai.isAfter(hanMacDinh, 'day')) {
+      form.setFieldValue('hanUngTuyen', hanMacDinh)
+    }
+
+    // Ngày chốt danh sách mặc định trùng hạn ứng tuyển; không ghi đè nếu người dùng đã chọn ngày hợp lệ.
+    const ngayChot = form.getFieldValue('ngayChotDanhSach') as dayjs.Dayjs | null | undefined
+    if (!ngayChot || ngayChot.isBefore(batDau, 'day')) {
+      form.setFieldValue('ngayChotDanhSach', hanMacDinh)
+    }
+  }
+
   const submit = async (values: DotFormValues) => {
     const payload = {
       tenDot: values.tenDot.trim(),
@@ -119,23 +198,130 @@ export function DotOjtPage() {
       ghiChu: values.ghiChu?.trim() || null,
     }
 
+    // Kiểm tra file đăng ký trước khi tạo đợt để không tạo đợt xong mới phát hiện lỗi.
+    const coFileDangKy = !editing && tepDangKy !== null
+    if (coFileDangKy) {
+      if (tepDangKy!.ketQua.loiFile.length) {
+        message.error('File đăng ký học phần đang có lỗi — xử lý xong mới lưu đợt.')
+        return
+      }
+      if (!values.maHocPhanDangKy) {
+        message.error('Chọn học phần cho file đăng ký sinh viên (HKDN hoặc TTTN).')
+        return
+      }
+      if (!dongDangKyHopLe) {
+        message.error('File đăng ký không có dòng hợp lệ nào để import.')
+        return
+      }
+    }
+
     setSaving(true)
     try {
+      let dotMoi: DotOjt | null = null
       if (editing) {
         await http.put(`/dot-ojt/${editing.maDot}`, payload)
         message.success('Đã cập nhật đợt thực tập')
       } else {
-        await http.post('/dot-ojt', payload)
+        dotMoi = await http.post<DotOjt>('/dot-ojt', payload)
         message.success('Đã tạo đợt thực tập')
       }
       setOpenForm(false)
       list.reload()
+
+      // Import danh sách đăng ký ngay sau khi tạo đợt (nếu giáo vụ có tải file).
+      if (coFileDangKy && dotMoi) {
+        const dongGui = tepDangKy!.ketQua.dong.filter((dong) => !dong.loi.length)
+        setDangKyDaGui(dongGui)
+        setDotVuaTao(dotMoi)
+        try {
+          const data = await http.post<ImportDangKyMonKetQua>(
+            `/dot-ojt/${dotMoi.maDot}/dang-ky/import`,
+            {
+              maHocPhan: values.maHocPhanDangKy,
+              taoTaiKhoanThieu: values.taoTaiKhoanDangKy,
+              tenFile: tepDangKy!.ten,
+              danhSach: dongGui.map((dong) => ({
+                dong: dong.dong,
+                sheet: dong.sheet,
+                maSoSinhVien: dong.maSoSinhVien,
+                hoTen: dong.hoTen,
+                lop: dong.lop || null,
+                khoa: dong.khoa || null,
+                nganhHoc: dong.nganhHoc || null,
+                heDaoTao: dong.heDaoTao || null,
+              })),
+            },
+            { timeout: 180_000 },
+          )
+          setKetQuaDangKy(data)
+          message.success(
+            `Đã import ${data.thanhCong} đăng ký học phần (${data.taiKhoanMoi} tài khoản mới).`,
+          )
+        } catch (err) {
+          message.error(
+            `Đợt đã tạo nhưng import đăng ký lỗi: ${toApiError(err).message}. Mở "Đăng ký học phần" để import lại.`,
+          )
+        }
+        list.reload()
+      }
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
       setSaving(false)
     }
   }
+
+  const chonFileDangKy: UploadProps['beforeUpload'] = async (file) => {
+    if (!/\.(xlsx|xlsm)$/i.test(file.name)) {
+      message.error('Chỉ hỗ trợ file Excel .xlsx (Excel 2007 trở lên).')
+      return Upload.LIST_IGNORE
+    }
+
+    setTepDangDoc(true)
+    try {
+      const ketQua = await docFileDangKyMon(file)
+      setTepDangKy({ ten: file.name, ketQua })
+      setDangKyDaGui([])
+      setKetQuaDangKy(null)
+    } catch {
+      setTepDangKy(null)
+      message.error('Không đọc được file Excel. Kiểm tra lại định dạng file (.xlsx).')
+    } finally {
+      setTepDangDoc(false)
+    }
+    return Upload.LIST_IGNORE
+  }
+
+  const taiKetQuaDangKy = async () => {
+    if (!tepDangKy || !ketQuaDangKy) return
+    try {
+      await xuatKetQuaImportDangKyMon(tepDangKy.ten, tepDangKy.ketQua.dong, dangKyDaGui, ketQuaDangKy)
+    } catch {
+      message.error('Không xuất được file kết quả.')
+    }
+  }
+
+  const columnsDangKy: TableColumnsType<DongDangKyMonImport> = [
+    { title: 'Dòng', dataIndex: 'dong', width: 60 },
+    { title: 'MSSV', dataIndex: 'maSoSinhVien', width: 110 },
+    { title: 'Họ tên', dataIndex: 'hoTen', width: 190 },
+    { title: 'Lớp', dataIndex: 'lop', width: 100 },
+    {
+      title: 'Trạng thái',
+      key: 'trangThai',
+      width: 200,
+      render: (_, dong) =>
+        dong.loi.length ? (
+          <Tooltip title={dong.loi.join(' ')}>
+            <Tag color="red" style={{ whiteSpace: 'normal' }}>
+              {dong.loi[0]}
+            </Tag>
+          </Tooltip>
+        ) : (
+          <Tag color="green">Hợp lệ</Tag>
+        ),
+    },
+  ]
 
   const changeStatus = async () => {
     if (!statusTarget || !statusValue) return
@@ -191,6 +377,21 @@ export function DotOjtPage() {
     },
     { title: 'Bài tuyển dụng', dataIndex: 'soBaiTuyenDung', width: 130, align: 'center' },
     {
+      title: 'Đăng ký học phần',
+      key: 'dangKy',
+      width: 160,
+      render: (_, record) => (
+        <Space size={4} wrap>
+          <Tooltip title="Học kỳ doanh nghiệp">
+            <Tag color="blue">HKDN {record.soDangKyHocKyDoanhNghiep}</Tag>
+          </Tooltip>
+          <Tooltip title="Thực tập tốt nghiệp">
+            <Tag color="purple">TTTN {record.soDangKyThucTapTotNghiep}</Tag>
+          </Tooltip>
+        </Space>
+      ),
+    },
+    {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
       width: 130,
@@ -201,9 +402,12 @@ export function DotOjtPage() {
           {
             title: '',
             key: 'actions',
-            width: 140,
+            width: 175,
             render: (_: unknown, record: DotOjt) => (
               <Space>
+                <Tooltip title="Đăng ký học phần">
+                  <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(record)} />
+                </Tooltip>
                 <Tooltip title="Sửa">
                   <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
                 </Tooltip>
@@ -280,13 +484,16 @@ export function DotOjtPage() {
         title={editing ? 'Cập nhật đợt thực tập' : 'Tạo đợt thực tập'}
         okText="Lưu"
         cancelText="Hủy"
-        width={720}
+        width={900}
         confirmLoading={saving}
-        onCancel={() => setOpenForm(false)}
+        onCancel={() => {
+          setOpenForm(false)
+          resetDangKyFile()
+        }}
         onOk={() => form.submit()}
         forceRender
       >
-        <Form<DotFormValues> form={form} layout="vertical" onFinish={submit}>
+        <Form<DotFormValues> form={form} layout="vertical" onFinish={submit} onValuesChange={khiDoiGiaTri}>
           <Row gutter={12}>
             <Col xs={24} md={16}>
               <Form.Item name="tenDot" label="Tên đợt" rules={[{ required: true, message: 'Nhập tên đợt.' }]}>
@@ -320,12 +527,47 @@ export function DotOjtPage() {
 
           <Row gutter={12}>
             <Col xs={24} md={8}>
-              <Form.Item name="hanUngTuyen" label="Hạn ứng tuyển">
+              <Form.Item
+                name="hanUngTuyen"
+                label="Hạn ứng tuyển"
+                dependencies={['thoiGian']}
+                extra="Mặc định bằng ngày bắt đầu đợt + 1 tháng."
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator(_, value: dayjs.Dayjs | null | undefined) {
+                      const thoiGian = getFieldValue('thoiGian') as [dayjs.Dayjs, dayjs.Dayjs] | undefined
+                      if (!value || !thoiGian?.[0]) return Promise.resolve()
+                      const batDau = thoiGian[0]
+                      if (value.isBefore(batDau, 'day') || value.isAfter(batDau.add(1, 'month'), 'day')) {
+                        return Promise.reject(new Error('Hạn ứng tuyển phải trong vòng 1 tháng kể từ ngày bắt đầu đợt.'))
+                      }
+                      return Promise.resolve()
+                    },
+                  }),
+                ]}
+              >
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="ngayChotDanhSach" label="Ngày chốt danh sách">
+              <Form.Item
+                name="ngayChotDanhSach"
+                label="Ngày chốt danh sách"
+                dependencies={['hanUngTuyen']}
+                extra="Mặc định trùng hạn ứng tuyển."
+                rules={[
+                  ({ getFieldValue }) => ({
+                    validator(_, value: dayjs.Dayjs | null | undefined) {
+                      const han = getFieldValue('hanUngTuyen') as dayjs.Dayjs | null | undefined
+                      if (!value || !han) return Promise.resolve()
+                      if (value.isBefore(han, 'day')) {
+                        return Promise.reject(new Error('Ngày chốt danh sách phải sau hoặc bằng hạn ứng tuyển.'))
+                      }
+                      return Promise.resolve()
+                    },
+                  }),
+                ]}
+              >
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
@@ -371,7 +613,167 @@ export function DotOjtPage() {
               </Form.Item>
             </Col>
           </Row>
+
+          {!editing ? (
+            <Card
+              size="small"
+              title="Danh sách sinh viên đăng ký học phần"
+              extra={<span className="ojt-muted">Tùy chọn — import ngay khi tạo đợt</span>}
+              style={{ marginTop: 4 }}
+            >
+              <Row gutter={12}>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    name="maHocPhanDangKy"
+                    label="Học phần của file đăng ký"
+                    extra="Mỗi file chỉ chứa một học phần (HKDN hoặc TTTN)."
+                  >
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Chọn học phần"
+                      loading={hocPhans.loading}
+                      options={(hocPhans.data ?? []).map((hocPhan) => ({
+                        value: hocPhan.maHocPhan,
+                        label: `${hocPhan.tenHocPhan} (${meta(LOAI_HOC_PHAN, hocPhan.loaiMon).label})`,
+                      }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item name="taoTaiKhoanDangKy" valuePropName="checked">
+                    <Checkbox>Tự tạo tài khoản sinh viên chưa có (MSSV@sv.ute.udn.vn)</Checkbox>
+                  </Form.Item>
+                </Col>
+              </Row>
+
+              <Space wrap style={{ marginBottom: 8 }}>
+                <Upload
+                  accept=".xlsx,.xlsm"
+                  maxCount={1}
+                  showUploadList={false}
+                  beforeUpload={chonFileDangKy}
+                  disabled={tepDangDoc || saving}
+                >
+                  <Button icon={<InboxOutlined />} loading={tepDangDoc}>
+                    Chọn file Excel đăng ký
+                  </Button>
+                </Upload>
+                {tepDangKy ? <Tag color="blue">{tepDangKy.ten}</Tag> : null}
+                {tepDangKy ? <Tag color="green">{dongDangKyHopLe} dòng hợp lệ</Tag> : null}
+                {dongDangKyLoi > 0 ? <Tag color="red">{dongDangKyLoi} dòng lỗi (không gửi)</Tag> : null}
+              </Space>
+
+              {tepDangKy?.ketQua.loiFile.length ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  message="File có lỗi"
+                  description={
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {tepDangKy.ketQua.loiFile.map((loi) => (
+                        <li key={loi}>{loi}</li>
+                      ))}
+                    </ul>
+                  }
+                />
+              ) : null}
+
+              {tepDangKy && !tepDangKy.ketQua.loiFile.length ? (
+                <Table<DongDangKyMonImport>
+                  size="small"
+                  rowKey={(dong) => `${dong.sheet}-${dong.dong}`}
+                  columns={columnsDangKy}
+                  dataSource={tepDangKy.ketQua.dong}
+                  pagination={false}
+                  scroll={{ x: 640, y: 200 }}
+                />
+              ) : null}
+            </Card>
+          ) : null}
         </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(ketQuaDangKy)}
+        title={`Kết quả import đăng ký học phần${dotVuaTao ? ` — ${dotVuaTao.tenDot}` : ''}`}
+        width={640}
+        onCancel={() => {
+          setKetQuaDangKy(null)
+          resetDangKyFile()
+        }}
+        footer={
+          <Space>
+            <Button
+              onClick={() => {
+                setKetQuaDangKy(null)
+                resetDangKyFile()
+              }}
+            >
+              Đóng
+            </Button>
+            <Button icon={<DownloadOutlined />} onClick={() => void taiKetQuaDangKy()}>
+              Tải kết quả
+            </Button>
+            <Button
+              type="primary"
+              onClick={() => {
+                const dot = dotVuaTao
+                setKetQuaDangKy(null)
+                resetDangKyFile()
+                if (dot) setDangKyTarget(dot)
+              }}
+            >
+              Xem danh sách đăng ký
+            </Button>
+          </Space>
+        }
+      >
+        {ketQuaDangKy ? (
+          <>
+            <Alert
+              type={ketQuaDangKy.thatBai > 0 ? 'warning' : 'success'}
+              showIcon
+              message={`Import xong: ${ketQuaDangKy.thanhCong}/${ketQuaDangKy.tongSoDong} dòng thành công`}
+              description={
+                <Space wrap>
+                  <Tag color="blue">{ketQuaDangKy.tenHocPhan}</Tag>
+                  <Tag color="green">{ketQuaDangKy.thanhCong} thành công</Tag>
+                  <Tag color="orange">{ketQuaDangKy.boQua} bỏ qua</Tag>
+                  <Tag color="red">{ketQuaDangKy.thatBai} lỗi</Tag>
+                  <Tag color="cyan">{ketQuaDangKy.taiKhoanMoi} tài khoản mới</Tag>
+                </Space>
+              }
+            />
+
+            {ketQuaDangKy.loi.length ? (
+              <div style={{ marginTop: 16 }}>
+                <strong>Chi tiết lỗi</strong>
+                <ul style={{ maxHeight: 220, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
+                  {ketQuaDangKy.loi.map((loi) => (
+                    <li key={loi} style={{ color: '#b91c1c' }}>
+                      {loi}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {ketQuaDangKy.daBoQua.length ? (
+              <div style={{ marginTop: 16 }}>
+                <strong>Dòng bỏ qua</strong>
+                <ul style={{ maxHeight: 180, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
+                  {ketQuaDangKy.daBoQua.map((loi) => (
+                    <li key={loi} style={{ color: '#b45309' }}>
+                      {loi}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </>
+        ) : null}
       </Modal>
 
       <Modal
@@ -397,6 +799,13 @@ export function DotOjtPage() {
           options={optionsOf(TRANG_THAI_DOT).filter((option) => option.value !== statusTarget?.trangThai)}
         />
       </Modal>
+
+      <QuanLyDangKyMonDrawer
+        open={Boolean(dangKyTarget)}
+        dot={dangKyDot}
+        onClose={() => setDangKyTarget(null)}
+        onChanged={list.reload}
+      />
     </div>
   )
 }

@@ -65,6 +65,10 @@ public class DotOjtService : IDotOjtService
                 TrongSoGiangVien = d.TrongSoGiangVien,
                 GhiChu = d.GhiChu,
                 SoBaiTuyenDung = _db.BaiTuyenDungs.Count(b => b.MaDot == d.Id),
+                SoDangKyHocKyDoanhNghiep = _db.DangKyMons.Count(k => k.MaDot == d.Id
+                    && k.HocPhan != null && k.HocPhan.LoaiMon == LoaiHocPhan.HocKyDoanhNghiep),
+                SoDangKyThucTapTotNghiep = _db.DangKyMons.Count(k => k.MaDot == d.Id
+                    && k.HocPhan != null && k.HocPhan.LoaiMon == LoaiHocPhan.ThucTapTotNghiep),
                 NgayTao = d.NgayTao
             })
             .ToListAsync(cancellationToken);
@@ -84,7 +88,10 @@ public class DotOjtService : IDotOjtService
             .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
-        return Map(dot, await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken));
+        return Map(dot,
+            await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.HocKyDoanhNghiep, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.ThucTapTotNghiep, cancellationToken));
     }
 
     public async Task<DotOjtResponse> TaoAsync(TaoDotOjtRequest request, CancellationToken cancellationToken = default)
@@ -99,6 +106,10 @@ public class DotOjtService : IDotOjtService
         if (daCo)
             throw AppException.Conflict($"Đợt {hocKy} năm học {namHoc} đã tồn tại.");
 
+        // Mặc định sinh viên có 1 tháng kể từ ngày bắt đầu đợt để ứng tuyển;
+        // ngày chốt danh sách mặc định trùng hạn ứng tuyển.
+        var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
+
         var dot = new DotOjt
         {
             TenDot = request.TenDot.Trim(),
@@ -106,8 +117,8 @@ public class DotOjtService : IDotOjtService
             NamHoc = namHoc,
             NgayBatDau = request.NgayBatDau,
             NgayKetThuc = request.NgayKetThuc,
-            HanUngTuyen = request.HanUngTuyen,
-            NgayChotDanhSach = request.NgayChotDanhSach,
+            HanUngTuyen = hanUngTuyen,
+            NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen,
             NgayBatDauThucTap = request.NgayBatDauThucTap,
             NgayKetThucThucTap = request.NgayKetThucThucTap,
             NgayCongBoDiem = request.NgayCongBoDiem,
@@ -129,7 +140,7 @@ public class DotOjtService : IDotOjtService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
-        return Map(dot, 0);
+        return Map(dot, 0, 0, 0);
     }
 
     public async Task<DotOjtResponse> SuaAsync(string maDot, SuaDotOjtRequest request, CancellationToken cancellationToken = default)
@@ -151,13 +162,15 @@ public class DotOjtService : IDotOjtService
 
         var truoc = new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.NgayBatDau, dot.NgayKetThuc, dot.TrongSoDiemDoanhNghiep };
 
+        var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
+
         dot.TenDot = request.TenDot.Trim();
         dot.HocKy = hocKy;
         dot.NamHoc = namHoc;
         dot.NgayBatDau = request.NgayBatDau;
         dot.NgayKetThuc = request.NgayKetThuc;
-        dot.HanUngTuyen = request.HanUngTuyen;
-        dot.NgayChotDanhSach = request.NgayChotDanhSach;
+        dot.HanUngTuyen = hanUngTuyen;
+        dot.NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen;
         dot.NgayBatDauThucTap = request.NgayBatDauThucTap;
         dot.NgayKetThucThucTap = request.NgayKetThucThucTap;
         dot.NgayCongBoDiem = request.NgayCongBoDiem;
@@ -176,7 +189,10 @@ public class DotOjtService : IDotOjtService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
-        return Map(dot, await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken));
+        return Map(dot,
+            await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.HocKyDoanhNghiep, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.ThucTapTotNghiep, cancellationToken));
     }
 
     public async Task<DotOjtResponse> DoiTrangThaiAsync(string maDot, DoiTrangThaiDotRequest request, CancellationToken cancellationToken = default)
@@ -204,7 +220,10 @@ public class DotOjtService : IDotOjtService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
-        return Map(dot, await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken));
+        return Map(dot,
+            await _db.BaiTuyenDungs.CountAsync(b => b.MaDot == maDot, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.HocKyDoanhNghiep, cancellationToken),
+            await DemDangKyAsync(maDot, LoaiHocPhan.ThucTapTotNghiep, cancellationToken));
     }
 
     public async Task XoaAsync(string maDot, CancellationToken cancellationToken = default)
@@ -233,7 +252,7 @@ public class DotOjtService : IDotOjtService
             cancellationToken: cancellationToken);
     }
 
-    private static DotOjtResponse Map(DotOjt d, int soBai) => new()
+    private static DotOjtResponse Map(DotOjt d, int soBai, int soDangKyHkdn, int soDangKyTttn) => new()
     {
         MaDot = d.Id,
         TenDot = d.TenDot,
@@ -251,6 +270,12 @@ public class DotOjtService : IDotOjtService
         TrongSoGiangVien = d.TrongSoGiangVien,
         GhiChu = d.GhiChu,
         SoBaiTuyenDung = soBai,
+        SoDangKyHocKyDoanhNghiep = soDangKyHkdn,
+        SoDangKyThucTapTotNghiep = soDangKyTttn,
         NgayTao = d.NgayTao
     };
+
+    private async Task<int> DemDangKyAsync(string maDot, string loaiMon, CancellationToken cancellationToken)
+        => await _db.DangKyMons.AsNoTracking()
+            .CountAsync(d => d.MaDot == maDot && d.HocPhan != null && d.HocPhan.LoaiMon == loaiMon, cancellationToken);
 }

@@ -1,5 +1,6 @@
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
@@ -199,8 +200,10 @@ public class InternshipServiceTests
     // -------------------------------------------------------------------
     // Helper tạo service
     // -------------------------------------------------------------------
+    private static readonly IConfiguration CauHinh = new ConfigurationBuilder().Build();
+
     private static PhienOjtService TaoPhienService(BoiCanh c, ICurrentUser nguoiDung)
-        => new(c.Db, nguoiDung, new FakeAuditLogger());
+        => new(c.Db, nguoiDung, new FakeAuditLogger(), CauHinh);
 
     private static NhatKyTuanService TaoNhatKyService(BoiCanh c, ICurrentUser nguoiDung)
         => new(c.Db, nguoiDung, new FakeAuditLogger(), new FakeThongBaoNotifier());
@@ -358,6 +361,268 @@ public class InternshipServiceTests
 
         Assert.False(kq.IsValid);
         Assert.Contains(kq.Errors, e => e.PropertyName == "ngayKetThuc");
+    }
+
+    // ===================================================================
+    // P3.1 — Import phiên thực tập từ Excel (mẫu QĐ HKDN)
+    // ===================================================================
+
+    private static ImportPhienOjtRequest ImportRequest(BoiCanh c, params DongImportPhienOjt[] dong)
+        => new()
+        {
+            MaDot = c.MaDot,
+            TenFile = "qd-hkdn.xlsx",
+            DanhSach = dong.ToList()
+        };
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_TaoTaiKhoanVaDoanhNghiepConThieu()
+    {
+        var c = await ChuanBiAsync();
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c,
+            new DongImportPhienOjt
+            {
+                Dong = 2,
+                Sheet = "Phan cong",
+                HoTenSinhVien = "Sinh viên test",
+                MaSoSinhVien = "SV0001",
+                TenDonVi = "Công ty Liên kết",
+                ThoiGianThucTap = "13/10/2026-12/01/2027",
+                GiangVienHuongDan = "GV0001"
+            },
+            new DongImportPhienOjt
+            {
+                Dong = 3,
+                Sheet = "Phan cong",
+                HoTenSinhVien = "Sinh viên mới",
+                MaSoSinhVien = "SV9999",
+                TenDonVi = "Công ty Mới ABC",
+                DiaChi = "1 Đường ABC, Đà Nẵng",
+                GiangVienHuongDan = "Giảng viên test"
+            }));
+
+        Assert.Equal(2, kq.ThanhCong);
+        Assert.Equal(0, kq.ThatBai);
+        Assert.Equal(1, kq.TaiKhoanMoi);
+        Assert.Equal(1, kq.DoanhNghiepMoi);
+        Assert.Empty(kq.Loi);
+
+        var nguoiDungMoi = await c.Db.NguoiDungs.SingleAsync(n => n.Email == "sv9999@sv.ute.udn.vn");
+        Assert.Equal("Sinh viên mới", nguoiDungMoi.HoTen);
+        Assert.Equal(VaiTro.SinhVien, nguoiDungMoi.VaiTro);
+        Assert.False(nguoiDungMoi.PhaiDoiMatKhau);
+        Assert.True(BCrypt.Net.BCrypt.Verify("Abc123456@", nguoiDungMoi.MatKhauHash));
+
+        var doanhNghiepMoi = await c.Db.DoanhNghieps.SingleAsync(d => d.TenDoanhNghiep == "Công ty Mới ABC");
+        Assert.StartsWith("TAM", doanhNghiepMoi.MaSoThue);
+        Assert.Equal(15, doanhNghiepMoi.MaSoThue.Length);
+        Assert.Equal("1 Đường ABC, Đà Nẵng", doanhNghiepMoi.DiaChiTruSo);
+
+        var sinhVienMoi = await c.Db.SinhViens.SingleAsync(s => s.MaNguoiDung == nguoiDungMoi.Id);
+        Assert.Equal("SV9999", sinhVienMoi.MaSoSinhVien);
+
+        var phienMoi = await c.Db.PhienOjts.SingleAsync(p => p.MaSinhVien == sinhVienMoi.Id);
+        Assert.Equal(doanhNghiepMoi.Id, phienMoi.MaDoanhNghiep);
+        Assert.Equal(c.MaGiangVien, phienMoi.MaGiangVien);
+        Assert.Equal(new DateOnly(2026, 9, 5), phienMoi.NgayBatDau);
+        Assert.Equal(new DateOnly(2026, 12, 20), phienMoi.NgayKetThuc);
+
+        var phienCu = await c.Db.PhienOjts.SingleAsync(p => p.MaSinhVien == c.MaSinhVien);
+        Assert.Equal(new DateOnly(2026, 10, 13), phienCu.NgayBatDau);
+        Assert.Equal(new DateOnly(2027, 1, 12), phienCu.NgayKetThuc);
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_BoQuaSinhVienDaCoPhien()
+    {
+        var c = await ChuanBiAsync();
+        await TaoPhienAsync(c);
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c, new DongImportPhienOjt
+        {
+            Dong = 2,
+            Sheet = "Phan cong",
+            HoTenSinhVien = "Sinh viên test",
+            MaSoSinhVien = "SV0001",
+            TenDonVi = "Công ty Liên kết",
+            GiangVienHuongDan = "GV0001"
+        }));
+
+        Assert.Equal(0, kq.ThanhCong);
+        Assert.Equal(1, kq.BoQua);
+        Assert.Single(kq.DaBoQua);
+        Assert.Contains("đã có phiên thực tập", kq.DaBoQua[0]);
+        Assert.Equal(1, await c.Db.PhienOjts.CountAsync());
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_DongLoiKhongChanDongKhac()
+    {
+        var c = await ChuanBiAsync();
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c,
+            new DongImportPhienOjt
+            {
+                Dong = 2,
+                Sheet = "Phan cong",
+                HoTenSinhVien = "Thiếu mã sinh viên",
+                TenDonVi = "Công ty Liên kết"
+            },
+            new DongImportPhienOjt
+            {
+                Dong = 3,
+                Sheet = "Phan cong",
+                HoTenSinhVien = "Sinh viên mới",
+                MaSoSinhVien = "SV9999",
+                TenDonVi = "Công ty Liên kết",
+                GiangVienHuongDan = "GV0001"
+            }));
+
+        Assert.Equal(1, kq.ThanhCong);
+        Assert.Equal(1, kq.ThatBai);
+        Assert.Contains(kq.Loi, loi => loi.StartsWith("Dòng 2 (sheet Phan cong):") && loi.Contains("Mã số sinh viên"));
+        Assert.Equal(1, await c.Db.PhienOjts.CountAsync());
+        Assert.NotNull(await c.Db.NguoiDungs.SingleOrDefaultAsync(n => n.Email == "sv9999@sv.ute.udn.vn"));
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_GiangVienVuotGioiHan_BaoLoiDong()
+    {
+        var c = await ChuanBiAsync();
+        c.GiangVien.SoSinhVienToiDa = 1;
+        await c.Db.SaveChangesAsync();
+        await TaoPhienAsync(c);
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c, new DongImportPhienOjt
+        {
+            Dong = 2,
+            HoTenSinhVien = "Sinh viên khác",
+            MaSoSinhVien = "SV0002",
+            TenDonVi = "Công ty Liên kết",
+            GiangVienHuongDan = "GV0001"
+        }));
+
+        Assert.Equal(0, kq.ThanhCong);
+        Assert.Equal(1, kq.ThatBai);
+        Assert.Contains(kq.Loi, loi => loi.Contains("1/1"));
+        Assert.Equal(1, await c.Db.PhienOjts.CountAsync());
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_DungDoanhNghiepMacDinhKhiBoTrongDonVi()
+    {
+        var c = await ChuanBiAsync();
+
+        var request = ImportRequest(c, new DongImportPhienOjt
+        {
+            Dong = 2,
+            HoTenSinhVien = "Sinh viên mới",
+            MaSoSinhVien = "SV9999",
+            GiangVienHuongDan = "GV0001"
+        });
+        request.MaDoanhNghiepMacDinh = MaDoanhNghiep;
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(request);
+
+        Assert.Equal(1, kq.ThanhCong);
+        var sinhVienMoi = await c.Db.SinhViens.SingleAsync(s => s.MaSoSinhVien == "SV9999");
+        var phien = await c.Db.PhienOjts.SingleAsync(p => p.MaSinhVien == sinhVienMoi.Id);
+        Assert.Equal(MaDoanhNghiep, phien.MaDoanhNghiep);
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_TaoHoSoMentorKhongCapMatKhau()
+    {
+        var c = await ChuanBiAsync();
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c,
+            new DongImportPhienOjt
+            {
+                Dong = 2,
+                HoTenSinhVien = "Sinh viên test",
+                MaSoSinhVien = "SV0001",
+                TenDonVi = "Công ty Liên kết",
+                TenNhanVienHuongDan = "Mentor mới",
+                EmailNhanVienHuongDan = "mentor.moi@congty.vn",
+                SoDienThoaiNhanVienHuongDan = "0905123456",
+                GiangVienHuongDan = "GV0001"
+            },
+            new DongImportPhienOjt
+            {
+                Dong = 3,
+                HoTenSinhVien = "Sinh viên khác",
+                MaSoSinhVien = "SV0002",
+                TenDonVi = "Công ty Liên kết",
+                EmailNhanVienHuongDan = "mentor.moi@congty.vn",
+                GiangVienHuongDan = "GV0001"
+            }));
+
+        Assert.Equal(2, kq.ThanhCong);
+        Assert.Equal(1, kq.NhanVienMoi);
+        Assert.Empty(kq.Loi);
+
+        var nguoiDungMentor = await c.Db.NguoiDungs.SingleAsync(n => n.Email == "mentor.moi@congty.vn");
+        Assert.Equal("Mentor mới", nguoiDungMentor.HoTen);
+        Assert.Equal(VaiTro.NhanVienDN, nguoiDungMentor.VaiTro);
+        Assert.Equal("0905123456", nguoiDungMentor.SoDienThoai);
+        // Mentor chỉ là hồ sơ hướng dẫn: không có mật khẩu nên không đăng nhập được.
+        Assert.Null(nguoiDungMentor.MatKhauHash);
+
+        var nhanVien = await c.Db.NhanVienDns.SingleAsync(n => n.MaNguoiDung == nguoiDungMentor.Id);
+        Assert.Equal(MaDoanhNghiep, nhanVien.MaDoanhNghiep);
+        Assert.Equal(VaiTroNoiBo.Mentor, nhanVien.VaiTroNoiBo);
+
+        var phiens = await c.Db.PhienOjts.ToListAsync();
+        Assert.Equal(2, phiens.Count);
+        Assert.All(phiens, p => Assert.Equal(nhanVien.Id, p.MaNhanVien));
+    }
+
+    [Fact]
+    public async Task P31_ImportPhienOjt_ChiNhanSinhVienDaDangKy()
+    {
+        var c = await ChuanBiAsync();
+
+        var hocPhan = new HocPhan
+        {
+            TenHocPhan = "Thực tập tốt nghiệp",
+            LoaiMon = LoaiHocPhan.ThucTapTotNghiep
+        };
+        c.Db.HocPhans.Add(hocPhan);
+        c.Db.DangKyMons.Add(new DangKyMon
+        {
+            MaSinhVien = c.MaSinhVien,
+            MaHocPhan = hocPhan.Id,
+            MaDot = c.MaDot,
+            TrangThai = TrangThaiDangKyMon.DaDangKy
+        });
+        await c.Db.SaveChangesAsync();
+
+        var request = ImportRequest(c,
+            new DongImportPhienOjt
+            {
+                Dong = 2,
+                HoTenSinhVien = "Sinh viên test",
+                MaSoSinhVien = "SV0001",
+                TenDonVi = "Công ty Liên kết",
+                GiangVienHuongDan = "GV0001"
+            },
+            new DongImportPhienOjt
+            {
+                Dong = 3,
+                HoTenSinhVien = "Sinh viên khác",
+                MaSoSinhVien = "SV0002",
+                TenDonVi = "Công ty Liên kết",
+                GiangVienHuongDan = "GV0001"
+            });
+        request.ChiNhanSinhVienDaDangKy = true;
+
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(request);
+
+        Assert.Equal(1, kq.ThanhCong);
+        Assert.Equal(1, kq.ThatBai);
+        Assert.Contains(kq.Loi, loi => loi.Contains("SV0002") && loi.Contains("chưa đăng ký học phần"));
+        Assert.Equal(1, await c.Db.PhienOjts.CountAsync());
     }
 
     // ===================================================================

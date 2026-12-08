@@ -1,0 +1,464 @@
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Ojt.Application.Audit;
+using Ojt.Application.Common;
+using Ojt.Application.Recruitment;
+using Ojt.Application.Recruitment.Dtos;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Audit;
+
+namespace Ojt.Infrastructure.Recruitment;
+
+/// <summary>
+/// Đăng ký học phần theo đợt (P2.7). Giáo vụ import danh sách sinh viên đăng ký
+/// Học kỳ doanh nghiệp / Thực tập tốt nghiệp; sinh viên chưa có tài khoản được
+/// tạo tự động theo cùng quy tắc với import phiên thực tập.
+/// </summary>
+public class DangKyMonService : IDangKyMonService
+{
+    private readonly IAppDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditLogger _audit;
+    private readonly IConfiguration _configuration;
+
+    public DangKyMonService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IConfiguration configuration)
+    {
+        _db = db;
+        _currentUser = currentUser;
+        _audit = audit;
+        _configuration = configuration;
+    }
+
+    public async Task<List<HocPhanResponse>> DanhSachHocPhanAsync(string? loaiMon, CancellationToken cancellationToken = default)
+    {
+        var q = _db.HocPhans.AsNoTracking().AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(loaiMon))
+        {
+            if (!LoaiHocPhan.HopLe(loaiMon))
+                throw new AppException(
+                    "Loại học phần không hợp lệ.",
+                    422,
+                    new Dictionary<string, string[]> { ["loaiMon"] = new[] { "Chỉ nhận HocKyDoanhNghiep hoặc ThucTapTotNghiep." } });
+
+            q = q.Where(h => h.LoaiMon == loaiMon);
+        }
+
+        return await q
+            .OrderBy(h => h.LoaiMon)
+            .ThenBy(h => h.TenHocPhan)
+            .Select(h => new HocPhanResponse
+            {
+                MaHocPhan = h.Id,
+                TenHocPhan = h.TenHocPhan,
+                LoaiMon = h.LoaiMon,
+                HocKy = h.HocKy,
+                NamHoc = h.NamHoc,
+                SoTinChi = h.SoTinChi,
+                MoTa = h.MoTa,
+                SoSinhVienDangKy = _db.DangKyMons.Count(d => d.MaHocPhan == h.Id)
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<PagedResult<DangKyMonResponse>> DanhSachAsync(string maDot, DangKyMonQuery query, CancellationToken cancellationToken = default)
+    {
+        if (!VaiTro.DuocXemToanBo(_currentUser.CacVaiTro))
+            throw AppException.Forbidden("Bạn không có quyền xem danh sách đăng ký môn của đợt.");
+
+        var dot = await _db.DotOjts.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize < 1 ? 50 : Math.Min(query.PageSize, 200);
+
+        var q = _db.DangKyMons.AsNoTracking().Where(d => d.MaDot == maDot);
+
+        if (!string.IsNullOrWhiteSpace(query.MaHocPhan))
+            q = q.Where(d => d.MaHocPhan == query.MaHocPhan);
+
+        if (!string.IsNullOrWhiteSpace(query.LoaiMon))
+            q = q.Where(d => d.HocPhan != null && d.HocPhan.LoaiMon == query.LoaiMon);
+
+        if (!string.IsNullOrWhiteSpace(query.TrangThai))
+            q = q.Where(d => d.TrangThai == query.TrangThai);
+
+        if (!string.IsNullOrWhiteSpace(query.TuKhoa))
+        {
+            var tk = query.TuKhoa.Trim().ToLower();
+            q = q.Where(d => d.SinhVien != null
+                             && (d.SinhVien.MaSoSinhVien.ToLower().Contains(tk)
+                                 || d.SinhVien.NguoiDung.HoTen.ToLower().Contains(tk)
+                                 || (d.SinhVien.Lop != null && d.SinhVien.Lop.ToLower().Contains(tk))));
+        }
+
+        var total = await q.CountAsync(cancellationToken);
+
+        var items = await q
+            .OrderBy(d => d.SinhVien!.MaSoSinhVien)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(d => new DangKyMonResponse
+            {
+                MaDangKy = d.Id,
+                MaDot = d.MaDot,
+                TenDot = dot.TenDot,
+                MaSinhVien = d.MaSinhVien,
+                MaSoSinhVien = d.SinhVien != null ? d.SinhVien.MaSoSinhVien : string.Empty,
+                HoTen = d.SinhVien != null ? d.SinhVien.NguoiDung.HoTen : string.Empty,
+                Email = d.SinhVien != null ? d.SinhVien.NguoiDung.Email : null,
+                Lop = d.SinhVien != null ? d.SinhVien.Lop : null,
+                Khoa = d.SinhVien != null ? d.SinhVien.Khoa : null,
+                NganhHoc = d.SinhVien != null ? d.SinhVien.NganhHoc : null,
+                HeDaoTao = d.SinhVien != null ? d.SinhVien.HeDaoTao : null,
+                MaHocPhan = d.MaHocPhan,
+                TenHocPhan = d.HocPhan != null ? d.HocPhan.TenHocPhan : string.Empty,
+                LoaiMon = d.HocPhan != null ? d.HocPhan.LoaiMon : string.Empty,
+                TrangThai = d.TrangThai,
+                NgayDangKy = d.NgayTao
+            })
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<DangKyMonResponse>
+        {
+            Items = items,
+            Page = page,
+            PageSize = pageSize,
+            TotalItems = total
+        };
+    }
+
+    /// <summary>
+    /// Import danh sách sinh viên đăng ký một học phần trong đợt. Mỗi dòng độc lập:
+    /// dòng lỗi được báo lại, dòng hợp lệ vẫn được ghi; sinh viên chưa có tài khoản
+    /// được tạo tự động nếu bật tùy chọn.
+    /// </summary>
+    public async Task<ImportDangKyMonResponse> ImportAsync(string maDot, ImportDangKyMonRequest request, CancellationToken cancellationToken = default)
+    {
+        var dot = await _db.DotOjts.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        if (dot.TrangThai is TrangThaiDotOjt.DaKetThuc or TrangThaiDotOjt.DaKhoa)
+            throw AppException.Conflict("Đợt thực tập đã kết thúc, không thể import đăng ký môn.");
+
+        var hocPhan = await _db.HocPhans.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.Id == request.MaHocPhan, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy học phần.");
+
+        var ketQua = new ImportDangKyMonResponse
+        {
+            MaHocPhan = hocPhan.Id,
+            TenHocPhan = hocPhan.TenHocPhan,
+            LoaiMon = hocPhan.LoaiMon,
+            TongSoDong = request.DanhSach.Count
+        };
+
+        // Nạp trước dữ liệu tham chiếu để tránh nhiều truy vấn cho mỗi dòng.
+        // Ưu tiên bản ghi đang hoạt động; bản ghi xoá mềm được giữ để báo lỗi rõ ràng.
+        var sinhViens = new Dictionary<string, SinhVien>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sv in await _db.SinhViens.IgnoreQueryFilters()
+                     .Include(s => s.NguoiDung)
+                     .OrderBy(s => s.DaXoa)
+                     .ToListAsync(cancellationToken))
+        {
+            sinhViens.TryAdd(sv.MaSoSinhVien.Trim(), sv);
+        }
+
+        var emailsDaCo = new HashSet<string>(
+            await _db.NguoiDungs.AsNoTracking().Select(n => n.Email).ToListAsync(cancellationToken),
+            StringComparer.OrdinalIgnoreCase);
+
+        // UNIQUE (ma_sinh_vien, ma_dot) là partial → nạp cả bản ghi xoá mềm để phục hồi.
+        var dangKyTheoSinhVien = new Dictionary<string, DangKyMon>(StringComparer.Ordinal);
+        foreach (var dk in await _db.DangKyMons.IgnoreQueryFilters()
+                     .Where(d => d.MaDot == dot.Id)
+                     .OrderBy(d => d.DaXoa)
+                     .ToListAsync(cancellationToken))
+        {
+            dangKyTheoSinhVien.TryAdd(dk.MaSinhVien, dk);
+        }
+
+        var maGiaoVuCap = await LayMaGiaoVuCapAsync(cancellationToken);
+        var matKhauHash = BCrypt.Net.BCrypt.HashPassword(
+            _configuration["Auth:DefaultPassword"] ?? "Abc123456@");
+
+        var tenFile = string.IsNullOrWhiteSpace(request.TenFile) ? "api-import" : request.TenFile.Trim();
+        if (tenFile.Length > 255) tenFile = tenFile[..255];
+
+        for (var i = 0; i < request.DanhSach.Count; i++)
+        {
+            var dong = request.DanhSach[i];
+            var soDong = dong.Dong > 0 ? dong.Dong : i + 1;
+            var tenSheet = string.IsNullOrWhiteSpace(dong.Sheet) ? null : dong.Sheet.Trim();
+            var nhanDong = tenSheet is null ? $"Dòng {soDong}" : $"Dòng {soDong} (sheet {tenSheet})";
+
+            try
+            {
+                var mssv = (dong.MaSoSinhVien ?? string.Empty).Trim();
+                var hoTen = (dong.HoTen ?? string.Empty).Trim();
+                var lop = string.IsNullOrWhiteSpace(dong.Lop) ? null : dong.Lop.Trim();
+                var khoa = string.IsNullOrWhiteSpace(dong.Khoa) ? null : dong.Khoa.Trim();
+                var nganhHoc = string.IsNullOrWhiteSpace(dong.NganhHoc) ? null : dong.NganhHoc.Trim();
+                var heDaoTao = string.IsNullOrWhiteSpace(dong.HeDaoTao) ? null : dong.HeDaoTao.Trim();
+
+                if (string.IsNullOrWhiteSpace(mssv))
+                    throw new InvalidOperationException("Mã số sinh viên không được để trống.");
+                if (mssv.Length > 15)
+                    throw new InvalidOperationException("Mã số sinh viên tối đa 15 ký tự.");
+                if (hoTen.Length > 100)
+                    throw new InvalidOperationException("Họ tên sinh viên tối đa 100 ký tự.");
+
+                // ---- Sinh viên: dùng lại tài khoản cũ hoặc tạo mới ----
+                sinhViens.TryGetValue(mssv, out var sinhVien);
+                var taoTaiKhoan = sinhVien is null;
+                NguoiDung? nguoiDungMoi = null;
+
+                if (sinhVien is null)
+                {
+                    if (!request.TaoTaiKhoanThieu)
+                        throw new InvalidOperationException(
+                            $"Không tìm thấy sinh viên {mssv} và đã tắt tự tạo tài khoản.");
+
+                    if (string.IsNullOrWhiteSpace(hoTen))
+                        throw new InvalidOperationException(
+                            $"Sinh viên {mssv} chưa có tài khoản — cần họ tên trong file để tạo tài khoản.");
+
+                    if (!Regex.IsMatch(mssv, "^[A-Za-z0-9._-]+$"))
+                        throw new InvalidOperationException(
+                            $"Mã số sinh viên {mssv} có ký tự không hợp lệ nên không thể sinh email.");
+
+                    var email = $"{mssv.ToLowerInvariant()}@sv.ute.udn.vn";
+                    if (email.Length > 150)
+                        throw new InvalidOperationException("Email sinh viên vượt quá 150 ký tự.");
+                    if (emailsDaCo.Contains(email))
+                        throw new InvalidOperationException($"Email {email} đã được tài khoản khác sử dụng.");
+
+                    nguoiDungMoi = new NguoiDung
+                    {
+                        HoTen = hoTen,
+                        Email = email,
+                        VaiTro = VaiTro.SinhVien,
+                        MatKhauHash = matKhauHash,
+                        PhaiDoiMatKhau = false,
+                        TrangThai = TrangThaiNguoiDung.HoatDong,
+                        MaGiaoVuCap = maGiaoVuCap,
+                        NgayCapTaiKhoan = DateOnly.FromDateTime(DateTime.UtcNow)
+                    };
+
+                    sinhVien = new SinhVien
+                    {
+                        MaNguoiDung = nguoiDungMoi.Id,
+                        MaSoSinhVien = mssv,
+                        Lop = lop,
+                        Khoa = khoa,
+                        NganhHoc = nganhHoc,
+                        HeDaoTao = heDaoTao,
+                        NguoiDung = nguoiDungMoi
+                    };
+                }
+                else if (sinhVien.DaXoa)
+                {
+                    throw new InvalidOperationException(
+                        $"Hồ sơ sinh viên {mssv} đã bị xoá. Khôi phục hồ sơ trước khi import.");
+                }
+                else if (sinhVien.NguoiDung is null || sinhVien.NguoiDung.DaXoa)
+                {
+                    throw new InvalidOperationException(
+                        $"Tài khoản của sinh viên {mssv} đã bị xoá. Khôi phục tài khoản trước khi import.");
+                }
+
+                // ---- Đăng ký đã tồn tại: bỏ qua nếu cùng học phần, phục hồi nếu đã xoá mềm ----
+                dangKyTheoSinhVien.TryGetValue(sinhVien.Id, out var dangKyCu);
+                if (dangKyCu is not null && !dangKyCu.DaXoa)
+                {
+                    if (dangKyCu.MaHocPhan == hocPhan.Id)
+                    {
+                        ketQua.BoQua++;
+                        ketQua.DaBoQua.Add(
+                            $"{nhanDong}: {mssv} đã đăng ký {hocPhan.TenHocPhan} trong đợt — giữ nguyên.");
+                        continue;
+                    }
+
+                    throw new InvalidOperationException(
+                        $"Sinh viên {mssv} đã đăng ký học phần khác trong đợt này. Xoá đăng ký cũ trước khi import.");
+                }
+
+                // ---- Ghi dữ liệu ----
+                if (nguoiDungMoi is not null)
+                {
+                    _db.NguoiDungs.Add(nguoiDungMoi);
+                    _db.SinhViens.Add(sinhVien);
+                    _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
+                        HanhDong.Them, TenBang.NguoiDung, nguoiDungMoi.Id,
+                        moTa: "Cấp tài khoản SinhVien (import đăng ký môn)",
+                        giaTriMoi: new { nguoiDungMoi.Email, nguoiDungMoi.HoTen, nguoiDungMoi.VaiTro },
+                        maNguoiDung: _currentUser.MaNguoiDung,
+                        ip: _currentUser.IpAddress));
+                }
+
+                DangKyMon dangKy;
+                var hanhDong = HanhDong.Them;
+
+                if (dangKyCu is not null)
+                {
+                    // Phục hồi bản ghi xoá mềm thay vì insert mới (partial UNIQUE).
+                    dangKy = dangKyCu;
+                    dangKy.DaXoa = false;
+                    dangKy.NgaySua = DateTime.UtcNow;
+                    dangKy.MaHocPhan = hocPhan.Id;
+                    dangKy.TrangThai = TrangThaiDangKyMon.DaDangKy;
+                    hanhDong = HanhDong.Sua;
+                }
+                else
+                {
+                    dangKy = new DangKyMon
+                    {
+                        MaDot = dot.Id,
+                        MaSinhVien = sinhVien.Id,
+                        MaHocPhan = hocPhan.Id,
+                        TrangThai = TrangThaiDangKyMon.DaDangKy
+                    };
+                    _db.DangKyMons.Add(dangKy);
+                }
+
+                _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
+                    hanhDong, TenBang.DangKyMon, dangKy.Id,
+                    moTa: "Import đăng ký môn từ Excel",
+                    giaTriMoi: new
+                    {
+                        dangKy.MaDot,
+                        dangKy.MaSinhVien,
+                        dangKy.MaHocPhan,
+                        hocPhan.LoaiMon,
+                        dangKy.TrangThai
+                    },
+                    maNguoiDung: _currentUser.MaNguoiDung,
+                    ip: _currentUser.IpAddress));
+
+                await _db.SaveChangesAsync(cancellationToken);
+
+                // Chỉ cập nhật bộ nhớ đệm sau khi ghi thành công.
+                if (taoTaiKhoan)
+                {
+                    sinhViens[mssv] = sinhVien;
+                    emailsDaCo.Add(nguoiDungMoi!.Email);
+                    ketQua.TaiKhoanMoi++;
+                }
+
+                dangKyTheoSinhVien[sinhVien.Id] = dangKy;
+                ketQua.ThanhCong++;
+            }
+            catch (Exception ex)
+            {
+                // Bỏ entity "Added" của dòng lỗi để không ghi nhầm sang dòng sau.
+                foreach (var entry in _db.ChangeTracker.Entries()
+                             .Where(e => e.State == EntityState.Added)
+                             .ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+
+                ketQua.ThatBai++;
+                ketQua.Loi.Add($"{nhanDong}: {ex.Message}");
+            }
+        }
+
+        var lanImport = new LanImport
+        {
+            TenFile = tenFile,
+            LoaiDuLieu = "dang_ky_mon",
+            TongSoDong = ketQua.TongSoDong,
+            ThanhCong = ketQua.ThanhCong,
+            ThatBai = ketQua.ThatBai,
+            NguoiThucHien = _currentUser.MaNguoiDung,
+            NgayThucHien = DateTime.UtcNow
+        };
+
+        _db.LanImports.Add(lanImport);
+        _db.NhatKyHeThongs.Add(AuditLogger.TaoBanGhi(
+            HanhDong.Them, TenBang.LanImport, lanImport.Id,
+            moTa: $"Import đăng ký môn {hocPhan.TenHocPhan} từ file {tenFile}",
+            giaTriMoi: new
+            {
+                lanImport.TenFile,
+                hocPhan.Id,
+                hocPhan.LoaiMon,
+                ketQua.TongSoDong,
+                ketQua.ThanhCong,
+                ketQua.ThatBai,
+                ketQua.BoQua,
+                ketQua.TaiKhoanMoi
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress));
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        ketQua.MaLanImport = lanImport.Id;
+        return ketQua;
+    }
+
+    public async Task XoaAsync(string maDot, string maDangKy, CancellationToken cancellationToken = default)
+    {
+        var dangKy = await _db.DangKyMons
+            .FirstOrDefaultAsync(d => d.Id == maDangKy && d.MaDot == maDot, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đăng ký môn.");
+
+        dangKy.DaXoa = true;
+        dangKy.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Xoa, TenBang.DangKyMon, dangKy.Id,
+            moTa: "Xoá đăng ký môn của sinh viên",
+            giaTriCu: new { dangKy.MaDot, dangKy.MaSinhVien, dangKy.MaHocPhan, dangKy.TrangThai },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
+    public async Task<List<DangKyCuaToiResponse>> CuaToiAsync(CancellationToken cancellationToken = default)
+    {
+        var maSinhVien = _currentUser.MaSinhVien;
+        if (string.IsNullOrWhiteSpace(maSinhVien))
+            throw AppException.Forbidden("Chỉ sinh viên mới xem được đăng ký môn của mình.");
+
+        return await _db.DangKyMons.AsNoTracking()
+            .Where(d => d.MaSinhVien == maSinhVien)
+            .OrderByDescending(d => d.NgayTao)
+            .Select(d => new DangKyCuaToiResponse
+            {
+                MaDangKy = d.Id,
+                MaDot = d.MaDot,
+                TenDot = d.DotOjt != null ? d.DotOjt.TenDot : string.Empty,
+                HocKy = d.DotOjt != null ? d.DotOjt.HocKy : string.Empty,
+                NamHoc = d.DotOjt != null ? d.DotOjt.NamHoc : string.Empty,
+                MaHocPhan = d.MaHocPhan,
+                TenHocPhan = d.HocPhan != null ? d.HocPhan.TenHocPhan : string.Empty,
+                LoaiMon = d.HocPhan != null ? d.HocPhan.LoaiMon : string.Empty,
+                SoTinChi = d.HocPhan != null ? d.HocPhan.SoTinChi : null,
+                TrangThai = d.TrangThai,
+                NgayDangKy = d.NgayTao
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task<string?> LayMaGiaoVuCapAsync(CancellationToken cancellationToken)
+    {
+        if (_currentUser.VaiTro != VaiTro.GiaoVu) return null;
+
+        return await _db.GiaoVus.AsNoTracking()
+            .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
+            .Select(g => g.Id)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+}

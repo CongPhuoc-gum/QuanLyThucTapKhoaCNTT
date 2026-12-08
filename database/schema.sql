@@ -523,17 +523,28 @@ CREATE TABLE to_trinh_doanh_nghiep_ngoai (
 CREATE TABLE hoc_phan (
     ma_hoc_phan CHAR(36) PRIMARY KEY,
     ten_hoc_phan VARCHAR(150) NOT NULL,
+    -- HocKyDoanhNghiep / ThucTapTotNghiep: hai loại học phần sinh viên đăng ký theo đợt.
+    loai_mon VARCHAR(20) NOT NULL DEFAULT 'HocKyDoanhNghiep'
+        CHECK (loai_mon IN ('HocKyDoanhNghiep','ThucTapTotNghiep')),
+    hoc_ky VARCHAR(10),
+    nam_hoc VARCHAR(10),
+    so_tin_chi SMALLINT CHECK (so_tin_chi BETWEEN 1 AND 20),
     mo_ta VARCHAR(500),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- Đăng ký học phần theo đợt: giáo vụ import danh sách sinh viên đăng ký HKDN/TTTN.
 CREATE TABLE dang_ky_mon (
     ma_dang_ky CHAR(36) PRIMARY KEY,
     ma_sinh_vien CHAR(36) NOT NULL,
     ma_hoc_phan CHAR(36) NOT NULL,
-    ngay_dang_ky TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ma_dot CHAR(36) NOT NULL,
+    trang_thai VARCHAR(20) NOT NULL DEFAULT 'DaDangKy'
+        CHECK (trang_thai IN ('DaDangKy','DaHuy')),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
@@ -707,6 +718,7 @@ ALTER TABLE to_trinh_doanh_nghiep_ngoai ADD CONSTRAINT fk_to_trinh_ma_doanh_nghi
 -- dang_ky_mon
 ALTER TABLE dang_ky_mon ADD CONSTRAINT fk_dang_ky_mon_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
 ALTER TABLE dang_ky_mon ADD CONSTRAINT fk_dang_ky_mon_ma_hoc_phan FOREIGN KEY (ma_hoc_phan) REFERENCES hoc_phan(ma_hoc_phan);
+ALTER TABLE dang_ky_mon ADD CONSTRAINT fk_dang_ky_mon_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot);
 
 -- thong_bao
 ALTER TABLE thong_bao ADD CONSTRAINT fk_thong_bao_ma_nguoi_dung FOREIGN KEY (ma_nguoi_dung) REFERENCES nguoi_dung(ma_nguoi_dung) ON DELETE CASCADE;
@@ -782,6 +794,13 @@ CREATE INDEX idx_bai_nop_phien ON bai_nop(ma_phien) WHERE da_xoa = FALSE;
 
 CREATE INDEX idx_diem_tong_ket_dot ON diem_tong_ket(ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_diem_tong_ket_sv ON diem_tong_ket(ma_sinh_vien) WHERE da_xoa = FALSE;
+
+-- Học phần & đăng ký môn theo đợt
+CREATE UNIQUE INDEX ux_hoc_phan_ten_loai ON hoc_phan(ten_hoc_phan, loai_mon, hoc_ky, nam_hoc)
+    WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_dang_ky_mon_sv_dot ON dang_ky_mon(ma_sinh_vien, ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_dang_ky_mon_dot ON dang_ky_mon(ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_dang_ky_mon_hoc_phan ON dang_ky_mon(ma_hoc_phan) WHERE da_xoa = FALSE;
 
 CREATE INDEX idx_thong_bao_nguoi_dung ON thong_bao(ma_nguoi_dung) WHERE da_xoa = FALSE;
 CREATE INDEX idx_nhat_ky_he_thong_ngay ON nhat_ky_he_thong(ngay_tao);

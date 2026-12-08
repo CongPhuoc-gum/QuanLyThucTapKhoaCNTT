@@ -79,6 +79,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/dot-ojt', label: 'Đợt thực tập', icon: <CalendarOutlined />, roles: [] },
       {
+        path: '/dang-ky-cua-toi',
+        label: 'Học phần đã đăng ký',
+        icon: <BookOutlined />,
+        roles: [R.SinhVien],
+      },
+      {
         path: '/bang-tin',
         label: 'Bảng tin thực tập',
         icon: <ReadOutlined />,

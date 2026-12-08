@@ -27,6 +27,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<YeuCauNgoaiNgu> YeuCauNgoaiNgus => Set<YeuCauNgoaiNgu>();
     public DbSet<HoSoUngTuyen> HoSoUngTuyens => Set<HoSoUngTuyen>();
     public DbSet<HoSoCaNhan> HoSoCaNhans => Set<HoSoCaNhan>();
+    public DbSet<HocPhan> HocPhans => Set<HocPhan>();
+    public DbSet<DangKyMon> DangKyMons => Set<DangKyMon>();
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
     public DbSet<PhienOjt> PhienOjts => Set<PhienOjt>();
@@ -255,6 +257,48 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");
 
             e.HasIndex(x => new { x.HocKy, x.NamHoc }).IsUnique();
+        });
+
+        b.Entity<HocPhan>(e =>
+        {
+            e.ToTable("hoc_phan");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_hoc_phan").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.TenHocPhan).HasColumnName("ten_hoc_phan").HasMaxLength(150).IsRequired();
+            e.Property(x => x.LoaiMon).HasColumnName("loai_mon").HasMaxLength(20).IsRequired();
+            e.Property(x => x.HocKy).HasColumnName("hoc_ky").HasMaxLength(10);
+            e.Property(x => x.NamHoc).HasColumnName("nam_hoc").HasMaxLength(10);
+            e.Property(x => x.SoTinChi).HasColumnName("so_tin_chi");
+            e.Property(x => x.MoTa).HasColumnName("mo_ta").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+        });
+
+        b.Entity<DangKyMon>(e =>
+        {
+            e.ToTable("dang_ky_mon");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_dang_ky").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaSinhVien).HasColumnName("ma_sinh_vien").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaHocPhan).HasColumnName("ma_hoc_phan").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            // Mỗi sinh viên chỉ đăng ký một học phần trong một đợt.
+            e.HasIndex(x => new { x.MaSinhVien, x.MaDot }).IsUnique().HasFilter("da_xoa = FALSE");
+            e.HasIndex(x => x.MaDot);
+            e.HasIndex(x => x.MaHocPhan);
+
+            e.HasOne(x => x.SinhVien).WithMany()
+                .HasForeignKey(x => x.MaSinhVien).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.HocPhan).WithMany()
+                .HasForeignKey(x => x.MaHocPhan);
+            e.HasOne(x => x.DotOjt).WithMany()
+                .HasForeignKey(x => x.MaDot).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<DanhMucKyNang>(e =>

@@ -63,6 +63,27 @@ public class PhienOjtController : ControllerBase
             ApiResponse<PhienOjtResponse>.Ok(data, "Tạo phiên thực tập thành công.", TraceId));
     }
 
+    /// <summary>
+    /// Import danh sách phân công thực tập từ Excel (mẫu QĐ HKDN). Tự tạo tài khoản
+    /// sinh viên và doanh nghiệp còn thiếu theo tùy chọn; dòng lỗi được báo lại riêng.
+    /// </summary>
+    [HttpPost("import")]
+    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<ImportPhienOjtResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Import([FromBody] ImportPhienOjtRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.ImportAsync(request, cancellationToken);
+        return Ok(ApiResponse<ImportPhienOjtResponse>.Ok(
+            data,
+            $"Import xong: {data.ThanhCong} thành công, {data.BoQua} bỏ qua, {data.ThatBai} lỗi.",
+            TraceId));
+    }
+
     /// <summary>Cập nhật doanh nghiệp, mentor, giảng viên hướng dẫn của phiên.</summary>
     [HttpPut("{maPhien}")]
     [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]

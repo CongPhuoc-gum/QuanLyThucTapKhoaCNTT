@@ -107,6 +107,9 @@ public class BaiTuyenDungResponse
     public int SoLuongConLai { get; set; }
     public int PhienBan { get; set; }
     public DateOnly? HanNopUngTuyen { get; set; }
+
+    /// <summary>Hạn ứng tuyển chung của đợt — sinh viên chỉ được ứng tuyển trong 1 tháng đầu đợt.</summary>
+    public DateOnly? HanUngTuyenDot { get; set; }
     public string? DiaDiem { get; set; }
     public string? LoaiHinhLamViec { get; set; }
     public string? MucHoTro { get; set; }

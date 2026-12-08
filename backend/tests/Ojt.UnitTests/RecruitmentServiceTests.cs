@@ -247,6 +247,27 @@ public class RecruitmentServiceTests
     }
 
     [Fact]
+    public async Task TaoDot_KhongNhapHanUngTuyen_MacDinhMotThangVaChotDanhSach()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoDotService(c, GiaoVu());
+
+        var kq = await service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt HK2",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 5),
+            NgayKetThuc = new DateOnly(2027, 5, 30),
+            TrongSoDiemDoanhNghiep = 30,
+            TrongSoGiangVien = 70
+        });
+
+        Assert.Equal(new DateOnly(2027, 2, 5), kq.HanUngTuyen);
+        Assert.Equal(new DateOnly(2027, 2, 5), kq.NgayChotDanhSach);
+    }
+
+    [Fact]
     public async Task SuaDot_DaKhoa_KhongChoSua()
     {
         var c = await ChuanBiAsync(TrangThaiDotOjt.DaKhoa);
@@ -312,6 +333,45 @@ public class RecruitmentServiceTests
 
         Assert.False(ketQua.IsValid);
         Assert.Contains(ketQua.Errors, e => e.PropertyName == "ngayKetThuc");
+    }
+
+    [Fact]
+    public void Validator_Dot_HanUngTuyenQuaMotThang_KhongHopLe()
+    {
+        var validator = new TaoDotOjtRequestValidator();
+
+        var ketQua = validator.Validate(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt lỗi",
+            HocKy = "HK1",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2026, 9, 1),
+            NgayKetThuc = new DateOnly(2026, 12, 31),
+            HanUngTuyen = new DateOnly(2026, 10, 2)
+        });
+
+        Assert.False(ketQua.IsValid);
+        Assert.Contains(ketQua.Errors, e => e.PropertyName == "hanUngTuyen");
+    }
+
+    [Fact]
+    public void Validator_Dot_NgayChotDanhSachTruocHanUngTuyen_KhongHopLe()
+    {
+        var validator = new TaoDotOjtRequestValidator();
+
+        var ketQua = validator.Validate(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt lỗi",
+            HocKy = "HK1",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2026, 9, 1),
+            NgayKetThuc = new DateOnly(2026, 12, 31),
+            HanUngTuyen = new DateOnly(2026, 9, 20),
+            NgayChotDanhSach = new DateOnly(2026, 9, 10)
+        });
+
+        Assert.False(ketQua.IsValid);
+        Assert.Contains(ketQua.Errors, e => e.PropertyName == "ngayChotDanhSach");
     }
 
     // -------------------------------------------------------------------
@@ -593,9 +653,47 @@ public class RecruitmentServiceTests
         Assert.Equal(422, ex.StatusCode);
     }
 
-    // -------------------------------------------------------------------
-    // P2.7 — giảng viên/giáo vụ thêm sinh viên vào bài tuyển dụng
-    // -------------------------------------------------------------------
+    [Fact]
+    public async Task NopHoSo_QuaHanUngTuyenCuaDot_BiChan()
+    {
+        var c = await ChuanBiAsync();
+        c.Dot.HanUngTuyen = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        await c.Db.SaveChangesAsync();
+
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
+        var service = TaoUngTuyenService(c, SinhVienCua(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
+
+        Assert.Equal(409, ex.StatusCode);
+        Assert.Contains("quá hạn ứng tuyển của đợt", ex.Message);
+    }
+
+    [Fact]
+    public async Task NopHoSo_DungNgayChotDanhSachKhiDotChuaCoHanUngTuyen_BiChan()
+    {
+        var c = await ChuanBiAsync();
+        c.Dot.NgayChotDanhSach = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        await c.Db.SaveChangesAsync();
+
+        var bai = await TaoBaiDaDuyetAsync(c);
+        var cv = await TaoCvAsync(c);
+        var service = TaoUngTuyenService(c, SinhVienCua(c));
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        }));
+
+        Assert.Equal(409, ex.StatusCode);
+    }
+
     [Fact]
     public async Task ThemSinhVien_GiangVien_TaoHoSoTiepNhan_KhongTruSlot()
     {

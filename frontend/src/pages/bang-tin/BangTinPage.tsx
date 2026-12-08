@@ -64,6 +64,13 @@ function hanNopMeta(hanNop: string | null): { text: string; color: string } {
   return { text: `Hạn nộp ${formatDate(hanNop)}`, color: 'default' }
 }
 
+/** Hạn nộp hiệu lực = hạn của bài và hạn ứng tuyển chung của đợt, lấy ngày sớm hơn. */
+function hanNopHieuLuc(bai: BaiTuyenDung): string | null {
+  const cacHan = [bai.hanNopUngTuyen, bai.hanUngTuyenDot].filter((value): value is string => Boolean(value))
+  if (!cacHan.length) return null
+  return cacHan.reduce((somNhat, value) => (value < somNhat ? value : somNhat))
+}
+
 /**
  * Bảng tin thực tập của sinh viên: lướt bài tuyển dụng dạng new feed,
  * cuộn tới đâu tải tới đó, ứng tuyển ngay trên từng bài.
@@ -99,10 +106,11 @@ export function BangTinPage() {
     const tuKhoaChuan = tuKhoa.trim().toLowerCase()
     return (feed.data?.bai ?? []).filter((bai) => {
       if (boLoc === 'da-nop' && !daNop[bai.maBai]) return false
-      if (boLoc === 'con-han' && bai.hanNopUngTuyen && isPast(bai.hanNopUngTuyen)) return false
+      const hanNop = hanNopHieuLuc(bai)
+      if (boLoc === 'con-han' && hanNop && isPast(hanNop)) return false
 
       if (boLoc === 'sap-het') {
-        const conLai = daysUntil(bai.hanNopUngTuyen)
+        const conLai = daysUntil(hanNop)
         if (conLai === null || conLai < 0 || conLai > 7) return false
       }
 
@@ -250,8 +258,9 @@ export function BangTinPage() {
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           {hienThi.map((bai) => {
             const trangThaiNop = daNop[bai.maBai]
-            const hanNop = hanNopMeta(bai.hanNopUngTuyen)
-            const hetHan = bai.hanNopUngTuyen ? isPast(bai.hanNopUngTuyen) : false
+            const hanNopCuaBai = hanNopHieuLuc(bai)
+            const hanNop = hanNopMeta(hanNopCuaBai)
+            const hetHan = hanNopCuaBai ? isPast(hanNopCuaBai) : false
             const hetChiTieu = bai.soLuongConLai <= 0
             const tenDN = bai.tenDoanhNghiep ?? bai.maDoanhNghiep
 

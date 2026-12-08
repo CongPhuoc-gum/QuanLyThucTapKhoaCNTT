@@ -1,5 +1,5 @@
 import { CheckOutlined, CloseOutlined, SendOutlined, StopOutlined } from '@ant-design/icons'
-import { App as AntdApp, Button, Descriptions, Drawer, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
+import { App as AntdApp, Alert, Button, Descriptions, Drawer, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
@@ -41,6 +41,13 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
     record.trangThaiTuyen === 'DangTuyen' &&
     (canApprove || (isOwner && record.soLuongConLai <= 0))
 
+  const homNay = dayjs().startOf('day')
+  const hanNopBai = record?.hanNopUngTuyen ? dayjs(record.hanNopUngTuyen) : null
+  const hanUngTuyenDot = record?.hanUngTuyenDot ? dayjs(record.hanUngTuyenDot) : null
+  const conHanUngTuyen =
+    (!hanNopBai || !hanNopBai.isBefore(homNay, 'day')) &&
+    (!hanUngTuyenDot || !hanUngTuyenDot.isBefore(homNay, 'day'))
+
   const act = async (url: string, body: unknown, success: string) => {
     try {
       await http.patch(url, body)
@@ -78,7 +85,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
         record ? (
           <Space wrap>
             {canEdit ? <Button onClick={() => onEdit(record)}>Sửa</Button> : null}
-            {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' ? (
+            {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' && conHanUngTuyen ? (
               <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => setChonHoSoOpen(true)}>
                 Ứng tuyển
               </Button>
@@ -136,6 +143,9 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
             <Descriptions.Item label="Hạn nộp">
               {record.hanNopUngTuyen ? dayjs(record.hanNopUngTuyen).format('DD/MM/YYYY') : '—'}
             </Descriptions.Item>
+            <Descriptions.Item label="Hạn ứng tuyển của đợt">
+              {record.hanUngTuyenDot ? dayjs(record.hanUngTuyenDot).format('DD/MM/YYYY') : '—'}
+            </Descriptions.Item>
             <Descriptions.Item label="Địa điểm">{record.diaDiem ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="Loại hình">{record.loaiHinhLamViec ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="Hỗ trợ">{record.mucHoTro ?? '—'}</Descriptions.Item>
@@ -153,6 +163,16 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
               <Text strong>Lý do trả về: </Text>
               {record.lyDoTraVe}
             </Paragraph>
+          ) : null}
+
+          {hasRole(R.SinhVien) && record.trangThaiTuyen === 'DangTuyen' && !conHanUngTuyen ? (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginTop: 12 }}
+              message="Đã hết hạn ứng tuyển"
+              description="Sinh viên chưa tìm được chỗ thực tập sẽ được giáo vụ phân công vào doanh nghiệp liên kết hoặc doanh nghiệp ngoài đã duyệt tờ trình."
+            />
           ) : null}
 
           <Text strong style={{ display: 'block', marginTop: 16 }}>

@@ -72,5 +72,12 @@ public class DotOjtResponse
     public short TrongSoGiangVien { get; set; }
     public string? GhiChu { get; set; }
     public int SoBaiTuyenDung { get; set; }
+
+    /// <summary>Số sinh viên đã đăng ký Học kỳ doanh nghiệp trong đợt.</summary>
+    public int SoDangKyHocKyDoanhNghiep { get; set; }
+
+    /// <summary>Số sinh viên đã đăng ký Thực tập tốt nghiệp trong đợt.</summary>
+    public int SoDangKyThucTapTotNghiep { get; set; }
+
     public DateTime NgayTao { get; set; }
 }

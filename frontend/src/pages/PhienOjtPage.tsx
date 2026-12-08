@@ -1,4 +1,4 @@
-import { EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { EditOutlined, ImportOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -19,6 +19,7 @@ import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
+import { ImportPhienOjtModal } from '../components/ImportPhienOjtModal'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_PHIEN, optionsOf } from '../constants/labels'
@@ -52,6 +53,7 @@ export function PhienOjtPage() {
   const [tuKhoa, setTuKhoa] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [editing, setEditing] = useState<PhienOjt | null>(null)
   const [saving, setSaving] = useState(false)
   const [statusTarget, setStatusTarget] = useState<PhienOjt | null>(null)
@@ -60,9 +62,9 @@ export function PhienOjtPage() {
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const sinhViens = useNguoiDungTheoVaiTro('SinhVien', formOpen)
-  const giangViens = useNguoiDungTheoVaiTro('GiangVien', formOpen)
+  const giangViens = useNguoiDungTheoVaiTro('GiangVien', formOpen || importOpen)
   const nhanViens = useNguoiDungTheoVaiTro('NhanVienDN', formOpen)
-  const doanhNghieps = useDoanhNghiepOptions(formOpen)
+  const doanhNghieps = useDoanhNghiepOptions(formOpen || importOpen)
 
   const list = usePagedList<PhienOjt>(
     (page, pageSize) =>
@@ -241,9 +243,14 @@ export function PhienOjtPage() {
               Làm mới
             </Button>
             {canManage ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-                Tạo phiên
-              </Button>
+              <Space wrap>
+                <Button icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>
+                  Import Excel
+                </Button>
+                <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+                  Tạo phiên
+                </Button>
+              </Space>
             ) : null}
           </Space>
         }
@@ -416,6 +423,19 @@ export function PhienOjtPage() {
           </Form.Item>
         </Form>
       </Modal>
+
+      <ImportPhienOjtModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onDone={() => {
+          list.reload()
+          doanhNghieps.reload()
+        }}
+        dots={dots.data ?? []}
+        giangViens={giangViens.data ?? []}
+        doanhNghieps={doanhNghieps.data ?? []}
+        maDotMacDinh={maDot}
+      />
     </div>
   )
 }

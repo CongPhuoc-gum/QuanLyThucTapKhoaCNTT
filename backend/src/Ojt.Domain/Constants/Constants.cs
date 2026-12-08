@@ -208,6 +208,29 @@ public static class LoaiRubric
     public static readonly string[] TatCa = { DoanhNghiep, GiangVien };
 }
 
+/// <summary>
+/// Loại học phần sinh viên đăng ký theo đợt (CHECK constraint bảng hoc_phan):
+/// Học kỳ doanh nghiệp hoặc Thực tập tốt nghiệp.
+/// </summary>
+public static class LoaiHocPhan
+{
+    public const string HocKyDoanhNghiep = "HocKyDoanhNghiep";
+    public const string ThucTapTotNghiep = "ThucTapTotNghiep";
+
+    public static readonly string[] TatCa = { HocKyDoanhNghiep, ThucTapTotNghiep };
+
+    public static bool HopLe(string? giaTri) => giaTri is HocKyDoanhNghiep or ThucTapTotNghiep;
+}
+
+/// <summary>Trạng thái đăng ký học phần (CHECK constraint bảng dang_ky_mon).</summary>
+public static class TrangThaiDangKyMon
+{
+    public const string DaDangKy = "DaDangKy";
+    public const string DaHuy = "DaHuy";
+
+    public static readonly string[] TatCa = { DaDangKy, DaHuy };
+}
+
 /// <summary>Trạng thái bộ rubric (cột không có CHECK constraint nên dùng hằng số nội bộ).</summary>
 public static class TrangThaiBoRubric
 {
@@ -340,6 +363,8 @@ public static class TenBang
     public const string BaiTuyenDung = "bai_tuyen_dung";
     public const string HoSoUngTuyen = "ho_so_ung_tuyen";
     public const string HoSoCaNhan = "ho_so_ca_nhan";
+    public const string HocPhan = "hoc_phan";
+    public const string DangKyMon = "dang_ky_mon";
     public const string LanImport = "lan_import";
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
