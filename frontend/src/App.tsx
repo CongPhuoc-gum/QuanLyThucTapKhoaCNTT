@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireRole } from './auth/Guards'
 import { AppLayout } from './layout/AppLayout'
+import { PublicLayout } from './layout/PublicLayout'
 import { R, R_QUAN_LY, R_XEM_TOAN_BO } from './layout/navigation'
 
 /** Nạp trang theo nhu cầu để bundle đầu vào nhỏ, mỗi màn hình là một chunk riêng. */
@@ -25,6 +26,7 @@ const DotOjtPage = page(() => import('./pages/DotOjtPage'), 'DotOjtPage')
 const ForbiddenPage = page(() => import('./pages/ErrorPages'), 'ForbiddenPage')
 const HoSoSinhVienPage = page(() => import('./pages/HoSoSinhVienPage'), 'HoSoSinhVienPage')
 const HoSoCaNhanPage = page(() => import('./pages/HoSoCaNhanPage'), 'HoSoCaNhanPage')
+const HomePage = page(() => import('./pages/HomePage'), 'HomePage')
 const LichBaoCaoPage = page(() => import('./pages/LichBaoCaoPage'), 'LichBaoCaoPage')
 const LoginPage = page(() => import('./pages/LoginPage'), 'LoginPage')
 const NguoiDungPage = page(() => import('./pages/NguoiDungPage'), 'NguoiDungPage')
@@ -54,6 +56,10 @@ export default function App() {
       <BrowserRouter>
         <Suspense fallback={<RouteFallback />}>
           <Routes>
+            <Route element={<PublicLayout />}>
+              <Route path="/" element={<HomePage />} />
+            </Route>
+
             <Route path="/login" element={<LoginPage />} />
             <Route
               path="/doi-mat-khau"
@@ -72,7 +78,7 @@ export default function App() {
                 </RequireAuth>
               }
             >
-              <Route index element={<DashboardPage />} />
+              <Route path="/tong-quan" element={<DashboardPage />} />
 
               {/* Tuyển dụng */}
               <Route path="/dot-ojt" element={<DotOjtPage />} />

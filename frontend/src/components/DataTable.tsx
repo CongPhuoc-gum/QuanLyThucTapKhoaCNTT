@@ -1,4 +1,4 @@
-import { Alert, Grid, Table, type PaginationProps, type TableColumnsType } from 'antd'
+import { Alert, Empty, Grid, Table, type PaginationProps, type TableColumnsType } from 'antd'
 import type { ReactNode } from 'react'
 import { PAGE_SIZE_OPTIONS } from '../config'
 import type { PagedListState } from '../lib/hooks'
@@ -63,7 +63,15 @@ export function DataTable<T extends object>({
       pagination={pagination}
       size={isMobile ? 'small' : size}
       scroll={scrollX ? { x: scrollX } : { x: 'max-content' }}
-      locale={{ emptyText }}
+      locale={{
+        emptyText: (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={<span style={{ color: '#64748b' }}>{emptyText}</span>}
+            style={{ margin: '12px 0' }}
+          />
+        ),
+      }}
     />
   )
 }

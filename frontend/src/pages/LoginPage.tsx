@@ -1,17 +1,29 @@
-import { LockOutlined, MailOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Divider, Form, Input, Typography } from 'antd'
-import { useState } from 'react'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import {
+  ArrowLeftOutlined,
+  CheckCircleFilled,
+  LockOutlined,
+  MailOutlined,
+} from '@ant-design/icons'
+import { Alert, Button, Card, Form, Input } from 'antd'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { APP_NAME } from '../config'
+import { FACULTY_NAME, LOGO_URL, SCHOOL_NAME_FULL, SYSTEM_NAME } from '../constants/brand'
 import { toApiError } from '../lib/http'
-
-const { Title, Text, Paragraph } = Typography
 
 interface LoginFormValues {
   email: string
   matKhau: string
 }
+
+const TAI_KHOAN_MAU = [
+  { label: 'Quản trị', email: 'admin@ute.udn.vn' },
+  { label: 'Giáo vụ', email: 'giaovu01@ute.udn.vn' },
+  { label: 'Giảng viên', email: 'gv001@gv.ute.udn.vn' },
+  { label: 'Sinh viên', email: 'sv001@sv.ute.udn.vn' },
+  { label: 'Doanh nghiệp (HR)', email: 'hr01@gmail.com' },
+  { label: 'Mentor doanh nghiệp', email: 'mentor01@gmail.com' },
+]
 
 export function LoginPage() {
   const { login, user } = useAuth()
@@ -20,7 +32,12 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const from = (location.state as { from?: string } | null)?.from ?? '/'
+  const rawFrom = (location.state as { from?: string } | null)?.from
+  const from = rawFrom && rawFrom !== '/' && rawFrom !== '/login' ? rawFrom : '/tong-quan'
+
+  useEffect(() => {
+    document.title = `Đăng nhập – ${SYSTEM_NAME}`
+  }, [])
 
   if (user) {
     return <Navigate to={from} replace />
@@ -40,73 +57,114 @@ export function LoginPage() {
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'grid',
-        placeItems: 'center',
-        padding: 24,
-        background: 'linear-gradient(135deg, #eef2ff 0%, #f8fafc 45%, #e0f2fe 100%)',
-      }}
-    >
-      <Card style={{ width: '100%', maxWidth: 420, boxShadow: '0 18px 40px rgba(15, 23, 42, 0.08)' }}>
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <Title level={3} style={{ marginBottom: 4 }}>
-            Đăng nhập
-          </Title>
-          <Text type="secondary">{APP_NAME}</Text>
+    <div className="ojt-login">
+      <aside className="ojt-login-brand">
+        <div className="ojt-login-brand-content">
+          <div className="ojt-login-logo-chip">
+            <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
+          </div>
+
+          <h1 className="ojt-login-brand-title">
+            Cổng thông tin
+            <br />
+            <em>thực tập tốt nghiệp</em>
+          </h1>
+          <p className="ojt-login-brand-sub">
+            Một nơi để sinh viên, doanh nghiệp và giảng viên phối hợp xuyên suốt quá trình thực tập.
+          </p>
+
+          <ul className="ojt-login-list">
+            <li>
+              <CheckCircleFilled /> Quản lý đợt thực tập, đăng ký học phần và tuyển dụng tập trung.
+            </li>
+            <li>
+              <CheckCircleFilled /> Nhật ký tuần, lịch nộp báo cáo và tiến độ thực tập rõ ràng.
+            </li>
+            <li>
+              <CheckCircleFilled /> Chấm điểm, tổng kết và thông báo tự động đến từng người dùng.
+            </li>
+          </ul>
         </div>
 
-        {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
+        <div className="ojt-login-brand-foot">
+          {SCHOOL_NAME_FULL}
+          <br />
+          {FACULTY_NAME}
+        </div>
+      </aside>
 
-        <Form<LoginFormValues> layout="vertical" onFinish={handleSubmit} requiredMark={false} size="large">
-          <Form.Item
-            name="email"
-            label="Email"
-            rules={[
-              { required: true, message: 'Vui lòng nhập email.' },
-              { type: 'email', message: 'Email không đúng định dạng.' },
-            ]}
-          >
-            <Input prefix={<MailOutlined />} placeholder="ten@ute.udn.vn" autoComplete="username" allowClear />
-          </Form.Item>
+      <main className="ojt-login-form-side">
+        <div className="ojt-login-card">
+          <Link to="/" className="ojt-login-back">
+            <ArrowLeftOutlined /> Về trang chủ
+          </Link>
 
-          <Form.Item
-            name="matKhau"
-            label="Mật khẩu"
-            rules={[{ required: true, message: 'Vui lòng nhập mật khẩu.' }]}
-          >
-            <Input.Password prefix={<LockOutlined />} placeholder="Mật khẩu" autoComplete="current-password" />
-          </Form.Item>
+          <div className="ojt-login-heading">
+            <h1>Đăng nhập</h1>
+            <p>Dùng tài khoản được nhà trường cấp để tiếp tục.</p>
+          </div>
 
-          <Button type="primary" htmlType="submit" block loading={loading}>
-            Đăng nhập
-          </Button>
-        </Form>
+          <Card className="ojt-login-card-inner" variant="borderless">
+            {error ? <Alert type="error" showIcon message={error} style={{ marginBottom: 16 }} /> : null}
 
-        <Paragraph type="secondary" style={{ fontSize: 12, marginTop: 16, marginBottom: 0 }}>
-          Bạn có thể tự đổi mật khẩu trong mục Tài khoản của tôi sau khi đăng nhập. Sai mật khẩu 5 lần sẽ bị khóa tạm thời 15 phút.
-        </Paragraph>
+            <Form<LoginFormValues> layout="vertical" onFinish={handleSubmit} requiredMark={false} size="large">
+              <Form.Item
+                name="email"
+                label="Email"
+                rules={[
+                  { required: true, message: 'Vui lòng nhập email.' },
+                  { type: 'email', message: 'Email không đúng định dạng.' },
+                ]}
+              >
+                <Input
+                  prefix={<MailOutlined />}
+                  placeholder="ten@ute.udn.vn"
+                  autoComplete="username"
+                  autoFocus
+                  allowClear
+                />
+              </Form.Item>
 
-        {import.meta.env.DEV ? (
-          <>
-            <Divider plain style={{ fontSize: 12 }}>
-              Tài khoản dữ liệu mẫu
-            </Divider>
-            <Text type="secondary" style={{ fontSize: 12, lineHeight: 1.8 }}>
-              admin@ute.udn.vn / Admin@2026
-              <br />
-              giaovu01@ute.udn.vn / GiaoVu@2026
-              <br />
-              gv001@gv.ute.udn.vn / GiangVien@2026
-              <br />
-              sv001@sv.ute.udn.vn / SinhVien@2026
-              <br />
-              mentor01@gmail.com / Mentor@2026
-            </Text>
-          </>
-        ) : null}
-      </Card>
+              <Form.Item
+                name="matKhau"
+                label="Mật khẩu"
+                rules={[{ required: true, message: 'Vui lòng nhập mật khẩu.' }]}
+              >
+                <Input.Password
+                  prefix={<LockOutlined />}
+                  placeholder="Mật khẩu"
+                  autoComplete="current-password"
+                />
+              </Form.Item>
+
+              <Button type="primary" htmlType="submit" block loading={loading} style={{ height: 44, fontWeight: 600 }}>
+                Đăng nhập
+              </Button>
+            </Form>
+          </Card>
+
+          <p className="ojt-login-help">
+            Sai mật khẩu 5 lần sẽ bị khóa tạm thời 15 phút. Nếu quên mật khẩu hoặc chưa có tài khoản, vui lòng liên
+            hệ giáo vụ khoa để được hỗ trợ.
+          </p>
+
+          {import.meta.env.DEV ? (
+            <details className="ojt-demo-box">
+              <summary className="ojt-demo-title">Tài khoản dữ liệu mẫu</summary>
+              <div className="ojt-demo-list">
+                {TAI_KHOAN_MAU.map((item) => (
+                  <div key={item.email}>
+                    {item.label}: <strong>{item.email}</strong>
+                  </div>
+                ))}
+                <div style={{ marginTop: 4 }}>
+                  Mật khẩu chung: <strong>Abc123456@</strong>
+                </div>
+              </div>
+            </details>
+          ) : null}
+        </div>
+      </main>
     </div>
   )
 }

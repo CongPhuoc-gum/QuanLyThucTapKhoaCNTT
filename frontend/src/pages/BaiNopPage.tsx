@@ -127,7 +127,7 @@ export function BaiNopPage() {
           {
             title: 'Sinh viên',
             key: 'sv',
-            width: 170,
+            width: 150,
             render: (_: unknown, record: BaiNop) => (
               <div>
                 <div>{record.hoTenSinhVien ?? '—'}</div>
@@ -139,7 +139,7 @@ export function BaiNopPage() {
     {
       title: 'Phiên bản',
       dataIndex: 'phienBan',
-      width: 110,
+      width: 90,
       render: (value: number, record) => (
         <Space direction="vertical" size={0}>
           <Tag color={record.laPhienBanHienTai ? 'blue' : 'default'}>v{value}</Tag>
@@ -147,28 +147,28 @@ export function BaiNopPage() {
         </Space>
       ),
     },
-    { title: 'Ngày nộp', dataIndex: 'ngayNop', width: 170, render: (value: string) => formatDateTime(value) },
+    { title: 'Ngày nộp', dataIndex: 'ngayNop', width: 140, render: (value: string) => formatDateTime(value) },
     {
       title: 'Nộp',
       dataIndex: 'trangThaiNop',
-      width: 120,
+      width: 100,
       render: (value: string) => <StatusTag map={TRANG_THAI_NOP} value={value} />,
     },
     {
       title: 'Điểm',
       dataIndex: 'diem',
-      width: 90,
+      width: 80,
       render: (value: number | null) => (value === null || value === undefined ? '—' : <Tag color="green">{value}/10</Tag>),
     },
     {
       title: 'Nhận xét',
       dataIndex: 'nhanXet',
-      width: 220,
+      width: 180,
       render: (value: string | null) =>
         value ? (
           <span
             title={value}
-            style={{ display: 'inline-block', maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+            style={{ display: 'inline-block', maxWidth: 160, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
           >
             {value}
           </span>
@@ -181,7 +181,7 @@ export function BaiNopPage() {
           {
             title: '',
             key: 'actions',
-            width: 120,
+            width: 100,
             render: (_: unknown, record: BaiNop) => (
               <Button
                 size="small"
@@ -269,7 +269,7 @@ export function BaiNopPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1180} emptyText="Chưa có bài nộp nào" />
+        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1000} emptyText="Chưa có bài nộp nào" />
       </Card>
 
       <Modal

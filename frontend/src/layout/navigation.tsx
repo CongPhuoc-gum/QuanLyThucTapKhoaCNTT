@@ -69,7 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'tong-quan',
     label: 'Tổng quan',
     items: [
-      { path: '/', label: 'Trang chủ', icon: <DashboardOutlined />, roles: [] },
+      { path: '/tong-quan', label: 'Tổng quan', icon: <DashboardOutlined />, roles: [] },
       { path: '/thong-bao', label: 'Thông báo', icon: <BellOutlined />, roles: [] },
     ],
   },
@@ -212,8 +212,14 @@ export const NAV_GROUPS: NavGroup[] = [
 /** Tìm tiêu đề trang theo đường dẫn (dùng cho breadcrumb + tiêu đề tab). */
 export function findNavItem(pathname: string): NavItem | undefined {
   const all = NAV_GROUPS.flatMap((group) => group.items)
-  if (pathname === '/') return all.find((item) => item.path === '/')
   return all.find((item) => item.path === pathname) ?? all.find((item) => pathname.startsWith(`${item.path}/`))
+}
+
+/** Tìm nhóm menu chứa trang hiện tại (dùng cho breadcrumb). */
+export function findNavGroup(pathname: string): NavGroup | undefined {
+  const item = findNavItem(pathname)
+  if (!item) return undefined
+  return NAV_GROUPS.find((group) => group.items.some((entry) => entry.path === item.path))
 }
 
 export const APP_ICON = <AuditOutlined />

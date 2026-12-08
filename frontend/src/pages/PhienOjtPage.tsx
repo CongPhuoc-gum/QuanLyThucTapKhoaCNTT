@@ -287,7 +287,7 @@ export function PhienOjtPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maPhien" scrollX={1050} emptyText="Chưa có phiên thực tập nào" />
+        <DataTable list={list} columns={columns} rowKey="maPhien" scrollX={990} emptyText="Chưa có phiên thực tập nào" />
       </Card>
 
       <Modal

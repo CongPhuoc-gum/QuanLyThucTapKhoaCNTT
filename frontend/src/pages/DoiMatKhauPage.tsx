@@ -115,7 +115,7 @@ export function DoiMatKhauPage() {
               Xác nhận đổi mật khẩu
             </Button>
             {mustChangePassword ? null : (
-              <Button onClick={() => navigate('/')} disabled={loading}>
+              <Button onClick={() => navigate('/tong-quan')} disabled={loading}>
                 Quay lại
               </Button>
             )}

@@ -9,8 +9,8 @@ export function ForbiddenPage() {
       title="403 — Không có quyền truy cập"
       subTitle="Vai trò của bạn không được phép dùng chức năng này."
       extra={
-        <Button type="primary" onClick={() => navigate('/')}>
-          Về trang chủ
+        <Button type="primary" onClick={() => navigate('/tong-quan')}>
+          Về trang tổng quan
         </Button>
       }
     />

@@ -379,7 +379,14 @@ export function NhatKyTuanPage() {
                 label="Tuần thực tập (1–20)"
                 rules={[{ required: true, message: 'Nhập tuần.' }]}
               >
-                <InputNumber min={1} max={20} style={{ width: '100%' }} disabled={Boolean(editing)} />
+                <InputNumber
+                  min={1}
+                  max={20}
+                  step={1}
+                  precision={0}
+                  style={{ width: '100%' }}
+                  disabled={Boolean(editing)}
+                />
               </Form.Item>
             </Col>
           </Row>
@@ -456,7 +463,14 @@ export function NhatKyTuanPage() {
             label="Điểm đánh giá (1–10)"
             rules={[{ required: true, message: 'Nhập điểm đánh giá.' }]}
           >
-            <InputNumber min={1} max={10} style={{ width: '100%' }} />
+            <InputNumber
+              min={1}
+              max={10}
+              step={1}
+              precision={0}
+              style={{ width: '100%' }}
+              placeholder="Điểm nguyên từ 1 đến 10"
+            />
           </Form.Item>
 
           {action?.mode === 'thay' ? (

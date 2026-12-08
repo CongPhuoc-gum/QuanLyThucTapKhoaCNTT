@@ -349,11 +349,12 @@ export function DotOjtPage() {
     {
       title: 'Tên đợt',
       dataIndex: 'tenDot',
+      width: 240,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenDot}</div>
           <div className="ojt-muted">
-            {record.hocKy} · {record.namHoc}
+            {record.hocKy} · {record.namHoc} · {record.soBaiTuyenDung} bài tuyển dụng
           </div>
         </div>
       ),
@@ -361,25 +362,28 @@ export function DotOjtPage() {
     {
       title: 'Thời gian đợt',
       key: 'thoiGian',
-      width: 180,
+      width: 195,
       render: (_, record) => (
-        <span>
-          {dayjs(record.ngayBatDau).format('DD/MM/YYYY')} → {dayjs(record.ngayKetThuc).format('DD/MM/YYYY')}
-        </span>
+        <div>
+          <div>
+            {dayjs(record.ngayBatDau).format('DD/MM/YYYY')} → {dayjs(record.ngayKetThuc).format('DD/MM/YYYY')}
+          </div>
+          <div className="ojt-muted">
+            Hạn ứng tuyển: {record.hanUngTuyen ? dayjs(record.hanUngTuyen).format('DD/MM/YYYY') : '—'}
+          </div>
+        </div>
       ),
     },
-    { title: 'Hạn ứng tuyển', dataIndex: 'hanUngTuyen', width: 130, render: (v: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '—') },
     {
       title: 'Trọng số DN/GV',
       key: 'trongSo',
-      width: 130,
+      width: 105,
       render: (_, record) => `${record.trongSoDiemDoanhNghiep}% / ${record.trongSoGiangVien}%`,
     },
-    { title: 'Bài tuyển dụng', dataIndex: 'soBaiTuyenDung', width: 130, align: 'center' },
     {
       title: 'Đăng ký học phần',
       key: 'dangKy',
-      width: 160,
+      width: 145,
       render: (_, record) => (
         <Space size={4} wrap>
           <Tooltip title="Học kỳ doanh nghiệp">
@@ -394,7 +398,7 @@ export function DotOjtPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 130,
+      width: 125,
       render: (value: string) => <StatusTag map={TRANG_THAI_DOT} value={value} />,
     },
     ...(canManage
@@ -402,7 +406,7 @@ export function DotOjtPage() {
           {
             title: '',
             key: 'actions',
-            width: 175,
+            width: 165,
             render: (_: unknown, record: DotOjt) => (
               <Space>
                 <Tooltip title="Đăng ký học phần">
@@ -476,7 +480,7 @@ export function DotOjtPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDot" scrollX={1000} emptyText="Chưa có đợt thực tập nào" />
+        <DataTable list={list} columns={columns} rowKey="maDot" scrollX={975} emptyText="Chưa có đợt thực tập nào" />
       </Card>
 
       <Modal

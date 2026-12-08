@@ -440,6 +440,23 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task DiemTongKet_DanhSach_TraMaGiangVienPhuTrach()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        await TaoHaiPhieuChamAsync(c, 80m, 90m);
+        await TaoDiemTongKetService(c, GiangVien1(c))
+            .ChotAsync(new ChotDiemRequest { MaPhien = c.Phien1.Id });
+
+        var ds = await TaoDiemTongKetService(c, GiangVien1(c))
+            .DanhSachAsync(new DiemTongKetQuery());
+
+        var ban = Assert.Single(ds.Items);
+        Assert.Equal(c.Phien1.Id, ban.MaPhien);
+        Assert.Equal(c.GiangVien1.Id, ban.MaGiangVien);
+        Assert.Equal("Giảng viên 1", ban.TenGiangVien);
+    }
+
+    [Fact]
     public async Task DiemTongKet_GiangVienKhongPhuTrach_Tra404()
     {
         await using var c = await BoiCanh.TaoAsync();

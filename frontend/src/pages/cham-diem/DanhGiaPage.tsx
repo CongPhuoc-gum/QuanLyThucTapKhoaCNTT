@@ -110,6 +110,7 @@ export function DanhGiaPage({ loai }: Props) {
     {
       title: 'Sinh viên',
       key: 'sv',
+      width: 145,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.hoTenSinhVien ?? record.maSinhVien}</div>
@@ -119,11 +120,11 @@ export function DanhGiaPage({ loai }: Props) {
         </div>
       ),
     },
-    { title: 'Doanh nghiệp', key: 'dn', width: 200, render: (_, record) => record.tenDoanhNghiep ?? '—' },
+    { title: 'Doanh nghiệp', key: 'dn', width: 160, render: (_, record) => record.tenDoanhNghiep ?? '—' },
     {
       title: 'Bộ rubric',
       key: 'rubric',
-      width: 220,
+      width: 170,
       render: (_, record) => (
         <div>
           <div>{record.tenBoRubric ?? '—'}</div>
@@ -134,27 +135,31 @@ export function DanhGiaPage({ loai }: Props) {
     {
       title: 'Điểm tổng',
       dataIndex: 'diemTong',
-      width: 110,
+      width: 80,
       align: 'center',
       render: (value: number) => <Tag color="green">{formatScore(value)}</Tag>,
     },
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 130,
+      width: 105,
       render: (value: string) => <StatusTag map={TRANG_THAI_DANH_GIA} value={value} />,
     },
-    { title: 'Người chấm', key: 'nguoiCham', width: 160, render: (_, record) => nguoiCham(record) },
     {
-      title: 'Ngày chấm',
-      dataIndex: 'ngayCham',
-      width: 160,
-      render: (value: string | null) => formatDateTime(value),
+      title: 'Người chấm / ngày',
+      key: 'nguoiCham',
+      width: 170,
+      render: (_, record) => (
+        <div>
+          <div>{nguoiCham(record)}</div>
+          <div className="ojt-muted">{formatDateTime(record.ngayCham)}</div>
+        </div>
+      ),
     },
     {
       title: '',
       key: 'actions',
-      width: 210,
+      width: 180,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -258,7 +263,7 @@ export function DanhGiaPage({ loai }: Props) {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDanhGia" scrollX={1340} emptyText="Chưa có phiếu chấm nào" />
+        <DataTable list={list} columns={columns} rowKey="maDanhGia" scrollX={1010} emptyText="Chưa có phiếu chấm nào" />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết phiếu chấm" width={700} onClose={() => setDetail(null)}>

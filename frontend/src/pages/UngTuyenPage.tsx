@@ -223,6 +223,7 @@ export function UngTuyenPage() {
     {
       title: 'Sinh viên',
       dataIndex: 'hoTenSinhVien',
+      width: 180,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.hoTenSinhVien ?? record.maSinhVien}</div>
@@ -235,6 +236,7 @@ export function UngTuyenPage() {
     {
       title: 'Vị trí / doanh nghiệp',
       key: 'viTri',
+      width: 200,
       render: (_, record) => (
         <div>
           <div>{record.tenViTri ?? '—'}</div>
@@ -245,28 +247,28 @@ export function UngTuyenPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 130,
+      width: 120,
       render: (value: string) => <StatusTag map={TRANG_THAI_UNG_TUYEN} value={value} />,
     },
-    { title: 'Ngày nộp', dataIndex: 'ngayNop', width: 150, render: (value: string | null) => formatDateTime(value) },
     {
-      title: 'Phỏng vấn',
-      key: 'pv',
+      title: 'Nộp / phỏng vấn',
+      key: 'thoiGian',
       width: 170,
-      render: (_, record) =>
-        record.ngayPhongVan ? (
-          <div>
-            <div>{formatDateTime(record.ngayPhongVan)}</div>
-            <div className="ojt-muted">{record.hinhThucPhongVan ?? ''}</div>
+      render: (_, record) => (
+        <div>
+          <div>Nộp: {formatDateTime(record.ngayNop)}</div>
+          <div className="ojt-muted">
+            {record.ngayPhongVan
+              ? `PV: ${formatDateTime(record.ngayPhongVan)}${record.hinhThucPhongVan ? ` · ${record.hinhThucPhongVan}` : ''}`
+              : 'Chưa có lịch PV'}
           </div>
-        ) : (
-          '—'
-        ),
+        </div>
+      ),
     },
     {
       title: 'Mentor phụ trách',
       key: 'mentor',
-      width: 160,
+      width: 150,
       render: (_, record) =>
         record.tenMentor ? (
           <div>
@@ -280,7 +282,7 @@ export function UngTuyenPage() {
     {
       title: '',
       key: 'actions',
-      width: 280,
+      width: 180,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -379,7 +381,7 @@ export function UngTuyenPage() {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maHoSo" scrollX={1050} emptyText="Chưa có hồ sơ ứng tuyển" />
+        <DataTable list={list} columns={columns} rowKey="maHoSo" scrollX={1000} emptyText="Chưa có hồ sơ ứng tuyển" />
       </Card>
 
       <Modal

@@ -403,6 +403,11 @@ try {
     Test-Case -Name 'Tao tai khoan giang vien' -Expected 201 -Actual $taoGv.Status
     $gvId = $taoGv.Content.data.maNguoiDung
     Test-Case -Name 'Mat khau ban dau tra ve 1 lan' -Expected $MkGvTest -Actual $taoGv.Content.data.matKhauBanDau
+    # Chinh sach hien tai: tai khoan moi dung ngay mat khau mac dinh, KHONG bat doi lan dau.
+    Test-Case -Name 'Tai khoan moi khong phai doi mat khau' -Expected $false -Actual $taoGv.Content.data.phaiDoiMatKhau
+
+    # Bat co thu cong de van kiem thu middleware (co nay chi con dung khi duoc bat rieng).
+    Invoke-SqlFile "UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE WHERE email = '$EmailGvTest';"
 
     $gvLogin = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailGvTest; matKhau = $MkGvTest }
     Test-Case -Name 'GV dang nhap bang mat khau mac dinh' -Expected 200 -Actual $gvLogin.Status
@@ -469,9 +474,9 @@ try {
     Test-Case -Name 'Tao GV test con han' -Expected 201 -Actual $taoHan3.Status
 
     Invoke-SqlFile @"
-UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE - 10 WHERE email = 'gvtesthan1@gv.ute.udn.vn';
-UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE - 6  WHERE email = 'gvtesthan2@gv.ute.udn.vn';
-UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvtesthan3@gv.ute.udn.vn';
+UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE, ngay_cap_tai_khoan = CURRENT_DATE - 10 WHERE email = 'gvtesthan1@gv.ute.udn.vn';
+UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE, ngay_cap_tai_khoan = CURRENT_DATE - 6  WHERE email = 'gvtesthan2@gv.ute.udn.vn';
+UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE, ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvtesthan3@gv.ute.udn.vn';
 "@
 
     $loginQuaHan = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = 'gvtesthan1@gv.ute.udn.vn'; matKhau = $MkGvTest }
@@ -673,7 +678,7 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     # -----------------------------------------------------------------------
     Write-Section '9. P2 - dot thuc tap, tuyen dung, ung tuyen (P2.1 - P2.6)'
 
-    # Tài khoản doanh nghiệp test (phải đổi mật khẩu lần đầu)
+    # Tài khoản doanh nghiệp test (dùng mật khẩu mặc định, tự đổi nếu muốn)
     $taoDn = Invoke-Api -Method POST -Path '/api/v1/nguoi-dung' -Token $adminToken -Body @{
         hoTen  = 'Nhan Vien DN Test'
         email  = $EmailDnTest
@@ -703,7 +708,7 @@ UPDATE nguoi_dung SET ngay_cap_tai_khoan = CURRENT_DATE      WHERE email = 'gvte
     Test-Case -Name 'P2: tao tai khoan sinh vien' -Expected 201 -Actual $taoSv.Status
 
     $svLogin1 = Invoke-Api -Method POST -Path '/api/v1/auth/login' -Body @{ email = $EmailSvP2; matKhau = $MkSvP2 }
-    Test-Case -Name 'P2: SV moi phai doi mat khau lan dau' -Expected $true -Actual $svLogin1.Content.data.phaiDoiMatKhau
+    Test-Case -Name 'P2: SV moi khong phai doi mat khau lan dau' -Expected $false -Actual $svLogin1.Content.data.phaiDoiMatKhau
     $svDoiMk = Invoke-Api -Method POST -Path '/api/v1/auth/doi-mat-khau' -Token $svLogin1.Content.data.accessToken -Body @{
         matKhauCu  = $MkSvP2
         matKhauMoi = $MkSvP2Moi

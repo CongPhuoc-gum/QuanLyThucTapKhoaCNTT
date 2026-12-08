@@ -63,13 +63,13 @@ export function NhatKyHeThongPage() {
     {
       title: 'Thời điểm',
       dataIndex: 'ngayTao',
-      width: 170,
+      width: 150,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: 'Người thực hiện',
       key: 'nguoiDung',
-      width: 200,
+      width: 180,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.hoTenNguoiDung ?? 'Hệ thống'}</div>
@@ -80,36 +80,40 @@ export function NhatKyHeThongPage() {
     {
       title: 'Hành động',
       dataIndex: 'hanhDong',
-      width: 120,
+      width: 110,
       render: (value: string) => <StatusTag map={HANH_DONG} value={value} />,
     },
     {
       title: 'Bảng',
       dataIndex: 'tenBang',
-      width: 190,
+      width: 160,
       render: (value: string) => <StatusTag map={TEN_BANG} value={value} />,
     },
     {
       title: 'Mô tả',
       dataIndex: 'moTa',
-      ellipsis: true,
       render: (value: string | null, record) => (
-        <div>
-          <div>{value ?? '—'}</div>
-          <div className="ojt-muted">{record.maBanGhi}</div>
+        <div style={{ minWidth: 0 }}>
+          <div className="ojt-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {value ?? '—'}
+          </div>
+          <div className="ojt-muted" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {record.maBanGhi}
+          </div>
         </div>
       ),
     },
     {
       title: 'IP',
       dataIndex: 'diaChiIp',
-      width: 130,
+      width: 110,
+      ellipsis: true,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: '',
       key: 'actions',
-      width: 90,
+      width: 80,
       render: (_, record) => (
         <Button size="small" icon={<EyeOutlined />} onClick={() => setDetail(record)}>
           Xem
@@ -215,7 +219,7 @@ export function NhatKyHeThongPage() {
           message="Không ghi nhật ký cho bảng thông báo và nhật ký hệ thống; mật khẩu, token và CCCD được che khi ghi log."
         />
 
-        <DataTable list={list} columns={columns} rowKey="maNhatKy" scrollX={1150} emptyText="Không có bản ghi phù hợp" />
+        <DataTable list={list} columns={columns} rowKey="maNhatKy" scrollX={990} emptyText="Không có bản ghi phù hợp" />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết nhật ký" width={760} onClose={() => setDetail(null)}>

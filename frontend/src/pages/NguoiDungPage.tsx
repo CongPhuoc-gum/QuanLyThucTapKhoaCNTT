@@ -443,7 +443,7 @@ export function NguoiDungPage() {
     {
       title: 'Vai trò',
       dataIndex: 'vaiTro',
-      width: 180,
+      width: 140,
       render: (value: string, record) => (
         <Space direction="vertical" size={2}>
           <StatusTag map={VAI_TRO} value={value} />
@@ -465,7 +465,7 @@ export function NguoiDungPage() {
     {
       title: 'Mã hồ sơ',
       key: 'maHoSo',
-      width: 150,
+      width: 120,
       render: (_, record) => (
         <div style={{ fontSize: 12 }}>
           {record.hoSo?.maSoSinhVien ? <div>MSSV: {record.hoSo.maSoSinhVien}</div> : null}
@@ -475,30 +475,36 @@ export function NguoiDungPage() {
         </div>
       ),
     },
-    { title: 'Điện thoại', dataIndex: 'soDienThoai', width: 130, render: (v: string | null) => v ?? '—' },
+    { title: 'Điện thoại', dataIndex: 'soDienThoai', width: 100, render: (v: string | null) => v ?? '—' },
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 140,
+      width: 115,
       render: (value: string) => <StatusTag map={TRANG_THAI_NGUOI_DUNG} value={value} />,
     },
     {
-      title: 'Mật khẩu lần đầu',
-      dataIndex: 'phaiDoiMatKhau',
-      width: 140,
-      render: (value: boolean) =>
-        value ? <Tag color="gold">Chưa đổi</Tag> : <Tag color="green">Đã đổi</Tag>,
-    },
-    {
-      title: 'Ngày cấp',
-      dataIndex: 'ngayCapTaiKhoan',
-      width: 120,
-      render: (value: string | null) => formatDate(value),
+      title: 'Cấp tài khoản',
+      key: 'capTaiKhoan',
+      width: 135,
+      render: (_, record) => (
+        <div>
+          <div>{formatDate(record.ngayCapTaiKhoan)}</div>
+          {record.phaiDoiMatKhau ? (
+            <Tag color="gold" style={{ marginTop: 4 }}>
+              Chưa đổi MK
+            </Tag>
+          ) : (
+            <Tag color="green" style={{ marginTop: 4 }}>
+              Đã đổi MK
+            </Tag>
+          )}
+        </div>
+      ),
     },
     {
       title: '',
       key: 'actions',
-      width: 190,
+      width: 180,
       render: (_, record) => (
         <Space wrap>
           <Tooltip title="Sửa thông tin">
@@ -619,7 +625,7 @@ export function NguoiDungPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maNguoiDung" scrollX={1150} emptyText="Chưa có người dùng" />
+        <DataTable list={list} columns={columns} rowKey="maNguoiDung" scrollX={1000} emptyText="Chưa có người dùng" />
       </Card>
 
       <Modal

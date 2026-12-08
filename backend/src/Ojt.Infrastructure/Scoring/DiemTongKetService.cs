@@ -34,7 +34,8 @@ public class DiemTongKetService : IDiemTongKetService
         _notifier = notifier;
     }
 
-    private sealed record PhienThongTin(string MaPhien, string? TenGiangVien, string? TenDoanhNghiep);
+    private sealed record PhienThongTin(
+        string MaPhien, string? MaGiangVien, string? TenGiangVien, string? TenDoanhNghiep);
 
     // -------------------------------------------------------------------
     // Danh sách / chi tiết
@@ -662,6 +663,7 @@ public class DiemTongKetService : IDiemTongKetService
                 g => g.Key,
                 g => new PhienThongTin(
                     g.First().Id,
+                    g.First().MaGiangVien,
                     g.First().GiangVien?.NguoiDung?.HoTen,
                     g.First().DoanhNghiep?.TenDoanhNghiep));
     }
@@ -696,6 +698,7 @@ public class DiemTongKetService : IDiemTongKetService
             Lop = ban.SinhVien?.Lop,
             NganhHoc = ban.SinhVien?.NganhHoc,
             MaPhien = tt?.MaPhien,
+            MaGiangVien = tt?.MaGiangVien,
             TenGiangVien = tt?.TenGiangVien,
             TenDoanhNghiep = tt?.TenDoanhNghiep,
             DiemThucTap = ban.DiemThucTap,

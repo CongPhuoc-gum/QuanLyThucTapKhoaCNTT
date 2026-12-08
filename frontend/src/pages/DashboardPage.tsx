@@ -1,20 +1,29 @@
 import {
+  ArrowRightOutlined,
   BankOutlined,
+  BarChartOutlined,
   BellOutlined,
   CalendarOutlined,
   CheckSquareOutlined,
   FileProtectOutlined,
+  FileTextOutlined,
+  FormOutlined,
   IdcardOutlined,
+  ReadOutlined,
   SolutionOutlined,
+  StarOutlined,
   TeamOutlined,
   TrophyOutlined,
+  UserOutlined,
 } from '@ant-design/icons'
-import { Alert, Card, Col, Empty, Row, Statistic, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Row, Tag, Typography } from 'antd'
+import dayjs from 'dayjs'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
-import { meta, VAI_TRO } from '../constants/labels'
+import { SCHOOL_NAME_FULL } from '../constants/brand'
+import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { countOf } from '../lib/apiHelpers'
 import { useAsync } from '../lib/hooks'
 import { R, R_QUAN_LY, R_XEM_TOAN_BO } from '../layout/navigation'
@@ -27,6 +36,13 @@ interface StatItem {
   icon: ReactNode
   link: string
   load: () => Promise<number>
+}
+
+interface QuickLink {
+  show: boolean
+  to: string
+  label: string
+  icon: ReactNode
 }
 
 function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
@@ -204,9 +220,10 @@ function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
   return []
 }
 
-/** Trang chủ: lời chào + thẻ thống kê theo vai trò + việc cần làm. */
+/** Tổng quan sau đăng nhập: lời chào, số liệu theo vai trò và lối tắt công việc. */
 export function DashboardPage() {
   const { user, hasRole } = useAuth()
+  const navigate = useNavigate()
   const vaiTro = user?.vaiTro ?? ''
   const vaiTroNoiBo = user?.vaiTroNoiBo
   const laHrNoiBo = !vaiTroNoiBo || vaiTroNoiBo === 'HR' || vaiTroNoiBo === 'CaHai'
@@ -216,85 +233,166 @@ export function DashboardPage() {
   const { data: values, error } = useAsync(async () => {
     const results = await Promise.all(stats.map((item) => item.load().catch(() => 0)))
     return results
-  }, [vaiTro])
+  }, [vaiTro, vaiTroNoiBo])
 
   const role = meta(VAI_TRO, vaiTro)
+  const noiBoRole = vaiTroNoiBo ? meta(VAI_TRO_NOI_BO, vaiTroNoiBo) : null
+  const vaiTroPhu = (user?.vaiTroPhu ?? '')
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => meta(VAI_TRO, item).label)
 
-  const quickLinks = [
-    { show: hasRole(R.SinhVien), to: '/bang-tin', label: 'Lướt bảng tin thực tập' },
-    { show: hasRole(R.SinhVien), to: '/nhat-ky', label: 'Viết nhật ký tuần' },
-    { show: hasRole(R.SinhVien), to: '/bai-nop', label: 'Nộp báo cáo theo lịch' },
-    { show: hasRole(R.GiangVien), to: '/nhat-ky', label: 'Duyệt nhật ký tuần' },
-    { show: hasRole(R.GiangVien), to: '/cham-diem-san-pham', label: 'Chấm điểm sản phẩm' },
-    { show: hasRole(R.NhanVienDN) && laHrNoiBo, to: '/bai-tuyen-dung', label: 'Đăng bài tuyển dụng' },
-    { show: hasRole(R.NhanVienDN) && laHrNoiBo, to: '/ung-tuyen', label: 'Xử lý hồ sơ ứng tuyển' },
-    { show: hasRole(R.NhanVienDN) && laMentorNoiBo, to: '/cham-diem-doanh-nghiep', label: 'Chấm điểm quá trình' },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng' },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản / Import Excel' },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập' },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/thong-ke-diem', label: 'Xem thống kê điểm' },
-    { show: hasRole(R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon), to: '/thong-ke-diem', label: 'Xem thống kê điểm' },
+  const homNay = dayjs().format('dddd, DD/MM/YYYY')
+  const homNayText = homNay.charAt(0).toUpperCase() + homNay.slice(1)
+
+  const quickLinks: QuickLink[] = [
+    { show: hasRole(R.SinhVien), to: '/bang-tin', label: 'Lướt bảng tin thực tập', icon: <ReadOutlined /> },
+    { show: hasRole(R.SinhVien), to: '/nhat-ky', label: 'Viết nhật ký tuần', icon: <FormOutlined /> },
+    { show: hasRole(R.SinhVien), to: '/bai-nop', label: 'Nộp báo cáo theo lịch', icon: <FileProtectOutlined /> },
+    { show: hasRole(R.GiangVien), to: '/nhat-ky', label: 'Duyệt nhật ký tuần', icon: <CheckSquareOutlined /> },
+    { show: hasRole(R.GiangVien), to: '/cham-diem-san-pham', label: 'Chấm điểm sản phẩm', icon: <StarOutlined /> },
+    {
+      show: hasRole(R.NhanVienDN) && laHrNoiBo,
+      to: '/bai-tuyen-dung',
+      label: 'Đăng bài tuyển dụng',
+      icon: <FileTextOutlined />,
+    },
+    {
+      show: hasRole(R.NhanVienDN) && laHrNoiBo,
+      to: '/ung-tuyen',
+      label: 'Xử lý hồ sơ ứng tuyển',
+      icon: <SolutionOutlined />,
+    },
+    {
+      show: hasRole(R.NhanVienDN) && laMentorNoiBo,
+      to: '/cham-diem-doanh-nghiep',
+      label: 'Chấm điểm quá trình',
+      icon: <CheckSquareOutlined />,
+    },
+    { show: hasRole(R.GiaoVu, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng', icon: <FileTextOutlined /> },
+    { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản / Import Excel', icon: <TeamOutlined /> },
+    { show: hasRole(R.GiaoVu, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập', icon: <CalendarOutlined /> },
+    { show: hasRole(R.GiaoVu, R.Admin), to: '/thong-ke-diem', label: 'Xem thống kê điểm', icon: <BarChartOutlined /> },
+    {
+      show: hasRole(R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon),
+      to: '/thong-ke-diem',
+      label: 'Xem thống kê điểm',
+      icon: <BarChartOutlined />,
+    },
   ].filter((item) => item.show)
 
   return (
     <div>
       <PageHeader
-        title={`Xin chào, ${user?.hoTen ?? ''}`}
-        description={
-          <span>
-            Bạn đang đăng nhập với vai trò <Tag color={role.color}>{role.label}</Tag> ({user?.email})
-          </span>
-        }
+        title="Tổng quan"
+        description="Theo dõi nhanh tình hình thực tập và các việc cần xử lý theo vai trò của bạn."
       />
+
+      <div className="ojt-welcome-card">
+        <span className="ojt-welcome-avatar" aria-hidden="true">
+          <UserOutlined />
+        </span>
+        <div className="ojt-welcome-main">
+          <div className="ojt-welcome-title">Xin chào, {user?.hoTen ?? 'bạn'}</div>
+          <div className="ojt-welcome-sub">
+            {homNayText} · Vai trò <Tag color={role.color}>{role.label}</Tag>
+            {noiBoRole ? <Tag color={noiBoRole.color}>{noiBoRole.label}</Tag> : null}
+            {vaiTroPhu.map((label) => (
+              <Tag key={label} color="geekblue">
+                {label}
+              </Tag>
+            ))}
+            {user?.email ? <span> · {user.email}</span> : null}
+          </div>
+        </div>
+        <div className="ojt-welcome-actions">
+          <Button icon={<BellOutlined />} onClick={() => navigate('/thong-bao')}>
+            Thông báo
+          </Button>
+          <Button type="primary" icon={<IdcardOutlined />} onClick={() => navigate('/tai-khoan')}>
+            Tài khoản
+          </Button>
+        </div>
+      </div>
 
       {error ? <Alert type="error" showIcon message="Không tải được số liệu tổng quan" description={error} /> : null}
 
       <Row gutter={[16, 16]}>
         {stats.map((item, index) => (
-          <Col xs={24} sm={12} lg={6} key={item.key}>
-            <Link to={item.link}>
-              <Card hoverable>
-                <Statistic
-                  title={item.title}
-                  value={values ? values[index] : undefined}
-                  prefix={item.icon}
-                  loading={!values && !error}
-                />
+          <Col xs={24} sm={12} xl={6} key={item.key}>
+            <Link to={item.link} className="ojt-focusable">
+              <Card className="ojt-stat-card">
+                <span className={`ojt-stat-icon ojt-tone-${index % 4}`} aria-hidden="true">
+                  {item.icon}
+                </span>
+                <div>
+                  <div className="ojt-stat-label">{item.title}</div>
+                  <div className="ojt-stat-value">
+                    {values ? (values[index] ?? 0).toLocaleString('vi-VN') : error ? '—' : '…'}
+                  </div>
+                </div>
+                <ArrowRightOutlined className="ojt-stat-arrow" />
               </Card>
             </Link>
           </Col>
         ))}
       </Row>
 
-      <Card style={{ marginTop: 16 }} title="Việc cần làm">
-        {quickLinks.length === 0 ? (
-          <Empty description="Không có việc cần xử lý" />
-        ) : (
-          <Row gutter={[12, 12]}>
-            {quickLinks.map((link) => (
-              <Col xs={24} sm={12} lg={8} key={link.to + link.label}>
-                <Link to={link.to}>
-                  <Card size="small" hoverable>
-                    <Text strong>{link.label}</Text>
-                    <div>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        Mở chức năng
-                      </Text>
-                    </div>
-                  </Card>
-                </Link>
-              </Col>
-            ))}
-          </Row>
-        )}
-      </Card>
+      <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
+        <Col xs={24} lg={15}>
+          <Card
+            className="ojt-dash-card"
+            title="Việc cần làm"
+            extra={<Text type="secondary" style={{ fontSize: 12 }}>Theo vai trò của bạn</Text>}
+          >
+            {quickLinks.length === 0 ? (
+              <Empty description="Không có việc cần xử lý" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            ) : (
+              <div className="ojt-quick-grid">
+                {quickLinks.map((link) => (
+                  <Link to={link.to} key={link.to + link.label} className="ojt-quick-item">
+                    <span className="ojt-quick-icon" aria-hidden="true">
+                      {link.icon}
+                    </span>
+                    <span>{link.label}</span>
+                    <ArrowRightOutlined />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </Card>
+        </Col>
 
-      <Card style={{ marginTop: 16 }} title="Thông báo" extra={<Link to="/thong-bao">Xem tất cả</Link>}>
-        <Text type="secondary">
-          <BellOutlined /> Hệ thống gửi thông báo tự động khi có kết quả phỏng vấn, bài tuyển dụng được duyệt, nhật ký
-          được duyệt, điểm được công bố và nhắc hạn nộp báo cáo.
-        </Text>
-      </Card>
+        <Col xs={24} lg={9}>
+          <Card
+            className="ojt-dash-card"
+            title="Thông báo & nhắc hạn"
+            extra={<Link to="/thong-bao">Xem tất cả</Link>}
+          >
+            <Text type="secondary" style={{ fontSize: 13, lineHeight: 1.7 }}>
+              Hệ thống tự động gửi thông báo khi có kết quả phỏng vấn, bài tuyển dụng được duyệt, nhật ký được duyệt,
+              điểm được công bố và nhắc hạn nộp báo cáo.
+            </Text>
+            <div style={{ marginTop: 14 }}>
+              <Button block icon={<BellOutlined />} onClick={() => navigate('/thong-bao')}>
+                Mở trung tâm thông báo
+              </Button>
+            </div>
+          </Card>
+
+          <Card className="ojt-dash-card" title="Mẹo sử dụng" style={{ marginTop: 16 }}>
+            <ul className="ojt-tips">
+              <li>Dùng menu bên trái để chuyển nhanh giữa các nhóm chức năng.</li>
+              <li>Biểu tượng chuông hiển thị số thông báo chưa đọc và tự làm mới mỗi phút.</li>
+              <li>Cập nhật hồ sơ, CV và đổi mật khẩu trong mục Tài khoản của tôi.</li>
+              <li>
+                Cần hỗ trợ? Liên hệ giáo vụ khoa – {SCHOOL_NAME_FULL}.
+              </li>
+            </ul>
+          </Card>
+        </Col>
+      </Row>
     </div>
   )
 }

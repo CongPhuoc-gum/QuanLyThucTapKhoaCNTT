@@ -169,6 +169,7 @@ export function ToTrinhPage() {
     {
       title: 'Doanh nghiệp',
       dataIndex: 'tenDoanhNghiep',
+      width: 220,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenDoanhNghiep}</div>
@@ -184,7 +185,7 @@ export function ToTrinhPage() {
           {
             title: 'Sinh viên',
             key: 'sv',
-            width: 170,
+            width: 120,
             render: (_: unknown, record: ToTrinhDnNgoai) => (
               <div>
                 <div>{record.hoTenSinhVien ?? '—'}</div>
@@ -193,10 +194,11 @@ export function ToTrinhPage() {
             ),
           },
         ]),
-    { title: 'Đợt', key: 'dot', width: 170, render: (_, record) => record.tenDot ?? record.maDot },
+    { title: 'Đợt', key: 'dot', width: 160, render: (_, record) => record.tenDot ?? record.maDot },
     {
       title: 'Vị trí / người hướng dẫn',
       key: 'viTri',
+      width: 170,
       render: (_, record) => (
         <div>
           <div>{record.viTriThucTap ?? '—'}</div>
@@ -207,14 +209,20 @@ export function ToTrinhPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'trangThaiDuyet',
-      width: 130,
-      render: (value: string) => <StatusTag map={TRANG_THAI_TO_TRINH} value={value} />,
+      width: 140,
+      render: (value: string, record) => (
+        <div>
+          <StatusTag map={TRANG_THAI_TO_TRINH} value={value} />
+          <div className="ojt-muted" style={{ marginTop: 4 }}>
+            {formatDateTime(record.ngayTao)}
+          </div>
+        </div>
+      ),
     },
-    { title: 'Ngày nộp', dataIndex: 'ngayTao', width: 170, render: (value: string) => formatDateTime(value) },
     {
       title: '',
       key: 'actions',
-      width: 220,
+      width: 200,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -296,7 +304,7 @@ export function ToTrinhPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maToTrinh" scrollX={1050} emptyText="Chưa có tờ trình nào" />
+        <DataTable list={list} columns={columns} rowKey="maToTrinh" scrollX={1010} emptyText="Chưa có tờ trình nào" />
       </Card>
 
       <Drawer

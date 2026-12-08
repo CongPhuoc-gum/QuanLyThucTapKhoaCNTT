@@ -1,5 +1,6 @@
 import {
   BellOutlined,
+  DownOutlined,
   KeyOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
@@ -12,28 +13,30 @@ import {
   App as AntdApp,
   Avatar,
   Badge,
+  Breadcrumb,
   Button,
   Drawer,
   Dropdown,
   Grid,
   Layout,
   Menu,
-  Space,
   Tag,
-  Typography,
 } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { APP_NAME } from '../config'
+import { LOGO_URL, SCHOOL_NAME, SCHOOL_NAME_FULL, SYSTEM_NAME } from '../constants/brand'
 import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { http } from '../lib/http'
-import { NAV_GROUPS, R, findNavItem } from './navigation'
+import { NAV_GROUPS, R, findNavGroup, findNavItem } from './navigation'
 
 const { Header, Sider, Content } = Layout
-const { Text } = Typography
 
 const UNREAD_POLL_MS = 60_000
+const TONG_QUAN_PATH = '/tong-quan'
+
+/** Năm hiện tại dùng cho dòng bản quyền (tính một lần, tránh gọi Date khi render). */
+const CURRENT_YEAR = new Date().getFullYear()
 
 export function AppLayout() {
   const { user, logout, hasRole } = useAuth()
@@ -50,9 +53,14 @@ export function AppLayout() {
   const isMobile = screens.lg === false
 
   const currentNav = findNavItem(location.pathname)
+  const currentGroup = findNavGroup(location.pathname)
   const roleMeta = meta(VAI_TRO, user?.vaiTro)
   const noiBoMeta = meta(VAI_TRO_NOI_BO, user?.vaiTroNoiBo)
   const laNhanVienDn = user?.vaiTro === R.NhanVienDN
+
+  useEffect(() => {
+    document.title = currentNav ? `${currentNav.label} – ${SYSTEM_NAME}` : SYSTEM_NAME
+  }, [currentNav])
 
   const menuItems = useMemo(
     () =>
@@ -73,12 +81,32 @@ export function AppLayout() {
 
   const selectedKey = useMemo(() => {
     const flat = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.path))
-    if (location.pathname === '/') return '/'
+    if (location.pathname === TONG_QUAN_PATH) return TONG_QUAN_PATH
     const match = flat
-      .filter((path) => path !== '/' && location.pathname.startsWith(path))
+      .filter((path) => path !== TONG_QUAN_PATH && location.pathname.startsWith(path))
       .sort((a, b) => b.length - a.length)[0]
     return match ?? location.pathname
   }, [location.pathname])
+
+  const breadcrumbItems = useMemo(() => {
+    const items: Array<{ title: ReactNode }> = [
+      {
+        title:
+          location.pathname === TONG_QUAN_PATH ? (
+            'Tổng quan'
+          ) : (
+            <Link to={TONG_QUAN_PATH}>Tổng quan</Link>
+          ),
+      },
+    ]
+    if (currentGroup && currentGroup.key !== 'tong-quan') {
+      items.push({ title: currentGroup.label })
+    }
+    if (currentNav && currentNav.path !== TONG_QUAN_PATH) {
+      items.push({ title: currentNav.label })
+    }
+    return items
+  }, [currentGroup, currentNav, location.pathname])
 
   // Đếm thông báo chưa đọc (làm mới mỗi phút + khi đổi trang)
   useEffect(() => {
@@ -117,22 +145,14 @@ export function AppLayout() {
   }
 
   const brand = (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: collapsed && !isMobile ? '18px 16px' : '18px 20px',
-        fontWeight: 700,
-        color: '#1d4ed8',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-      }}
-    >
-      <Avatar shape="square" style={{ background: '#1d4ed8', flexShrink: 0 }}>
-        OJT
-      </Avatar>
-      {collapsed && !isMobile ? null : <span style={{ fontSize: 13, lineHeight: 1.3 }}>{APP_NAME}</span>}
+    <div className="ojt-sider-brand">
+      {collapsed && !isMobile ? (
+        <Avatar shape="square" size={38} style={{ background: '#1256b8', fontWeight: 700 }}>
+          UTE
+        </Avatar>
+      ) : (
+        <img className="ojt-sider-logo" src={LOGO_URL} alt={SCHOOL_NAME} />
+      )}
     </div>
   )
 
@@ -148,12 +168,13 @@ export function AppLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      {isMobile ? (
+      <Layout>
+        {isMobile ? (
         <Drawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           placement="left"
-          width={280}
+          width={286}
           closable={false}
           styles={{ body: { padding: 0 }, header: { display: 'none' } }}
         >
@@ -162,14 +183,21 @@ export function AppLayout() {
         </Drawer>
       ) : (
         <Sider
+          className="ojt-sider"
           collapsible
           collapsed={collapsed}
           onCollapse={setCollapsed}
           breakpoint="lg"
           collapsedWidth={64}
           theme="light"
-          width={248}
-          style={{ borderRight: '1px solid #e6e9ef', position: 'sticky', top: 0, height: '100vh', overflow: 'auto' }}
+          width={256}
+          style={{
+            borderRight: '1px solid #e6ebf3',
+            position: 'sticky',
+            top: 0,
+            height: '100vh',
+            overflow: 'auto',
+          }}
         >
           {brand}
           {menu}
@@ -177,94 +205,64 @@ export function AppLayout() {
       )}
 
       <Layout style={{ minWidth: 0 }}>
-        <Header
-          style={{
-            background: '#fff',
-            borderBottom: '1px solid #e6e9ef',
-            padding: isMobile ? '0 8px' : '0 20px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: isMobile ? 4 : 12,
-            position: 'sticky',
-            top: 0,
-            zIndex: 10,
-            height: 60,
-            lineHeight: '60px',
-          }}
-        >
-          {isMobile ? (
-            <Button
-              type="text"
-              aria-label="Mở menu"
-              icon={<MenuOutlined />}
-              onClick={() => setDrawerOpen(true)}
-              style={{ flexShrink: 0 }}
-            />
-          ) : (
-            <Button
-              type="text"
-              aria-label="Thu gọn menu"
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed((value) => !value)}
-              style={{ flexShrink: 0 }}
-            />
-          )}
+        <Header className="ojt-app-header">
+          <Button
+            type="text"
+            aria-label={isMobile ? 'Mở menu' : collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
+            icon={isMobile ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+            onClick={() => (isMobile ? setDrawerOpen(true) : setCollapsed((value) => !value))}
+            style={{ flexShrink: 0 }}
+          />
 
-          <Text strong style={{ fontSize: 15 }} ellipsis={{ tooltip: currentNav?.label }}>
-            {currentNav?.label ?? 'Trang chủ'}
-          </Text>
+          <Breadcrumb className="ojt-app-breadcrumb" items={breadcrumbItems} />
 
           <div style={{ flex: 1 }} />
 
-          <Space size={isMobile ? 4 : 16}>
-            <Badge count={unread} size="small" overflowCount={99}>
-              <Button
-                type="text"
-                aria-label="Thông báo"
-                icon={<BellOutlined style={{ fontSize: 18 }} />}
-                onClick={() => navigate('/thong-bao')}
-              />
-            </Badge>
+          <Badge count={unread} size="small" overflowCount={99}>
+            <Button
+              type="text"
+              aria-label={`Thông báo${unread > 0 ? ` (${unread} chưa đọc)` : ''}`}
+              icon={<BellOutlined style={{ fontSize: 18 }} />}
+              onClick={() => navigate('/thong-bao')}
+            />
+          </Badge>
 
-            <Dropdown
-              menu={{
-                items: [
-                  { key: 'account', icon: <UserOutlined />, label: 'Tài khoản của tôi' },
-                  { key: 'password', icon: <KeyOutlined />, label: 'Đổi mật khẩu' },
-                  { type: 'divider' },
-                  { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'account') navigate('/tai-khoan')
-                  if (key === 'password') navigate('/doi-mat-khau')
-                  if (key === 'logout') handleLogout()
-                },
-              }}
-              placement="bottomRight"
-            >
-              <Space style={{ cursor: 'pointer' }} size={8}>
-                <Avatar icon={<UserOutlined />} style={{ background: '#e0e7ff', color: '#1d4ed8' }} />
-                {isMobile ? null : (
-                  <span style={{ lineHeight: 1.2 }}>
-                    <Text strong style={{ display: 'block', fontSize: 13 }}>
-                      {user?.hoTen}
-                    </Text>
-                    <Tag color={roleMeta.color} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: '16px' }}>
-                      {roleMeta.label}
-                    </Tag>
+          <Dropdown
+            menu={{
+              items: [
+                { key: 'account', icon: <UserOutlined />, label: 'Tài khoản của tôi' },
+                { key: 'password', icon: <KeyOutlined />, label: 'Đổi mật khẩu' },
+                { type: 'divider' },
+                { key: 'logout', icon: <LogoutOutlined />, label: 'Đăng xuất', danger: true },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'account') navigate('/tai-khoan')
+                if (key === 'password') navigate('/doi-mat-khau')
+                if (key === 'logout') handleLogout()
+              },
+            }}
+            placement="bottomRight"
+          >
+            <button type="button" className="ojt-user-button" aria-label="Mở menu tài khoản">
+              <Avatar icon={<UserOutlined />} style={{ background: '#e0e7ff', color: '#1d4ed8', flexShrink: 0 }} />
+              {isMobile ? null : (
+                <span className="ojt-user-meta">
+                  <span className="ojt-user-name">{user?.hoTen}</span>
+                  <span className="ojt-user-role">
                     {laNhanVienDn && user?.vaiTroNoiBo ? (
-                      <Tag color={noiBoMeta.color} style={{ marginInlineStart: 4, fontSize: 11, lineHeight: '16px' }}>
-                        {noiBoMeta.label}
-                      </Tag>
-                    ) : null}
+                      <Tag color={noiBoMeta.color}>{noiBoMeta.label}</Tag>
+                    ) : (
+                      <Tag color={roleMeta.color}>{roleMeta.label}</Tag>
+                    )}
                   </span>
-                )}
-              </Space>
-            </Dropdown>
-          </Space>
+                </span>
+              )}
+              {isMobile ? null : <DownOutlined style={{ color: '#8b9bb4', fontSize: 10 }} />}
+            </button>
+          </Dropdown>
         </Header>
 
-        <Content style={{ padding: isMobile ? 12 : 20, background: '#f5f7fa' }}>
+        <Content style={{ padding: isMobile ? 12 : 24, background: '#f4f6fa' }}>
           {user?.canhBao ? (
             <Alert
               type={user.quaHanDoiMatKhau ? 'error' : 'warning'}
@@ -283,12 +281,14 @@ export function AppLayout() {
           <div style={{ maxWidth: 1400, margin: '0 auto' }}>
             <Outlet />
           </div>
-
-          <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: 12, padding: '24px 0 8px' }}>
-            {APP_NAME}
-          </div>
         </Content>
       </Layout>
+      </Layout>
+
+      <footer className="ojt-app-footer">
+        <span>© {CURRENT_YEAR} {SCHOOL_NAME_FULL}</span>
+        <span>{SYSTEM_NAME}</span>
+      </footer>
     </Layout>
   )
 }

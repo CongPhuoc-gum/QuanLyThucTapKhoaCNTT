@@ -140,11 +140,11 @@ export function DiemTongKetPage() {
         </div>
       ),
     },
-    { title: 'Giảng viên', dataIndex: 'tenGiangVien', width: 160, render: (v: string | null) => v ?? '—' },
+    { title: 'Giảng viên', dataIndex: 'tenGiangVien', width: 150, render: (v: string | null) => v ?? '—' },
     {
       title: 'Điểm thành phần',
       key: 'thanhPhan',
-      width: 190,
+      width: 150,
       render: (_, record) => (
         <div style={{ fontSize: 12 }}>
           <div>
@@ -159,7 +159,7 @@ export function DiemTongKetPage() {
     {
       title: 'Tổng',
       key: 'tong',
-      width: 170,
+      width: 150,
       render: (_, record) => (
         <div>
           <Tag color="blue">Tự động: {formatScore(record.diemTongTuDong)}</Tag>
@@ -175,19 +175,19 @@ export function DiemTongKetPage() {
     {
       title: 'Xếp loại',
       dataIndex: 'xepLoai',
-      width: 130,
+      width: 115,
       render: (value: string | null) => (value ? <StatusTag map={XEP_LOAI} value={value} /> : '—'),
     },
     {
       title: 'Công bố',
       dataIndex: 'trangThaiKhoa',
-      width: 130,
+      width: 115,
       render: (value: string) => <StatusTag map={TRANG_THAI_KHOA_DIEM} value={value} />,
     },
     {
       title: '',
       key: 'actions',
-      width: 230,
+      width: 150,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -292,7 +292,7 @@ export function DiemTongKetPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDiem" scrollX={1250} emptyText="Chưa có bảng điểm" />
+        <DataTable list={list} columns={columns} rowKey="maDiem" scrollX={1000} emptyText="Chưa có bảng điểm" />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width={680} onClose={() => setDetail(null)}>

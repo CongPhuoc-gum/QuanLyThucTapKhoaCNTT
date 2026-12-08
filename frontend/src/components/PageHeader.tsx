@@ -1,7 +1,7 @@
 import { Space, Typography } from 'antd'
 import type { ReactNode } from 'react'
 
-const { Title, Text } = Typography
+const { Title } = Typography
 
 interface PageHeaderProps {
   title: string
@@ -12,25 +12,12 @@ interface PageHeaderProps {
 /** Tiêu đề trang thống nhất cho toàn bộ giao diện. */
 export function PageHeader({ title, description, extra }: PageHeaderProps) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: 12,
-        alignItems: 'flex-start',
-        justifyContent: 'space-between',
-        marginBottom: 16,
-      }}
-    >
+    <div className="ojt-page-header">
       <div>
-        <Title level={4} style={{ margin: 0 }}>
+        <Title level={4} className="ojt-page-title">
           {title}
         </Title>
-        {description ? (
-          <Text type="secondary" style={{ fontSize: 13 }}>
-            {description}
-          </Text>
-        ) : null}
+        {description ? <div className="ojt-page-desc">{description}</div> : null}
       </div>
       {extra ? <Space wrap>{extra}</Space> : null}
     </div>
