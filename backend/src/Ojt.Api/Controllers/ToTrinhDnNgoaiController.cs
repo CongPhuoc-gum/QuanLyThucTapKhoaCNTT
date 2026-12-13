@@ -92,9 +92,9 @@ public class ToTrinhDnNgoaiController : ControllerBase
         return Ok(ApiResponse<object>.Ok(null!, "Đã xoá tờ trình.", TraceId));
     }
 
-    /// <summary>Giáo vụ duyệt / từ chối tờ trình; duyệt sẽ gắn hoặc tạo doanh nghiệp.</summary>
+    /// <summary>Trưởng bộ môn / Trưởng khoa / Admin duyệt / từ chối tờ trình; duyệt sẽ gắn hoặc tạo doanh nghiệp.</summary>
     [HttpPatch("{maToTrinh}/duyet")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<ToTrinhDnNgoaiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

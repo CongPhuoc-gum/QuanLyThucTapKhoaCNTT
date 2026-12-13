@@ -206,6 +206,10 @@ public class PhienOjtResponse
     public DateOnly? NgayBatDau { get; set; }
     public DateOnly? NgayKetThuc { get; set; }
     public string TrangThai { get; set; } = string.Empty;
+
+    /// <summary>TRUE = phiên chính tính điểm; FALSE = phiên phụ (nhãn "Phụ — không tính điểm").</summary>
+    public bool LaPhienChinh { get; set; } = true;
+
     public string? LyDoNghi { get; set; }
     public DateOnly? NgayNghi { get; set; }
     public string? GhiChu { get; set; }

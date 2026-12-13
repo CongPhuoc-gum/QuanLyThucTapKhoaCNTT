@@ -1,4 +1,4 @@
-import { EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
+import { DownloadOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -14,6 +14,7 @@ import {
   Row,
   Select,
   Space,
+  Statistic,
   Tag,
   Tooltip,
 } from 'antd'
@@ -27,17 +28,17 @@ import { TRANG_THAI_KHOA_DIEM, XEP_LOAI, optionsOf } from '../constants/labels'
 import { formatDateTime, formatScore } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R, R_QUAN_LY } from '../layout/navigation'
+import { R, R_KHOA_DIEM } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DiemTongKet, DotOjt, PhienOjt } from '../types/models'
+import type { DiemTongKet, DotOjt, PhienOjt, ThanhPhanDiem, ThongKeDiem } from '../types/models'
 
-/** Điểm tổng kết P4.4–P4.6: giảng viên chốt/ghi đè, giáo vụ khóa (công bố) và mở khóa. */
+/** Điểm tổng kết P4.4–P4.6: giảng viên chốt/ghi đè, Trưởng khoa khóa (công bố) và mở khóa. */
 export function DiemTongKetPage() {
   const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
 
   const canChot = hasRole(R.GiangVien, R.Admin)
-  const canKhoa = hasRole(...R_QUAN_LY)
+  const canKhoa = hasRole(...R_KHOA_DIEM)
 
   // Chỉ giảng viên phụ trách phiên (hoặc Admin) được ghi đè điểm của dòng đó
   const coTheChot = (record: DiemTongKet) =>
@@ -60,6 +61,49 @@ export function DiemTongKetPage() {
   const [lockTarget, setLockTarget] = useState<DiemTongKet | null>(null)
   const [lockForm] = Form.useForm<{ ghiChu?: string }>()
 
+  const [nhapTarget, setNhapTarget] = useState<{ record: DiemTongKet; thanhPhan: ThanhPhanDiem } | null>(null)
+  const [nhapForm] = Form.useForm<{ diem: number; ghiChu?: string }>()
+
+  const thanhPhanCuaDot = useAsync(async () => {
+    if (!maDot) return [] as ThanhPhanDiem[]
+    return http.get<ThanhPhanDiem[]>(`/dot/${maDot}/thanh-phan-diem`)
+  }, [maDot])
+  const cacThanhPhan = thanhPhanCuaDot.data ?? []
+
+  // Ma trận nhập điểm thành phần ở UI (backend vẫn kiểm): lõi đầu + hội đồng không nhập tại đây.
+  const coTheNhapThanhPhan = (tp: ThanhPhanDiem, record: DiemTongKet) => {
+    if (record.trangThaiKhoa === 'DaKhoa') return false
+    const dauDn = cacThanhPhan.find((t) => t.loaiNguoiCham === 'DoanhNghiep')
+    const dauGv = cacThanhPhan.find((t) => t.loaiNguoiCham === 'GiangVienHD')
+    if (tp.maThanhPhanDiem === dauDn?.maThanhPhanDiem || tp.maThanhPhanDiem === dauGv?.maThanhPhanDiem) return false
+    if (tp.loaiNguoiCham === 'HoiDong') return false
+    if (tp.loaiNguoiCham === 'TruongBoMon') return hasRole(R.TrungBoMon, R.Admin)
+    if (tp.loaiNguoiCham === 'GiangVienHD') return hasRole(R.GiangVien) || hasRole(R.Admin)
+    if (tp.loaiNguoiCham === 'DoanhNghiep') {
+      return hasRole(R.NhanVienDN) && (user?.vaiTroNoiBo === 'Mentor' || user?.vaiTroNoiBo === 'CaHai')
+    }
+    return false
+  }
+
+  const submitNhapThanhPhan = async (values: { diem: number; ghiChu?: string }) => {
+    if (!nhapTarget) return
+    setSaving(true)
+    try {
+      await http.put(
+        `/diem-tong-ket/${nhapTarget.record.maDiem}/thanh-phan/${nhapTarget.thanhPhan.maThanhPhanDiem}`,
+        { diem: values.diem, ghiChu: values.ghiChu?.trim() || null },
+      )
+      message.success('Đã lưu điểm thành phần')
+      setNhapTarget(null)
+      nhapForm.resetFields()
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const phiens = useAsync(async () => {
     if (!chotOpen) return [] as PhienOjt[]
@@ -67,6 +111,32 @@ export function DiemTongKetPage() {
       .get<PagedResult<PhienOjt>>('/phien-ojt', { page: 1, pageSize: 300, maDot })
       .then((r) => r.items)
   }, [chotOpen, maDot])
+
+  const thongKe = useAsync(async () => {
+    if (!maDot) return null
+    return http.get<ThongKeDiem>('/diem-tong-ket/thong-ke', { maDot })
+  }, [maDot])
+
+  const [dangXuatExcel, setDangXuatExcel] = useState(false)
+  const xuatExcel = async () => {
+    if (!maDot) return
+    setDangXuatExcel(true)
+    try {
+      const { blob, fileName } = await http.download('/diem-tong-ket/xuat-excel', { maDot })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = fileName
+      link.click()
+      URL.revokeObjectURL(url)
+      message.success('Đã xuất bảng điểm Excel')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setDangXuatExcel(false)
+    }
+  }
+  const canXuatExcel = hasRole(R.LanhDaoKhoa, R.GiaoVu, R.Admin)
 
   const list = usePagedList<DiemTongKet>(
     (page, pageSize) =>
@@ -141,21 +211,48 @@ export function DiemTongKetPage() {
       ),
     },
     { title: 'Giảng viên', dataIndex: 'tenGiangVien', width: 150, render: (v: string | null) => v ?? '—' },
-    {
-      title: 'Điểm thành phần',
-      key: 'thanhPhan',
-      width: 150,
-      render: (_, record) => (
-        <div style={{ fontSize: 12 }}>
-          <div>
-            DN ({record.trongSoDoanhNghiep}%): {formatScore(record.diemThucTap)}
-          </div>
-          <div>
-            GV ({record.trongSoGiangVien}%): {formatScore(record.diemSanPham)}
-          </div>
-        </div>
-      ),
-    },
+    ...(cacThanhPhan.length > 0
+      ? cacThanhPhan.map((tp) => ({
+          title: `${tp.tenThanhPhan} (${tp.trongSo}%)`,
+          key: `tp-${tp.maThanhPhanDiem}`,
+          width: 165,
+          render: (_: unknown, record: DiemTongKet) => {
+            const diem = record.diemThanhPhan?.find((t) => t.maThanhPhan === tp.maThanhPhanDiem)?.diem ?? null
+            return (
+              <Space direction="vertical" size={2}>
+                <span>{formatScore(diem)}</span>
+                {coTheNhapThanhPhan(tp, record) ? (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      nhapForm.setFieldsValue({ diem: diem ?? undefined, ghiChu: undefined })
+                      setNhapTarget({ record, thanhPhan: tp })
+                    }}
+                  >
+                    Nhập điểm
+                  </Button>
+                ) : null}
+              </Space>
+            )
+          },
+        }))
+      : [
+          {
+            title: 'Điểm thành phần',
+            key: 'thanhPhan',
+            width: 150,
+            render: (_: unknown, record: DiemTongKet) => (
+              <div style={{ fontSize: 12 }}>
+                <div>
+                  DN ({record.trongSoDoanhNghiep}%): {formatScore(record.diemThucTap)}
+                </div>
+                <div>
+                  GV ({record.trongSoGiangVien}%): {formatScore(record.diemSanPham)}
+                </div>
+              </div>
+            ),
+          },
+        ]),
     {
       title: 'Tổng',
       key: 'tong',
@@ -238,6 +335,11 @@ export function DiemTongKetPage() {
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
             </Button>
+            {canXuatExcel ? (
+              <Button icon={<DownloadOutlined />} loading={dangXuatExcel} onClick={() => void xuatExcel()} disabled={!maDot}>
+                Xuất Excel tổng hợp
+              </Button>
+            ) : null}
             {canChot ? (
               <Button
                 type="primary"
@@ -292,6 +394,38 @@ export function DiemTongKetPage() {
           </Col>
         </Row>
 
+        {thongKe.data ? (
+          <div style={{ marginBottom: 16 }}>
+            <Row gutter={12}>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="Tổng bản ghi" value={thongKe.data.tongSoBanGhi} />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="Đã công bố" value={thongKe.data.daKhoa} />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="Chưa đủ điểm" value={thongKe.data.chuaDuDiem} />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="TB đã công bố" value={thongKe.data.diemTrungBinhCuaDaKhoa ?? '—'} />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="Thấp nhất (đã công bố)" value={thongKe.data.diemThapNhat ?? '—'} />
+              </Col>
+              <Col xs={12} sm={6} md={4}>
+                <Statistic title="Cao nhất (đã công bố)" value={thongKe.data.diemCaoNhat ?? '—'} />
+              </Col>
+            </Row>
+            <Space wrap style={{ marginTop: 8 }}>
+              {Object.entries(thongKe.data.phanBoXepLoai).map(([k, v]) => (
+                <Tag key={k} color={v > 0 ? 'blue' : 'default'}>
+                  {XEP_LOAI[k]?.label ?? k}: {v}
+                </Tag>
+              ))}
+            </Space>
+          </div>
+        ) : null}
+
         <DataTable list={list} columns={columns} rowKey="maDiem" scrollX={1000} emptyText="Chưa có bảng điểm" />
       </Card>
 
@@ -310,6 +444,11 @@ export function DiemTongKetPage() {
             </Descriptions.Item>
             <Descriptions.Item label="Điểm doanh nghiệp">{formatScore(detail.diemThucTap)}</Descriptions.Item>
             <Descriptions.Item label="Điểm sản phẩm">{formatScore(detail.diemSanPham)}</Descriptions.Item>
+            {(detail.diemThanhPhan ?? []).map((tp) => (
+              <Descriptions.Item key={tp.maThanhPhan} label={`${tp.tenThanhPhan} (${tp.trongSo}%)`}>
+                {tp.diem !== null && tp.diem !== undefined ? formatScore(tp.diem) : '—'}
+              </Descriptions.Item>
+            ))}
             <Descriptions.Item label="Điểm tự động">{formatScore(detail.diemTongTuDong)}</Descriptions.Item>
             <Descriptions.Item label="Điểm điều chỉnh">{formatScore(detail.diemTongDieuChinh)}</Descriptions.Item>
             <Descriptions.Item label="Điểm cuối cùng">
@@ -417,6 +556,39 @@ export function DiemTongKetPage() {
           }
         />
         <Form form={lockForm} layout="vertical" onFinish={submitLock}>
+          <Form.Item name="ghiChu" label="Ghi chú" rules={[{ max: 500 }]}>
+            <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        open={Boolean(nhapTarget)}
+        title={`Nhập điểm thành phần: ${nhapTarget?.thanhPhan.tenThanhPhan ?? ''}`}
+        okText="Lưu điểm"
+        cancelText="Hủy"
+        confirmLoading={saving}
+        onCancel={() => setNhapTarget(null)}
+        onOk={() => nhapForm.submit()}
+        destroyOnHidden
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Điểm thành phần nhập tại đây sẽ được tính lại vào điểm tổng theo trọng số của đợt."
+        />
+        <Form form={nhapForm} layout="vertical" onFinish={submitNhapThanhPhan}>
+          <Form.Item
+            name="diem"
+            label="Điểm thành phần (0–100)"
+            rules={[
+              { required: true, message: 'Nhập điểm thành phần.' },
+              { type: 'number', min: 0, max: 100, message: 'Điểm phải từ 0 đến 100.' },
+            ]}
+          >
+            <InputNumber min={0} max={100} step={0.25} style={{ width: '100%' }} />
+          </Form.Item>
           <Form.Item name="ghiChu" label="Ghi chú" rules={[{ max: 500 }]}>
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>

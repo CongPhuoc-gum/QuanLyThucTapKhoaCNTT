@@ -6,8 +6,14 @@ public class PhienOjt : BaseEntity, IDeleteAuditable
     /// <summary>Đợt thực tập (FK dot_ojt).</summary>
     public string MaDot { get; set; } = string.Empty;
 
-    /// <summary>Sinh viên (FK sinh_vien). UNIQUE cùng MaDot.</summary>
+    /// <summary>Sinh viên (FK sinh_vien). Mỗi SV chỉ có tối đa 1 phiên chính trong đợt (partial unique).</summary>
     public string MaSinhVien { get; set; } = string.Empty;
+
+    /// <summary>TRUE = phiên chính tính điểm; phiên phụ không vào công thức điểm tổng.</summary>
+    public bool LaPhienChinh { get; set; } = true;
+
+    /// <summary>Đơn SV cho phép tạo phiên phụ (FK don_sv — thêm ở Đợt 2B, Đợt 2A chỉ có cột NULL).</summary>
+    public string? MaDonSv { get; set; }
 
     /// <summary>Doanh nghiệp tiếp nhận (FK doanh_nghiep).</summary>
     public string MaDoanhNghiep { get; set; } = string.Empty;

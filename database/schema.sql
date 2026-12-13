@@ -1,6 +1,8 @@
 ﻿-- ============================================================================
 -- SCHEMA SQL — Hệ thống OJT (Thực tập sinh tốt nghiệp)
--- Nguồn: ERD từ hình ảnh Model Explorer (34 bảng) + tài liệu thiết kế F:\DATN
+-- Nguồn: ERD từ hình ảnh Model Explorer (34 bảng gốc) + de_xuat_doanh_nghiep (Đợt 1, 35 bảng)
+-- + dot_thanh_phan_diem & bieu_mau (Đợt 2A, 37 bảng) + yeu_cau_them_slot & don_sv (Đợt 2B, 39 bảng)
+-- + diem_thanh_phan (Đợt 3A, 40 bảng) + hoi_dong/hoi_dong_thanh_vien/hoi_dong_sinh_vien/diem_hoi_dong/feedback_dn (Đợt 3B, 45 bảng) + tài liệu thiết kế F:\DATN
 -- CSDL: PostgreSQL 15+
 -- Quy ước: Bảng snake_case, Cột snake_case, PK CHAR(36) UUID, soft delete da_xoa
 -- Cách tạo: Tạo tất cả bảng trước, sau đó mới thêm FK bằng ALTER TABLE
@@ -101,6 +103,8 @@ CREATE TABLE doanh_nghiep (
     ngay_ket_thuc_hop_tac DATE,
     ma_giao_vu_phu_trach CHAR(36),
     ghi_chu VARCHAR(500),
+    -- Nguồn gốc bản ghi (vd. 'DeXuat' khi tạo từ bảng de_xuat_doanh_nghiep); đường tạo cũ để NULL.
+    nguon_goc VARCHAR(20),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -191,6 +195,7 @@ CREATE TABLE dot_ojt (
     ngay_ket_thuc DATE NOT NULL,
     han_ung_tuyen DATE,
     ngay_chot_danh_sach DATE,
+    han_nop_diem TIMESTAMPTZ,
     ngay_bat_dau_thuc_tap DATE,
     ngay_ket_thuc_thuc_tap DATE,
     ngay_cong_bo_diem DATE,
@@ -204,9 +209,70 @@ CREATE TABLE dot_ojt (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+CREATE TABLE dot_thanh_phan_diem (
+    ma_thanh_phan_diem CHAR(36) PRIMARY KEY,
+    ma_dot CHAR(36) NOT NULL,
+    ten_thanh_phan VARCHAR(150) NOT NULL,
+    loai_nguoi_cham VARCHAR(20) NOT NULL CHECK (loai_nguoi_cham IN ('DoanhNghiep','GiangVienHD','HoiDong','TruongBoMon')),
+    trong_so INT NOT NULL CHECK (trong_so > 0 AND trong_so <= 100),
+    thu_tu INT NOT NULL DEFAULT 0,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE bieu_mau (
+    ma_bieu_mau CHAR(36) PRIMARY KEY,
+    ten_bieu_mau VARCHAR(150) NOT NULL,
+    loai VARCHAR(20) NOT NULL CHECK (loai IN ('KeHoach','NhatKy','BaoCao','DanhGiaDn','GiayGioiThieu')),
+    file_url VARCHAR(255),
+    ghi_chu VARCHAR(500),
+    thu_tu INT NOT NULL DEFAULT 0,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE yeu_cau_them_slot (
+    ma_yeu_cau CHAR(36) PRIMARY KEY,
+    ma_bai CHAR(36) NOT NULL,
+    ma_dot CHAR(36) NOT NULL,
+    ma_nguoi_gui CHAR(36) NOT NULL,
+    so_luong_can_them INT NOT NULL CHECK (so_luong_can_them > 0),
+    ghi_chu VARCHAR(500),
+    trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChoPhanHoi' CHECK (trang_thai IN ('ChoPhanHoi','DaChapNhan','DaTuChoi')),
+    so_luong_them_thuc_te INT CHECK (so_luong_them_thuc_te IS NULL OR so_luong_them_thuc_te > 0),
+    ly_do_tu_choi VARCHAR(500),
+    ma_nguoi_phan_hoi CHAR(36),
+    ngay_phan_hoi TIMESTAMPTZ,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE don_sv (
+    ma_don CHAR(36) PRIMARY KEY,
+    ma_sinh_vien CHAR(36) NOT NULL,
+    ma_dot CHAR(36) NOT NULL,
+    loai_don VARCHAR(20) NOT NULL CHECK (loai_don IN ('DoiCho','LamThemDNThu2')),
+    ma_phien_hien_tai CHAR(36),
+    ma_bai_dn_moi CHAR(36),
+    ten_dn_moi VARCHAR(150),
+    ly_do VARCHAR(1000) NOT NULL,
+    trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChoDuyet' CHECK (trang_thai IN ('ChoDuyet','DaDuyet','DaTuChoi')),
+    ma_nguoi_duyet CHAR(36),
+    ngay_duyet TIMESTAMPTZ,
+    ly_do_tu_choi VARCHAR(500),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE lich_bao_cao (
     ma_lich CHAR(36) PRIMARY KEY,
     ma_dot CHAR(36) NOT NULL,
+    ma_giang_vien CHAR(36),
+    ma_bieu_mau CHAR(36),
     loai VARCHAR(20) NOT NULL CHECK (loai IN ('DeCuong','NhatKy','BieuMauKy','BaoCao')),
     tieu_de VARCHAR(150) NOT NULL,
     mo_ta VARCHAR(500),
@@ -272,6 +338,7 @@ CREATE TABLE bai_tuyen_dung (
     ngay_duyet TIMESTAMPTZ,
     ly_do_tra_ve VARCHAR(500),
     trang_thai_tuyen VARCHAR(20) NOT NULL DEFAULT 'DangTuyen' CHECK (trang_thai_tuyen IN ('DangTuyen','DaDong','DaKhoa')),
+    can_phong_van BOOLEAN NOT NULL DEFAULT TRUE,
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -335,6 +402,7 @@ CREATE TABLE ho_so_ung_tuyen (
     nguoi_quyet_dinh CHAR(36),
     ly_do_tu_choi VARCHAR(500),
     ngay_quyet_dinh TIMESTAMPTZ,
+    nguon_tiep_nhan VARCHAR(30),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -357,6 +425,9 @@ CREATE TABLE phien_ojt (
     ly_do_nghi VARCHAR(500),
     ngay_nghi DATE,
     nguoi_xac_nhan CHAR(36),
+    -- Phiên chính tính điểm (partial unique theo SV+đợt); ma_don_sv FK sẽ thêm ở Đợt 2B.
+    la_phien_chinh BOOLEAN NOT NULL DEFAULT TRUE,
+    ma_don_sv CHAR(36),
     ghi_chu VARCHAR(500),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
@@ -479,9 +550,9 @@ CREATE TABLE diem_tong_ket (
     diem_san_pham NUMERIC(5,2) CHECK (diem_san_pham BETWEEN 0 AND 100),
     trong_so_doanh_nghiep SMALLINT NOT NULL DEFAULT 30,
     trong_so_giang_vien SMALLINT NOT NULL DEFAULT 70,
-    diem_tong NUMERIC(5,2) GENERATED ALWAYS AS (
-        COALESCE(diem_thuc_tap * trong_so_doanh_nghiep / 100.0 + diem_san_pham * trong_so_giang_vien / 100.0, 0)
-    ) STORED,
+    -- Đợt 3A: service tính lại từ trọng số động trong transaction (không còn GENERATED);
+    -- NULL khi còn thành phần có trọng số > 0 chưa có điểm.
+    diem_tong NUMERIC(5,2) CHECK (diem_tong IS NULL OR diem_tong BETWEEN 0 AND 100),
     -- P4.4: giảng viên quyết định/ghi đè điểm tổng kết (NULL = dùng diem_tong tự động)
     diem_tong_dieu_chinh NUMERIC(5,2) CHECK (diem_tong_dieu_chinh BETWEEN 0 AND 100),
     xep_loai VARCHAR(2) CHECK (xep_loai IN ('A','B','C','D','F','W','I')),
@@ -494,7 +565,72 @@ CREATE TABLE diem_tong_ket (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- NHÓM 9 — DN NGOÀI LIÊN KẾT & HỌC PHẦN (3 bảng)
+CREATE TABLE hoi_dong (
+    ma_hoi_dong CHAR(36) PRIMARY KEY,
+    ma_dot CHAR(36) NOT NULL,
+    ten_hoi_dong VARCHAR(150) NOT NULL,
+    phong VARCHAR(100),
+    ghi_chu VARCHAR(500),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE hoi_dong_thanh_vien (
+    ma_hoi_dong_thanh_vien CHAR(36) PRIMARY KEY,
+    ma_hoi_dong CHAR(36) NOT NULL,
+    ma_giang_vien CHAR(36) NOT NULL,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE hoi_dong_sinh_vien (
+    ma_hoi_dong_sinh_vien CHAR(36) PRIMARY KEY,
+    ma_hoi_dong CHAR(36) NOT NULL,
+    ma_sinh_vien CHAR(36) NOT NULL,
+    ma_dot CHAR(36) NOT NULL,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE diem_hoi_dong (
+    ma_diem_hoi_dong CHAR(36) PRIMARY KEY,
+    ma_diem_tong_ket CHAR(36) NOT NULL,
+    ma_giang_vien CHAR(36) NOT NULL,
+    diem NUMERIC(4,2) NOT NULL CHECK (diem BETWEEN 0 AND 10),
+    ghi_chu VARCHAR(500),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE feedback_dn (
+    ma_feedback CHAR(36) PRIMARY KEY,
+    ma_phien CHAR(36) NOT NULL,
+    ma_sinh_vien CHAR(36) NOT NULL,
+    ma_doanh_nghiep CHAR(36) NOT NULL,
+    diem_hai_long INT NOT NULL CHECK (diem_hai_long BETWEEN 1 AND 5),
+    nhan_xet VARCHAR(500),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE diem_thanh_phan (
+    ma_diem_thanh_phan CHAR(36) PRIMARY KEY,
+    ma_diem_tong_ket CHAR(36) NOT NULL,
+    ma_thanh_phan CHAR(36) NOT NULL,
+    ma_nguoi_nhap CHAR(36),
+    diem NUMERIC(5,2) NOT NULL CHECK (diem BETWEEN 0 AND 100),
+    ghi_chu VARCHAR(500),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+-- NHÓM 9 — DN NGOÀI LIÊN KẾT, ĐỀ XUẤT DN & HỌC PHẦN (4 bảng)
 
 CREATE TABLE to_trinh_doanh_nghiep_ngoai (
     ma_to_trinh CHAR(36) PRIMARY KEY,
@@ -520,6 +656,36 @@ CREATE TABLE to_trinh_doanh_nghiep_ngoai (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+-- GV/giáo vụ đề xuất doanh nghiệp; trưởng bộ môn/trưởng khoa duyệt, giáo vụ tạo doanh_nghiep + cấp tài khoản.
+CREATE TABLE de_xuat_doanh_nghiep (
+    ma_de_xuat CHAR(36) PRIMARY KEY,
+    ma_nguoi_de_xuat CHAR(36) NOT NULL,
+    ten_doanh_nghiep VARCHAR(150) NOT NULL,
+    ma_so_thue VARCHAR(15) NOT NULL,
+    dia_chi VARCHAR(255),
+    email_lien_he VARCHAR(100),
+    dien_thoai_lien_he VARCHAR(15),
+    nguoi_lien_he VARCHAR(150),
+    website VARCHAR(200),
+    ho_ten_hr VARCHAR(100) NOT NULL,
+    email_hr VARCHAR(150) NOT NULL,
+    dien_thoai_hr VARCHAR(15),
+    ho_ten_mentor VARCHAR(100),
+    email_mentor VARCHAR(150),
+    dien_thoai_mentor VARCHAR(15),
+    so_sv_du_kien INT CHECK (so_sv_du_kien IS NULL OR so_sv_du_kien >= 0),
+    ghi_chu VARCHAR(500),
+    trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChoDuyet'
+        CHECK (trang_thai IN ('ChoDuyet','DaDuyet','DaTuChoi')),
+    ma_nguoi_duyet CHAR(36),
+    ngay_duyet TIMESTAMPTZ,
+    ly_do_tu_choi VARCHAR(500),
+    ma_doanh_nghiep CHAR(36),
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE hoc_phan (
     ma_hoc_phan CHAR(36) PRIMARY KEY,
     ten_hoc_phan VARCHAR(150) NOT NULL,
@@ -528,6 +694,9 @@ CREATE TABLE hoc_phan (
         CHECK (loai_mon IN ('HocKyDoanhNghiep','ThucTapTotNghiep')),
     hoc_ky VARCHAR(10),
     nam_hoc VARCHAR(10),
+    ma_qldt VARCHAR(20),
+    ma_ctdt VARCHAR(20),
+    khoa_ap_dung VARCHAR(100),
     so_tin_chi SMALLINT CHECK (so_tin_chi BETWEEN 1 AND 20),
     mo_ta VARCHAR(500),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -615,6 +784,9 @@ ALTER TABLE doanh_nghiep ADD CONSTRAINT fk_doanh_nghiep_ma_giao_vu_phu_trach FOR
 -- nhan_vien_dn
 ALTER TABLE nhan_vien_dn ADD CONSTRAINT fk_nhan_vien_dn_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
 ALTER TABLE nhan_vien_dn ADD CONSTRAINT fk_nhan_vien_dn_ma_nguoi_dung FOREIGN KEY (ma_nguoi_dung) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE de_xuat_doanh_nghiep ADD CONSTRAINT fk_de_xuat_ma_nguoi_de_xuat FOREIGN KEY (ma_nguoi_de_xuat) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE de_xuat_doanh_nghiep ADD CONSTRAINT fk_de_xuat_ma_nguoi_duyet FOREIGN KEY (ma_nguoi_duyet) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE de_xuat_doanh_nghiep ADD CONSTRAINT fk_de_xuat_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep);
 
 -- chung_chi_ngoai_ngu
 ALTER TABLE chung_chi_ngoai_ngu ADD CONSTRAINT fk_chung_chi_ngoai_ngu_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
@@ -631,7 +803,20 @@ ALTER TABLE kinh_nghiem ADD CONSTRAINT fk_kinh_nghiem_ma_sinh_vien FOREIGN KEY (
 ALTER TABLE dot_ojt ADD CONSTRAINT fk_dot_ojt_nguoi_tao FOREIGN KEY (nguoi_tao) REFERENCES nguoi_dung(ma_nguoi_dung);
 
 -- lich_bao_cao
+ALTER TABLE dot_thanh_phan_diem ADD CONSTRAINT fk_dot_thanh_phan_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
 ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_giang_vien FOREIGN KEY (ma_giang_vien) REFERENCES giang_vien(ma_giang_vien);
+ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_bieu_mau FOREIGN KEY (ma_bieu_mau) REFERENCES bieu_mau(ma_bieu_mau);
+ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_bai FOREIGN KEY (ma_bai) REFERENCES bai_tuyen_dung(ma_bai) ON DELETE CASCADE;
+ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_nguoi_gui FOREIGN KEY (ma_nguoi_gui) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_nguoi_phan_hoi FOREIGN KEY (ma_nguoi_phan_hoi) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE don_sv ADD CONSTRAINT fk_don_sv_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
+ALTER TABLE don_sv ADD CONSTRAINT fk_don_sv_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE don_sv ADD CONSTRAINT fk_don_sv_ma_phien_hien_tai FOREIGN KEY (ma_phien_hien_tai) REFERENCES phien_ojt(ma_phien);
+ALTER TABLE don_sv ADD CONSTRAINT fk_don_sv_ma_bai_dn_moi FOREIGN KEY (ma_bai_dn_moi) REFERENCES bai_tuyen_dung(ma_bai);
+ALTER TABLE don_sv ADD CONSTRAINT fk_don_sv_ma_nguoi_duyet FOREIGN KEY (ma_nguoi_duyet) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE phien_ojt ADD CONSTRAINT fk_phien_ojt_ma_don_sv FOREIGN KEY (ma_don_sv) REFERENCES don_sv(ma_don);
 ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_nguoi_tao FOREIGN KEY (nguoi_tao) REFERENCES nguoi_dung(ma_nguoi_dung);
 
 -- bo_rubric
@@ -708,6 +893,20 @@ ALTER TABLE danh_gia_san_pham ADD CONSTRAINT fk_danh_gia_san_pham_ma_giang_vien_
 ALTER TABLE diem_tong_ket ADD CONSTRAINT fk_diem_tong_ket_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
 ALTER TABLE diem_tong_ket ADD CONSTRAINT fk_diem_tong_ket_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
 ALTER TABLE diem_tong_ket ADD CONSTRAINT fk_diem_tong_ket_nguoi_khoa FOREIGN KEY (nguoi_khoa) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE diem_thanh_phan ADD CONSTRAINT fk_diem_thanh_phan_ma_diem_tong_ket FOREIGN KEY (ma_diem_tong_ket) REFERENCES diem_tong_ket(ma_diem) ON DELETE CASCADE;
+ALTER TABLE diem_thanh_phan ADD CONSTRAINT fk_diem_thanh_phan_ma_thanh_phan FOREIGN KEY (ma_thanh_phan) REFERENCES dot_thanh_phan_diem(ma_thanh_phan_diem);
+ALTER TABLE diem_thanh_phan ADD CONSTRAINT fk_diem_thanh_phan_ma_nguoi_nhap FOREIGN KEY (ma_nguoi_nhap) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE hoi_dong ADD CONSTRAINT fk_hoi_dong_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE hoi_dong_thanh_vien ADD CONSTRAINT fk_hoi_dong_tv_ma_hoi_dong FOREIGN KEY (ma_hoi_dong) REFERENCES hoi_dong(ma_hoi_dong) ON DELETE CASCADE;
+ALTER TABLE hoi_dong_thanh_vien ADD CONSTRAINT fk_hoi_dong_tv_ma_giang_vien FOREIGN KEY (ma_giang_vien) REFERENCES giang_vien(ma_giang_vien);
+ALTER TABLE hoi_dong_sinh_vien ADD CONSTRAINT fk_hoi_dong_sv_ma_hoi_dong FOREIGN KEY (ma_hoi_dong) REFERENCES hoi_dong(ma_hoi_dong) ON DELETE CASCADE;
+ALTER TABLE hoi_dong_sinh_vien ADD CONSTRAINT fk_hoi_dong_sv_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
+ALTER TABLE hoi_dong_sinh_vien ADD CONSTRAINT fk_hoi_dong_sv_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE diem_hoi_dong ADD CONSTRAINT fk_diem_hoi_dong_ma_diem_tong_ket FOREIGN KEY (ma_diem_tong_ket) REFERENCES diem_tong_ket(ma_diem) ON DELETE CASCADE;
+ALTER TABLE diem_hoi_dong ADD CONSTRAINT fk_diem_hoi_dong_ma_giang_vien FOREIGN KEY (ma_giang_vien) REFERENCES giang_vien(ma_giang_vien);
+ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_phien FOREIGN KEY (ma_phien) REFERENCES phien_ojt(ma_phien) ON DELETE CASCADE;
+ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
+ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
 
 -- to_trinh_doanh_nghiep_ngoai
 ALTER TABLE to_trinh_doanh_nghiep_ngoai ADD CONSTRAINT fk_to_trinh_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
@@ -735,14 +934,19 @@ ALTER TABLE lan_import ADD CONSTRAINT fk_lan_import_nguoi_thuc_hien FOREIGN KEY 
 
 ALTER TABLE ky_nang ADD CONSTRAINT uk_ky_nang_sv_danh_muc UNIQUE (ma_sinh_vien, ma_danh_muc_ky_nang);
 ALTER TABLE dot_ojt ADD CONSTRAINT uk_dot_ojt_hoc_ky_nam_hoc UNIQUE (hoc_ky, nam_hoc);
-ALTER TABLE lich_bao_cao ADD CONSTRAINT uk_lich_bao_cao_ma_dot_loai UNIQUE (ma_dot, loai);
-ALTER TABLE phien_ojt ADD CONSTRAINT uk_phien_ojt_sinh_vien_dot UNIQUE (ma_sinh_vien, ma_dot);
+-- (Đợt 2A) UNIQUE lich_bao_cao (ma_dot, loai) và phien_ojt (ma_sinh_vien, ma_dot) toàn phần
+-- được thay bằng partial unique ở BƯỚC 5 bên dưới.
 ALTER TABLE nhat_ky_tuan ADD CONSTRAINT uk_nhat_ky_tuan_phien_tuan UNIQUE (ma_phien, tuan);
 ALTER TABLE bai_nop ADD CONSTRAINT uk_bai_nop_phien_lich_ban UNIQUE (ma_phien, ma_lich, phien_ban);
 ALTER TABLE ho_so_ung_tuyen ADD CONSTRAINT uk_ho_so_ung_tuyen_sv_bai UNIQUE (ma_sinh_vien, ma_bai);
 ALTER TABLE danh_gia_thuc_tap ADD CONSTRAINT uk_danh_gia_thuc_tap_ma_phien UNIQUE (ma_phien);
 ALTER TABLE danh_gia_san_pham ADD CONSTRAINT uk_danh_gia_san_pham_ma_phien UNIQUE (ma_phien);
 ALTER TABLE diem_tong_ket ADD CONSTRAINT uk_diem_tong_ket_sinh_vien_dot UNIQUE (ma_sinh_vien, ma_dot);
+ALTER TABLE diem_thanh_phan ADD CONSTRAINT uk_diem_thanh_phan_diem_thanh_phan UNIQUE (ma_diem_tong_ket, ma_thanh_phan);
+ALTER TABLE hoi_dong_thanh_vien ADD CONSTRAINT uk_hoi_dong_thanh_vien UNIQUE (ma_hoi_dong, ma_giang_vien);
+ALTER TABLE hoi_dong_sinh_vien ADD CONSTRAINT uk_hoi_dong_sinh_vien_sv_dot UNIQUE (ma_sinh_vien, ma_dot);
+ALTER TABLE diem_hoi_dong ADD CONSTRAINT uk_diem_hoi_dong_diem_gv UNIQUE (ma_diem_tong_ket, ma_giang_vien);
+ALTER TABLE feedback_dn ADD CONSTRAINT uk_feedback_dn_ma_phien UNIQUE (ma_phien);
 
 -- ============================================================================
 -- BƯỚC 4: THÊM CHECK CONSTRAINT (trong số_dot_ojt)
@@ -773,6 +977,10 @@ CREATE UNIQUE INDEX ux_doanh_nghiep_mst ON doanh_nghiep(ma_so_thue) WHERE da_xoa
 CREATE INDEX idx_nhan_vien_dn_dn ON nhan_vien_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
 CREATE UNIQUE INDEX ux_nhan_vien_dn_nguoi_dung ON nhan_vien_dn(ma_nguoi_dung)
     WHERE da_xoa = FALSE AND ma_nguoi_dung IS NOT NULL;
+CREATE UNIQUE INDEX ux_de_xuat_ma_doanh_nghiep ON de_xuat_doanh_nghiep(ma_doanh_nghiep)
+    WHERE ma_doanh_nghiep IS NOT NULL AND da_xoa = FALSE;
+CREATE INDEX idx_de_xuat_nguoi_de_xuat ON de_xuat_doanh_nghiep(ma_nguoi_de_xuat) WHERE da_xoa = FALSE;
+CREATE INDEX idx_de_xuat_trang_thai ON de_xuat_doanh_nghiep(trang_thai) WHERE da_xoa = FALSE;
 
 CREATE INDEX idx_dot_ojt_trang_thai ON dot_ojt(trang_thai) WHERE da_xoa = FALSE;
 CREATE INDEX idx_dot_ojt_hoc_ky_nam_hoc ON dot_ojt(hoc_ky, nam_hoc) WHERE da_xoa = FALSE;
@@ -784,6 +992,24 @@ CREATE INDEX idx_bai_tuyen_dung_trang_thai ON bai_tuyen_dung(trang_thai_duyet) W
 CREATE INDEX idx_ho_so_ung_tuyen_sv ON ho_so_ung_tuyen(ma_sinh_vien) WHERE da_xoa = FALSE;
 CREATE INDEX idx_ho_so_ung_tuyen_bai ON ho_so_ung_tuyen(ma_bai) WHERE da_xoa = FALSE;
 
+CREATE UNIQUE INDEX ux_phien_chinh_sv_dot ON phien_ojt(ma_sinh_vien, ma_dot)
+    WHERE la_phien_chinh AND da_xoa = FALSE;
+CREATE INDEX idx_phien_ojt_sv_dot ON phien_ojt(ma_sinh_vien, ma_dot) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_lich_chung_dot_loai ON lich_bao_cao(ma_dot, loai)
+    WHERE ma_giang_vien IS NULL AND da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_lich_rieng_dot_loai_gv ON lich_bao_cao(ma_dot, loai, ma_giang_vien)
+    WHERE ma_giang_vien IS NOT NULL AND da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_hoi_dong_ten_dot ON hoi_dong(ma_dot, ten_hoi_dong) WHERE da_xoa = FALSE;
+CREATE INDEX idx_hoi_dong_dot ON hoi_dong(ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_hoi_dong_sv_hoi_dong ON hoi_dong_sinh_vien(ma_hoi_dong) WHERE da_xoa = FALSE;
+CREATE INDEX idx_diem_hoi_dong_diem ON diem_hoi_dong(ma_diem_tong_ket) WHERE da_xoa = FALSE;
+CREATE INDEX idx_feedback_dn_dn ON feedback_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_dot_thanh_phan_ten ON dot_thanh_phan_diem(ma_dot, ten_thanh_phan) WHERE da_xoa = FALSE;
+CREATE INDEX idx_dot_thanh_phan_dot ON dot_thanh_phan_diem(ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_yeu_cau_them_slot_bai ON yeu_cau_them_slot(ma_bai) WHERE da_xoa = FALSE;
+CREATE INDEX idx_yeu_cau_them_slot_dot ON yeu_cau_them_slot(ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_don_sv_sv_dot_loai ON don_sv(ma_sinh_vien, ma_dot, loai_don) WHERE da_xoa = FALSE;
+CREATE INDEX idx_don_sv_trang_thai ON don_sv(trang_thai) WHERE da_xoa = FALSE;
 CREATE INDEX idx_phien_ojt_dot ON phien_ojt(ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_phien_ojt_sv ON phien_ojt(ma_sinh_vien) WHERE da_xoa = FALSE;
 CREATE INDEX idx_phien_ojt_gv ON phien_ojt(ma_giang_vien) WHERE da_xoa = FALSE;
@@ -796,8 +1022,10 @@ CREATE INDEX idx_diem_tong_ket_dot ON diem_tong_ket(ma_dot) WHERE da_xoa = FALSE
 CREATE INDEX idx_diem_tong_ket_sv ON diem_tong_ket(ma_sinh_vien) WHERE da_xoa = FALSE;
 
 -- Học phần & đăng ký môn theo đợt
-CREATE UNIQUE INDEX ux_hoc_phan_ten_loai ON hoc_phan(ten_hoc_phan, loai_mon, hoc_ky, nam_hoc)
+CREATE UNIQUE INDEX ux_hoc_phan_ten_loai ON hoc_phan(ten_hoc_phan, loai_mon, hoc_ky, nam_hoc, khoa_ap_dung)
     WHERE da_xoa = FALSE;
+CREATE UNIQUE INDEX ux_hoc_phan_ma_qldt ON hoc_phan(ma_qldt)
+    WHERE da_xoa = FALSE AND ma_qldt IS NOT NULL;
 CREATE UNIQUE INDEX ux_dang_ky_mon_sv_dot ON dang_ky_mon(ma_sinh_vien, ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_dang_ky_mon_dot ON dang_ky_mon(ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_dang_ky_mon_hoc_phan ON dang_ky_mon(ma_hoc_phan) WHERE da_xoa = FALSE;
@@ -806,5 +1034,5 @@ CREATE INDEX idx_thong_bao_nguoi_dung ON thong_bao(ma_nguoi_dung) WHERE da_xoa =
 CREATE INDEX idx_nhat_ky_he_thong_ngay ON nhat_ky_he_thong(ngay_tao);
 
 -- ============================================================================
--- KẾT THÚC SCHEMA (34 bảng)
+-- KẾT THÚC SCHEMA (45 bảng)
 -- ============================================================================

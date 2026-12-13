@@ -32,9 +32,43 @@ public class TaoLichBaoCaoRequest
     [MaxLength(255, ErrorMessage = "Đường dẫn file mẫu tối đa 255 ký tự.")]
     public string? FileMauUrl { get; set; }
 
+    /// <summary>Biểu mẫu gắn với lịch (FK bieu_mau, nullable) — ưu tiên hơn FileMauUrl khi có.</summary>
+    public string? MaBieuMau { get; set; }
+
     public DateOnly? NgayBatDauNop { get; set; }
 
     /// <summary>Hạn nộp (bắt buộc).</summary>
+    public DateTime HanNop { get; set; }
+
+    public bool BatBuoc { get; set; } = true;
+}
+
+/// <summary>
+/// GVHD tạo lịch riêng cho nhóm của mình (Đợt 2A): giống lịch chung nhưng KHÔNG nhận MaGiangVien —
+/// service tự lấy từ hồ sơ GV đăng nhập; hạn không được muộn hơn mốc chung cùng loại.
+/// </summary>
+public class TaoLichCaNhanRequest
+{
+    [Required(ErrorMessage = "Đợt thực tập không được để trống.")]
+    public string MaDot { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Loại lịch không được để trống.")]
+    public string Loai { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = "Tiêu đề không được để trống.")]
+    [MaxLength(150, ErrorMessage = "Tiêu đề tối đa 150 ký tự.")]
+    public string TieuDe { get; set; } = string.Empty;
+
+    [MaxLength(500, ErrorMessage = "Mô tả tối đa 500 ký tự.")]
+    public string? MoTa { get; set; }
+
+    [MaxLength(255, ErrorMessage = "Đường dẫn file mẫu tối đa 255 ký tự.")]
+    public string? FileMauUrl { get; set; }
+
+    public string? MaBieuMau { get; set; }
+
+    public DateOnly? NgayBatDauNop { get; set; }
+
     public DateTime HanNop { get; set; }
 
     public bool BatBuoc { get; set; } = true;
@@ -56,6 +90,8 @@ public class SuaLichBaoCaoRequest
 
     [MaxLength(255, ErrorMessage = "Đường dẫn file mẫu tối đa 255 ký tự.")]
     public string? FileMauUrl { get; set; }
+
+    public string? MaBieuMau { get; set; }
 
     public DateOnly? NgayBatDauNop { get; set; }
 
@@ -82,6 +118,10 @@ public class LichBaoCaoResponse
     public string TieuDe { get; set; } = string.Empty;
     public string? MoTa { get; set; }
     public string? FileMauUrl { get; set; }
+    public string? MaGiangVien { get; set; }
+    public string? TenGiangVien { get; set; }
+    public string? MaBieuMau { get; set; }
+    public string? TenBieuMau { get; set; }
     public DateOnly? NgayBatDauNop { get; set; }
     public DateTime HanNop { get; set; }
     public bool BatBuoc { get; set; }

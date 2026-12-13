@@ -17,6 +17,7 @@ import {
   ReadOutlined,
   SafetyCertificateOutlined,
   SolutionOutlined,
+  SwapOutlined,
   StarOutlined,
   TeamOutlined,
   TrophyOutlined,
@@ -38,6 +39,15 @@ export const R = {
 
 /** Vai trò quản lý đào tạo (giáo vụ + admin). */
 export const R_QUAN_LY: string[] = [R.GiaoVu, R.Admin]
+
+/**
+ * Hằng riêng cho các hành động Đợt 0 (không đổi nghĩa R_QUAN_LY dùng chung ở nơi khác).
+ * hasRole hợp nhất vai trò chính + vai trò phụ (kiêm nhiệm).
+ */
+export const R_TRUONG_BO_MON_ADMIN: string[] = [R.TrungBoMon, R.Admin]
+export const R_DUYET_TIN: string[] = [R.TrungBoMon, R.Admin]
+export const R_DUYET_TO_TRINH: string[] = [R.TrungBoMon, R.LanhDaoKhoa, R.Admin]
+export const R_KHOA_DIEM: string[] = [R.LanhDaoKhoa, R.Admin]
 
 /** Vai trò xem toàn bộ dữ liệu (không phải dữ liệu của riêng mình). */
 export const R_XEM_TOAN_BO: string[] = [R.Admin, R.GiaoVu, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]
@@ -108,6 +118,36 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Hồ sơ ứng tuyển',
         icon: <SolutionOutlined />,
         roles: [R.SinhVien, R.NhanVienDN, ...R_QUAN_LY],
+      },
+      {
+        path: '/de-xuat-doanh-nghiep',
+        label: 'Đề xuất doanh nghiệp',
+        icon: <BankOutlined />,
+        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+      },
+      {
+        path: '/doanh-nghiep',
+        label: 'Doanh nghiệp',
+        icon: <DatabaseOutlined />,
+        roles: [R.GiangVien, R.NhanVienDN, ...R_XEM_TOAN_BO],
+      },
+      {
+        path: '/phan-cong',
+        label: 'Phân công đợt',
+        icon: <SwapOutlined />,
+        roles: [R.TrungBoMon, R.LanhDaoKhoa, R.Admin],
+      },
+      {
+        path: '/don-sv',
+        label: 'Đơn của sinh viên',
+        icon: <SolutionOutlined />,
+        roles: [R.SinhVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+      },
+      {
+        path: '/hoi-dong',
+        label: 'Hội đồng chấm điểm',
+        icon: <SafetyCertificateOutlined />,
+        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
       },
       {
         path: '/ho-so-ca-nhan',

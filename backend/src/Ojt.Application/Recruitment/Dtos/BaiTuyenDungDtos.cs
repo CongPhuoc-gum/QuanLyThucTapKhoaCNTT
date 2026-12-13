@@ -57,6 +57,9 @@ public class TaoBaiTuyenDungRequest
 
     public int SoLuong { get; set; }
 
+    /// <summary>FALSE = không phỏng vấn, tuyển thẳng theo chỉ tiêu (mặc định TRUE như tin cũ).</summary>
+    public bool CanPhongVan { get; set; } = true;
+
     public DateOnly? HanNopUngTuyen { get; set; }
 
     [MaxLength(150, ErrorMessage = "Địa điểm tối đa 150 ký tự.")]
@@ -121,6 +124,7 @@ public class BaiTuyenDungResponse
     public DateTime? NgayDuyet { get; set; }
     public string? LyDoTraVe { get; set; }
     public string TrangThaiTuyen { get; set; } = string.Empty;
+    public bool CanPhongVan { get; set; } = true;
     public int SoHoSoUngTuyen { get; set; }
     public List<YeuCauKyNangResponse> YeuCauKyNangs { get; set; } = new();
     public List<YeuCauNgoaiNguResponse> YeuCauNgoaiNgus { get; set; } = new();

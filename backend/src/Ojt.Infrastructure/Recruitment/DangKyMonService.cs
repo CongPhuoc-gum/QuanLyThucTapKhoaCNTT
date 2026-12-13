@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
@@ -22,17 +23,20 @@ public class DangKyMonService : IDangKyMonService
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
     private readonly IConfiguration _configuration;
+    private readonly IThongBaoNotifier _notifier;
 
     public DangKyMonService(
         IAppDbContext db,
         ICurrentUser currentUser,
         IAuditLogger audit,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
         _configuration = configuration;
+        _notifier = notifier;
     }
 
     public async Task<List<HocPhanResponse>> DanhSachHocPhanAsync(string? loaiMon, CancellationToken cancellationToken = default)
@@ -60,6 +64,9 @@ public class DangKyMonService : IDangKyMonService
                 LoaiMon = h.LoaiMon,
                 HocKy = h.HocKy,
                 NamHoc = h.NamHoc,
+                MaQldt = h.MaQldt,
+                MaCtdt = h.MaCtdt,
+                KhoaApDung = h.KhoaApDung,
                 SoTinChi = h.SoTinChi,
                 MoTa = h.MoTa,
                 SoSinhVienDangKy = _db.DangKyMons.Count(d => d.MaHocPhan == h.Id)
@@ -193,6 +200,9 @@ public class DangKyMonService : IDangKyMonService
         var tenFile = string.IsNullOrWhiteSpace(request.TenFile) ? "api-import" : request.TenFile.Trim();
         if (tenFile.Length > 255) tenFile = tenFile[..255];
 
+        // Đợt 2A: SV được đăng ký mới trong lượt import này (không gồm dòng bỏ qua trùng) sẽ nhận thông báo.
+        var maNguoiDungSvMoi = new List<string>();
+
         for (var i = 0; i < request.DanhSach.Count; i++)
         {
             var dong = request.DanhSach[i];
@@ -277,6 +287,7 @@ public class DangKyMonService : IDangKyMonService
 
                 // ---- Đăng ký đã tồn tại: bỏ qua nếu cùng học phần, phục hồi nếu đã xoá mềm ----
                 dangKyTheoSinhVien.TryGetValue(sinhVien.Id, out var dangKyCu);
+                var laDangKyMoiLanNay = dangKyCu is null || dangKyCu.DaXoa;
                 if (dangKyCu is not null && !dangKyCu.DaXoa)
                 {
                     if (dangKyCu.MaHocPhan == hocPhan.Id)
@@ -355,6 +366,10 @@ public class DangKyMonService : IDangKyMonService
 
                 dangKyTheoSinhVien[sinhVien.Id] = dangKy;
                 ketQua.ThanhCong++;
+
+                // Chỉ đăng ký mới/phục hồi mới ghi nhận gửi thông báo; dòng trùng đã continue ở trên.
+                if (laDangKyMoiLanNay && !string.IsNullOrWhiteSpace(sinhVien.MaNguoiDung))
+                    maNguoiDungSvMoi.Add(sinhVien.MaNguoiDung);
             }
             catch (Exception ex)
             {
@@ -368,6 +383,27 @@ public class DangKyMonService : IDangKyMonService
 
                 ketQua.ThatBai++;
                 ketQua.Loi.Add($"{nhanDong}: {ex.Message}");
+            }
+        }
+
+        // Thông báo cho SV vừa được đăng ký mới (lỗi gửi của từng SV không làm hỏng import).
+        foreach (var maNguoiDungSv in maNguoiDungSvMoi.Distinct())
+        {
+            try
+            {
+                await _notifier.GuiAsync(
+                    maNguoiDungSv,
+                    LoaiSuKienThongBao.HeThong,
+                    $"Đã đăng ký học phần {hocPhan.TenHocPhan}",
+                    $"Bạn đã được đăng ký học phần {hocPhan.TenHocPhan} trong đợt {dot.TenDot}. "
+                    + "Xem chi tiết tại mục \"Học phần đã đăng ký\".",
+                    "/dang-ky-cua-toi",
+                    guiMail: true,
+                    cancellationToken);
+            }
+            catch
+            {
+                // Lỗi gửi thông báo/mail của 1 SV không được làm hỏng kết quả import.
             }
         }
 

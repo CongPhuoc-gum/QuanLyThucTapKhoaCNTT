@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `frontend` trong compose).
-- `database/schema.sql` (34 bảng), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (45 bảng — thêm `de_xuat_doanh_nghiep` ở Đợt 1, `dot_thanh_phan_diem` + `bieu_mau` ở Đợt 2A, `yeu_cau_them_slot` + `don_sv` ở Đợt 2B, `diem_thanh_phan` ở Đợt 3A, `hoi_dong`/`hoi_dong_thanh_vien`/`hoi_dong_sinh_vien`/`diem_hoi_dong`/`feedback_dn` ở Đợt 3B), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -58,7 +58,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
-# 5. Kiểm tra 34 bảng
+# 5. Kiểm tra 45 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 
@@ -133,6 +133,7 @@ src/
 - **HR / Mentor trong doanh nghiệp** (`database/migrations/20261125_hr_mentor.sql`): `nhan_vien_dn.vai_tro_noi_bo` (`HR`/`Mentor`/`CaHai`, mặc định `CaHai`), `bai_tuyen_dung.ma_hr_phu_trach` (FK → `nhan_vien_dn`), `ho_so_ung_tuyen.ma_mentor` (FK → `nhan_vien_dn`) + `ngay_gan_mentor`. Chỉ mở rộng cột/FK, không thêm bảng (vẫn 34 bảng). Mentor tạo tự động từ import phiên có `nguoi_dung.mat_khau_hash = NULL` (không đăng nhập được) và `vai_tro_noi_bo = Mentor`.
 - **Kiêm nhiệm lãnh đạo** (`database/migrations/20261125_vai_tro_phu_chuc_vu.sql`): `nguoi_dung.vai_tro_phu` (danh sách cách nhau dấu phẩy; chỉ `LanhDaoKhoa`/`TrungKhoa`/`TrungBoMon`, phải khác vai trò chính và chỉ áp cho Giảng viên/Giáo vụ/Admin) + `giang_vien.chuc_vu` (chức vụ thực tế, vd. Phó Trưởng Bộ môn). JWT phát thêm claim role cho từng vai trò phụ và claim `vaiTroChinh`; `ICurrentUser.CacVaiTro` + `VaiTro.DuocXemToanBo(IEnumerable<string>)` mở quyền đọc, còn quyền ghi vẫn theo vai trò chính.
 - **Đăng ký học phần theo đợt** (`database/migrations/20261126_dang_ky_mon_theo_dot.sql`): `hoc_phan` thêm `loai_mon` (`HocKyDoanhNghiep`/`ThucTapTotNghiep`), `hoc_ky`, `nam_hoc`, `so_tin_chi`; `dang_ky_mon` thêm `ma_dot` (FK → `dot_ojt`), `trang_thai` (`DaDangKy`/`DaHuy`), `ngay_tao`/`ngay_sua` (bỏ `ngay_dang_ky`). UNIQUE partial `(ma_sinh_vien, ma_dot) WHERE da_xoa = FALSE` — mỗi SV chỉ 1 học phần/đợt; code phục hồi bản ghi xoá mềm thay vì insert mới. Không thêm bảng (vẫn 34 bảng). Seed sẵn 2 học phần UUID `abababab-…0001` (HKDN) và `…0002` (TTTN) + 1 đăng ký mẫu cho SV seed.
+- **Đề xuất doanh nghiệp** (`database/migrations/20261213_de_xuat_doanh_nghiep.sql`, Đợt 1): bảng thứ 35 `de_xuat_doanh_nghiep` + cột `doanh_nghiep.nguon_goc`. GV/Giáo vụ/Admin đề xuất; Trưởng bộ môn/Trưởng khoa/Admin duyệt (gửi mail cảm ơn); Giáo vụ/Admin tạo `doanh_nghiep` (`DangHopTac`, `nguon_goc='DeXuat'`, chống trùng MST đã chuẩn hoá → reused) và cấp tài khoản HR/Mentor từ đề xuất (2 mail riêng; cùng email → 1 tài khoản `CaHai`; mentor thiếu email → hồ sơ `mat_khau_hash=NULL` như import phiên). HR/CaHai tự thêm nhân viên DN mình; ngừng hợp tác bị chặn khi còn phiên `DangThucTap`.
 - Seed có **9 tài khoản**, tất cả dùng mật khẩu mặc định `Abc123456@` (admin, giáo vụ, GV, SV, mentor, `hr01@gmail.com` với `vai_tro_noi_bo = HR`, 3 vai trò lãnh đạo chỉ xem).
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.

@@ -7,7 +7,7 @@ import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { StatusTag } from '../../components/StatusTag'
 import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN } from '../../constants/labels'
 import { http, toApiError } from '../../lib/http'
-import { R, R_QUAN_LY } from '../../layout/navigation'
+import { R, R_DUYET_TIN, R_QUAN_LY } from '../../layout/navigation'
 import type { BaiTuyenDung } from '../../types/models'
 
 const { Text, Paragraph } = Typography
@@ -28,7 +28,9 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   const [chonHoSoOpen, setChonHoSoOpen] = useState(false)
   const [form] = Form.useForm<{ lyDo: string }>()
 
-  const canApprove = hasRole(...R_QUAN_LY)
+  // Duyệt/trả tin: Trưởng bộ môn/Admin (Đợt 0). Đóng bài khẩn cấp vẫn GiáoVu/Admin như cũ.
+  const canApprove = hasRole(...R_DUYET_TIN)
+  const canQuanLyDong = hasRole(...R_QUAN_LY)
   const isOwner =
     hasRole(R.NhanVienDN) &&
     (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai') &&
@@ -39,7 +41,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
     !!record &&
     record.trangThaiDuyet === 'DaDuyet' &&
     record.trangThaiTuyen === 'DangTuyen' &&
-    (canApprove || (isOwner && record.soLuongConLai <= 0))
+    (canQuanLyDong || (isOwner && record.soLuongConLai <= 0))
 
   const homNay = dayjs().startOf('day')
   const hanNopBai = record?.hanNopUngTuyen ? dayjs(record.hanNopUngTuyen) : null
@@ -108,7 +110,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
               <Popconfirm
                 title="Đóng bài tuyển dụng?"
                 description={
-                  canApprove
+                  canQuanLyDong
                     ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
                     : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
                 }

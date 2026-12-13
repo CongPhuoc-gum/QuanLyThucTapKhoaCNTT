@@ -28,6 +28,16 @@ public class DieuChinhDiemRequestValidator : AbstractValidator<DieuChinhDiemRequ
     }
 }
 
+public class NhapThanhPhanRequestValidator : AbstractValidator<NhapThanhPhanRequest>
+{
+    public NhapThanhPhanRequestValidator()
+    {
+        RuleFor(x => x.Diem).InclusiveBetween(0m, 100m)
+            .WithMessage("Điểm thành phần phải từ 0 đến 100.");
+        RuleFor(x => x.GhiChu).MaximumLength(500).WithMessage("Ghi chú tối đa 500 ký tự.");
+    }
+}
+
 public class KhoaDiemRequestValidator : AbstractValidator<KhoaDiemRequest>
 {
     public KhoaDiemRequestValidator()

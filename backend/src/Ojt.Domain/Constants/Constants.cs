@@ -187,6 +187,90 @@ public static class TrangThaiDuyetToTrinh
     public const string TuChoi = "TuChoi";
 }
 
+/// <summary>Trạng thái đề xuất doanh nghiệp (CHECK constraint bảng de_xuat_doanh_nghiep).</summary>
+public static class TrangThaiDeXuatDoanhNghiep
+{
+    public const string ChoDuyet = "ChoDuyet";
+    public const string DaDuyet = "DaDuyet";
+    public const string DaTuChoi = "DaTuChoi";
+
+    public static readonly string[] TatCa = { ChoDuyet, DaDuyet, DaTuChoi };
+
+    public static bool HopLe(string? giaTri) => giaTri is ChoDuyet or DaDuyet or DaTuChoi;
+}
+
+/// <summary>Loại người chấm của một thành phần điểm đợt (CHECK constraint bảng dot_thanh_phan_diem).</summary>
+public static class LoaiNguoiChamDiem
+{
+    public const string DoanhNghiep = "DoanhNghiep";
+    public const string GiangVienHD = "GiangVienHD";
+    public const string HoiDong = "HoiDong";
+    public const string TruongBoMon = "TruongBoMon";
+
+    public static readonly string[] TatCa = { DoanhNghiep, GiangVienHD, HoiDong, TruongBoMon };
+
+    public static bool HopLe(string? giaTri) => giaTri is DoanhNghiep or GiangVienHD or HoiDong or TruongBoMon;
+}
+
+/// <summary>Loại biểu mẫu báo cáo (CHECK constraint bảng bieu_mau).</summary>
+public static class LoaiBieuMau
+{
+    public const string KeHoach = "KeHoach";
+    public const string NhatKy = "NhatKy";
+    public const string BaoCao = "BaoCao";
+    public const string DanhGiaDn = "DanhGiaDn";
+    public const string GiayGioiThieu = "GiayGioiThieu";
+
+    public static readonly string[] TatCa = { KeHoach, NhatKy, BaoCao, DanhGiaDn, GiayGioiThieu };
+
+    public static bool HopLe(string? giaTri) => giaTri is KeHoach or NhatKy or BaoCao or DanhGiaDn or GiayGioiThieu;
+}
+
+/// <summary>Nguồn tiếp nhận hồ sơ ứng tuyển (cột ho_so_ung_tuyen.nguon_tiep_nhan).</summary>
+public static class NguonTiepNhan
+{
+    public const string Thuong = "Thuong";
+    public const string RandomChotDanhSach = "RandomChotDanhSach";
+    public const string ThemTrucTiep = "ThemTrucTiep";
+    public const string DonLamThem = "DonLamThem";
+    public const string DonDoiCho = "DonDoiCho";
+}
+
+/// <summary>Trạng thái yêu cầu doanh nghiệp mở thêm chỉ tiêu (CHECK constraint bảng yeu_cau_them_slot).</summary>
+public static class TrangThaiYeuCauThemSlot
+{
+    public const string ChoPhanHoi = "ChoPhanHoi";
+    public const string DaChapNhan = "DaChapNhan";
+    public const string DaTuChoi = "DaTuChoi";
+
+    public static readonly string[] TatCa = { ChoPhanHoi, DaChapNhan, DaTuChoi };
+
+    public static bool HopLe(string? giaTri) => giaTri is ChoPhanHoi or DaChapNhan or DaTuChoi;
+}
+
+/// <summary>Loại đơn của sinh viên (CHECK constraint bảng don_sv).</summary>
+public static class LoaiDonSv
+{
+    public const string DoiCho = "DoiCho";
+    public const string LamThemDNThu2 = "LamThemDNThu2";
+
+    public static readonly string[] TatCa = { DoiCho, LamThemDNThu2 };
+
+    public static bool HopLe(string? giaTri) => giaTri is DoiCho or LamThemDNThu2;
+}
+
+/// <summary>Trạng thái đơn SV (CHECK constraint bảng don_sv).</summary>
+public static class TrangThaiDonSv
+{
+    public const string ChoDuyet = "ChoDuyet";
+    public const string DaDuyet = "DaDuyet";
+    public const string DaTuChoi = "DaTuChoi";
+
+    public static readonly string[] TatCa = { ChoDuyet, DaDuyet, DaTuChoi };
+
+    public static bool HopLe(string? giaTri) => giaTri is ChoDuyet or DaDuyet or DaTuChoi;
+}
+
 /// <summary>
 /// Trạng thái xác minh chứng chỉ ngoại ngữ (cột không có CHECK constraint nên dùng hằng số nội bộ).
 /// </summary>
@@ -373,6 +457,17 @@ public static class TenBang
     public const string LichBaoCao = "lich_bao_cao";
     public const string BaiNop = "bai_nop";
     public const string ToTrinhDoanhNghiepNgoai = "to_trinh_doanh_nghiep_ngoai";
+    public const string DeXuatDoanhNghiep = "de_xuat_doanh_nghiep";
+    public const string DotThanhPhanDiem = "dot_thanh_phan_diem";
+    public const string BieuMau = "bieu_mau";
+    public const string DiemThanhPhan = "diem_thanh_phan";
+    public const string HoiDong = "hoi_dong";
+    public const string HoiDongThanhVien = "hoi_dong_thanh_vien";
+    public const string HoiDongSinhVien = "hoi_dong_sinh_vien";
+    public const string DiemHoiDong = "diem_hoi_dong";
+    public const string FeedbackDn = "feedback_dn";
+    public const string YeuCauThemSlot = "yeu_cau_them_slot";
+    public const string DonSv = "don_sv";
     public const string ChungChiNgoaiNgu = "chung_chi_ngoai_ngu";
     public const string KyNang = "ky_nang";
     public const string KinhNghiem = "kinh_nghiem";

@@ -36,13 +36,28 @@ public static class XepLoaiDiem
 {
     /// <summary>Điểm tổng tự động 0–100; null khi thiếu một trong hai đầu điểm.</summary>
     public static decimal? TinhDiemTuDong(decimal? diemThucTap, decimal? diemSanPham, int trongSoDn, int trongSoGv)
-    {
-        if (diemThucTap is null || diemSanPham is null) return null;
+        => TinhDiemTuDongTuThanhPhan(new[]
+        {
+            (trongSoDn, diemThucTap),
+            (trongSoGv, diemSanPham)
+        });
 
-        return Math.Round(
-            (diemThucTap.Value * trongSoDn + diemSanPham.Value * trongSoGv) / 100m,
-            2,
-            MidpointRounding.AwayFromZero);
+    /// <summary>
+    /// Điểm tổng tự động theo trọng số động N thành phần (Đợt 3A):
+    /// null nếu BẤT KỲ thành phần có trọng số > 0 nào thiếu điểm;
+    /// ngược lại = Σ(trọng số × điểm) / 100, làm tròn 2 chữ số AwayFromZero như công thức cũ.
+    /// </summary>
+    public static decimal? TinhDiemTuDongTuThanhPhan(IReadOnlyList<(int TrongSo, decimal? Diem)> thanhPhan)
+    {
+        decimal tong = 0m;
+        foreach (var (trongSo, diem) in thanhPhan)
+        {
+            if (trongSo <= 0) continue;
+            if (diem is null) return null;
+            tong += diem.Value * trongSo;
+        }
+
+        return Math.Round(tong / 100m, 2, MidpointRounding.AwayFromZero);
     }
 
     /// <summary>Điểm cuối cùng dùng để xếp loại và công bố.</summary>

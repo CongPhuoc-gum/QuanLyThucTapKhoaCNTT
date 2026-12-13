@@ -9,8 +9,8 @@ using Ojt.Domain.Constants;
 namespace Ojt.Api.Controllers;
 
 /// <summary>
-/// Lịch nộp báo cáo theo đợt: giáo vụ cấu hình hạn nộp (đề cương, nhật ký, biểu mẫu ký, báo cáo)
-/// và khóa/mở hạn nộp (P3.4).
+/// Lịch nộp báo cáo theo đợt (P3.4 + Đợt 2A): Trưởng bộ môn/Admin cấu hình mốc chung,
+/// GVHD tự tạo lịch riêng cho nhóm mình (không muộn hơn mốc chung).
 /// </summary>
 [ApiController]
 [Route("api/v1/lich-bao-cao")]
@@ -47,9 +47,9 @@ public class LichBaoCaoController : ControllerBase
         return Ok(ApiResponse<LichBaoCaoResponse>.Ok(data, null, TraceId));
     }
 
-    /// <summary>Giáo vụ tạo lịch nộp cho một đợt (mỗi đợt một lịch cho mỗi loại).</summary>
+    /// <summary>Trưởng bộ môn/Admin tạo mốc chung cho một đợt (mỗi đợt một mốc chung cho mỗi loại).</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<LichBaoCaoResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -63,9 +63,9 @@ public class LichBaoCaoController : ControllerBase
             ApiResponse<LichBaoCaoResponse>.Ok(data, "Tạo lịch nộp báo cáo thành công.", TraceId));
     }
 
-    /// <summary>Giáo vụ cập nhật lịch nộp (chỉ khi lịch chưa khóa).</summary>
+    /// <summary>Trưởng bộ môn/Admin cập nhật lịch nộp (chỉ khi lịch chưa khóa).</summary>
     [HttpPut("{maLich}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<LichBaoCaoResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -78,9 +78,9 @@ public class LichBaoCaoController : ControllerBase
         return Ok(ApiResponse<LichBaoCaoResponse>.Ok(data, "Cập nhật lịch nộp báo cáo thành công.", TraceId));
     }
 
-    /// <summary>Khóa hoặc mở khóa lịch nộp; khóa sẽ chuyển bài nộp muộn sang trạng thái Khoa.</summary>
+    /// <summary>Trưởng bộ môn/Admin khóa hoặc mở khóa lịch nộp; khóa sẽ chuyển bài nộp muộn sang trạng thái Khoa.</summary>
     [HttpPatch("{maLich}/khoa")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<LichBaoCaoResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -96,9 +96,9 @@ public class LichBaoCaoController : ControllerBase
             TraceId));
     }
 
-    /// <summary>Giáo vụ xoá mềm lịch nộp (chỉ khi chưa có bài nộp và chưa khóa).</summary>
+    /// <summary>Trưởng bộ môn/Admin xoá mềm lịch nộp (chỉ khi chưa có bài nộp và chưa khóa).</summary>
     [HttpDelete("{maLich}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -108,5 +108,24 @@ public class LichBaoCaoController : ControllerBase
     {
         await _service.XoaAsync(maLich, cancellationToken);
         return Ok(ApiResponse<object>.Ok(null!, "Đã xoá lịch nộp báo cáo.", TraceId));
+    }
+
+    /// <summary>
+    /// GVHD tạo lịch riêng cho nhóm của mình — ma_giang_vien tự lấy từ hồ sơ GV đăng nhập (không nhận từ client);
+    /// hạn nộp không được muộn hơn mốc chung cùng loại trong đợt (422 nếu muộn hơn).
+    /// </summary>
+    [HttpPost("ca-nhan")]
+    [Authorize(Roles = VaiTro.GiangVien)]
+    [ProducesResponseType(typeof(ApiResponse<LichBaoCaoResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> TaoCaNhan([FromBody] TaoLichCaNhanRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.TaoCaNhanAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<LichBaoCaoResponse>.Ok(data, "Đã tạo lịch riêng cho nhóm của bạn.", TraceId));
     }
 }

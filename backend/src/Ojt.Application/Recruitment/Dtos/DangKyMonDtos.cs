@@ -10,6 +10,9 @@ public class HocPhanResponse
     public string LoaiMon { get; set; } = string.Empty;
     public string? HocKy { get; set; }
     public string? NamHoc { get; set; }
+    public string? MaQldt { get; set; }
+    public string? MaCtdt { get; set; }
+    public string? KhoaApDung { get; set; }
     public short? SoTinChi { get; set; }
     public string? MoTa { get; set; }
 

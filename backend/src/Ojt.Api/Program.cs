@@ -18,6 +18,9 @@ using Ojt.Application.Auth.Dtos;
 using Ojt.Application.Auth.Validators;
 using Ojt.Application.Common;
 using Ojt.Application.Companies;
+using Ojt.Application.DeXuatDoanhNghiep;
+using Ojt.Application.DeXuatDoanhNghiep.Dtos;
+using Ojt.Application.DeXuatDoanhNghiep.Validators;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
 using Ojt.Application.Internship.Validators;
@@ -163,6 +166,7 @@ builder.Services.AddScoped<ITokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IDoanhNghiepService, DoanhNghiepService>();
+builder.Services.AddScoped<IDeXuatDoanhNghiepService, DeXuatDoanhNghiepService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
 builder.Services.AddSingleton<ILoginAttemptTracker, RedisLoginAttemptTracker>();
 
@@ -257,6 +261,28 @@ builder.Services.AddScoped<IValidator<DashboardDiemQuery>, DashboardDiemQueryVal
 builder.Services.AddScoped<IValidator<ThongBaoQuery>, ThongBaoQueryValidator>();
 builder.Services.AddScoped<IValidator<GuiThongBaoRequest>, GuiThongBaoRequestValidator>();
 builder.Services.AddScoped<IValidator<NhatKyHeThongQuery>, NhatKyHeThongQueryValidator>();
+builder.Services.AddScoped<IValidator<TaoDeXuatDoanhNghiepRequest>, TaoDeXuatDoanhNghiepRequestValidator>();
+builder.Services.AddScoped<IValidator<TuChoiDeXuatDoanhNghiepRequest>, TuChoiDeXuatDoanhNghiepRequestValidator>();
+builder.Services.AddScoped<IValidator<ThemNhanVienDnRequest>, ThemNhanVienDnRequestValidator>();
+builder.Services.AddScoped<IValidator<LuuThanhPhanDiemRequest>, LuuThanhPhanDiemRequestValidator>();
+builder.Services.AddScoped<IBieuMauService, BieuMauService>();
+builder.Services.AddScoped<IValidator<TaoBieuMauRequest>, TaoBieuMauRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaBieuMauRequest>, SuaBieuMauRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoLichCaNhanRequest>, TaoLichCaNhanRequestValidator>();
+builder.Services.AddScoped<IPhanCongService, PhanCongService>();
+builder.Services.AddScoped<IDonSvService, DonSvService>();
+builder.Services.AddScoped<IValidator<TaoYeuCauThemSlotRequest>, TaoYeuCauThemSlotRequestValidator>();
+builder.Services.AddScoped<IValidator<PhanHoiYeuCauRequest>, PhanHoiYeuCauRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoDonSvRequest>, TaoDonSvRequestValidator>();
+builder.Services.AddScoped<IValidator<TuChoiDonSvRequest>, TuChoiDonSvRequestValidator>();
+builder.Services.AddScoped<IValidator<NhapThanhPhanRequest>, NhapThanhPhanRequestValidator>();
+builder.Services.AddScoped<IHoiDongService, HoiDongService>();
+builder.Services.AddScoped<IFeedbackDnService, FeedbackDnService>();
+builder.Services.AddScoped<IValidator<TaoHoiDongRequest>, TaoHoiDongRequestValidator>();
+builder.Services.AddScoped<IValidator<SuaHoiDongRequest>, SuaHoiDongRequestValidator>();
+builder.Services.AddScoped<IValidator<GanSinhVienHoiDongRequest>, GanSinhVienHoiDongRequestValidator>();
+builder.Services.AddScoped<IValidator<NhapDiemHoiDongRequest>, NhapDiemHoiDongRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoFeedbackDnRequest>, TaoFeedbackDnRequestValidator>();
 
 // ---------------------------------------------------------------------------
 // Authentication / Authorization

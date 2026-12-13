@@ -197,6 +197,15 @@ public class InternshipServiceTests
 
     private static FakeCurrentUser GiaoVu() => new() { VaiTro = VaiTro.GiaoVu };
 
+    /// <summary>Người duyệt tờ trình DN ngoài từ Đợt 0: Trưởng bộ môn (hoặc kiêm nhiệm).</summary>
+    private static FakeCurrentUser NguoiDuyetToTrinh() => new() { VaiTro = VaiTro.TrungBoMon };
+
+    private static FakeCurrentUser GiaoVuKiemTruongBoMon() => new()
+    {
+        VaiTro = VaiTro.GiaoVu,
+        VaiTroPhu = VaiTro.TrungBoMon
+    };
+
     // -------------------------------------------------------------------
     // Helper tạo service
     // -------------------------------------------------------------------
@@ -232,7 +241,7 @@ public class InternshipServiceTests
         });
 
     private static async Task<LichBaoCaoResponse> TaoLichAsync(BoiCanh c, DateTime? hanNop = null)
-        => await TaoLichService(c, GiaoVu()).TaoAsync(new TaoLichBaoCaoRequest
+        => await TaoLichService(c, NguoiDuyetToTrinh()).TaoAsync(new TaoLichBaoCaoRequest
         {
             MaDot = c.MaDot,
             Loai = LoaiLichBaoCao.BaoCao,
@@ -259,20 +268,108 @@ public class InternshipServiceTests
     }
 
     [Fact]
-    public async Task P31_TaoPhien_TrungSinhVienTrongDot_Tra409()
+    public async Task P31_TaoPhien_DotKhongCoNgayThucTap_LayTuNgayKhungDot()
+    {
+        var c = await ChuanBiAsync();
+
+        // Đợt chỉ có ngày khung (NgayBatDau/NgayKetThuc), Ngay*ThucTap = null như UI Đợt 0 tạo mới.
+        c.Dot.NgayBatDauThucTap = null;
+        c.Dot.NgayKetThucThucTap = null;
+        await c.Db.SaveChangesAsync();
+
+        var kq = await TaoPhienAsync(c);
+
+        Assert.Equal(new DateOnly(2026, 9, 1), kq.NgayBatDau);
+        Assert.Equal(new DateOnly(2026, 12, 31), kq.NgayKetThuc);
+    }
+
+    private static async Task<PhienOjt> TaoPhienPhuAsync(BoiCanh c)
+    {
+        var phienPhu = new PhienOjt
+        {
+            MaDot = c.MaDot,
+            MaSinhVien = c.MaSinhVien,
+            MaDoanhNghiep = MaDoanhNghiep,
+            MaNhanVien = c.MaNhanVien,
+            MaGiangVien = c.MaGiangVien,
+            TrangThai = TrangThaiPhienOjt.DangThucTap,
+            LaPhienChinh = false
+        };
+        c.Db.PhienOjts.Add(phienPhu);
+        await c.Db.SaveChangesAsync();
+        return phienPhu;
+    }
+
+    [Fact]
+    public async Task P31_DatPhienChinh_PhiensChinhConDangThucTap_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        await TaoPhienAsync(c);
+        var phienPhu = await TaoPhienPhuAsync(c);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() =>
+            TaoPhienService(c, NguoiDuyetToTrinh()).DatPhienChinhAsync(phienPhu.Id));
+
+        Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P31_DatPhienChinh_PhiensChinhDaRut_PromoteThanhCongVaHaChinhCu()
+    {
+        var c = await ChuanBiAsync();
+        var phienChinh = await TaoPhienAsync(c);
+        var phienPhu = await TaoPhienPhuAsync(c);
+
+        var chinhTracked = await c.Db.PhienOjts.FirstAsync(p => p.Id == phienChinh.MaPhien);
+        chinhTracked.TrangThai = TrangThaiPhienOjt.Rut;
+        await c.Db.SaveChangesAsync();
+
+        var kq = await TaoPhienService(c, NguoiDuyetToTrinh()).DatPhienChinhAsync(phienPhu.Id);
+
+        Assert.True(kq.LaPhienChinh);
+        var chinhSau = await c.Db.PhienOjts.AsNoTracking().FirstAsync(p => p.Id == phienChinh.MaPhien);
+        Assert.False(chinhSau.LaPhienChinh);
+    }
+
+    [Fact]
+    public async Task P31_ImportPhien_TrungPhienChinh_BoQuaKhongTaoMoi()
     {
         var c = await ChuanBiAsync();
         await TaoPhienAsync(c);
 
-        // Xoá mềm rồi tạo lại vẫn phải báo trùng vì UNIQUE là ràng buộc toàn phần
-        var phien = await c.Db.PhienOjts.FirstAsync();
+        var kq = await TaoPhienService(c, GiaoVu()).ImportAsync(ImportRequest(c,
+            new DongImportPhienOjt
+            {
+                Dong = 2,
+                MaSoSinhVien = "SV0001",
+                HoTenSinhVien = "Sinh viên test",
+                TenDonVi = "Công ty Liên kết"
+            }));
+
+        Assert.Equal(1, kq.BoQua);
+        Assert.Equal(0, kq.ThanhCong);
+        Assert.Equal(1, await c.Db.PhienOjts.CountAsync(p => p.LaPhienChinh));
+    }
+
+    [Fact]
+    public async Task P31_TaoPhien_TrungPhienChinh_Tra409_SauXoaMemTaoLaiDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var phienDau = await TaoPhienAsync(c);
+
+        // Còn phiên chính đang hoạt động → chặn trùng (partial unique).
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienAsync(c));
+        Assert.Equal(409, loi.StatusCode);
+        Assert.Contains("phiên chính", loi.Message);
+
+        // Đợt 2A: partial unique loại bản ghi đã xoá mềm → tạo lại phiên chính mới được.
+        var phien = await c.Db.PhienOjts.FirstAsync(p => p.Id == phienDau.MaPhien);
         phien.DaXoa = true;
         await c.Db.SaveChangesAsync();
 
-        var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienAsync(c));
-
-        Assert.Equal(409, loi.StatusCode);
-        Assert.Contains("đã có phiên thực tập", loi.Message);
+        var taoLai = await TaoPhienAsync(c);
+        Assert.True(taoLai.LaPhienChinh);
+        Assert.NotEqual(phienDau.MaPhien, taoLai.MaPhien);
     }
 
     [Fact]
@@ -785,6 +882,93 @@ public class InternshipServiceTests
     // ===================================================================
 
     [Fact]
+    public async Task P34_GiaoVuTaoMocChung_Tra403()
+    {
+        var c = await ChuanBiAsync();
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoLichService(c, GiaoVu()).TaoAsync(
+            new TaoLichBaoCaoRequest
+            {
+                MaDot = c.MaDot,
+                Loai = LoaiLichBaoCao.BaoCao,
+                TieuDe = "Báo cáo",
+                HanNop = DateTime.UtcNow.AddDays(30)
+            }));
+
+        Assert.Equal(403, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P34_LichCaNhan_GVHD_MuonHonMocChung_Tra422_DungHan_ThanhCong()
+    {
+        var c = await ChuanBiAsync();
+        var mocChung = await TaoLichAsync(c, new DateTime(2026, 12, 1, 23, 59, 0, DateTimeKind.Utc));
+        Assert.Null(mocChung.MaGiangVien);
+
+        var gv = TaoLichService(c, NguoiDungGiangVien(c));
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => gv.TaoCaNhanAsync(new TaoLichCaNhanRequest
+        {
+            MaDot = c.MaDot,
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Báo cáo riêng muộn",
+            HanNop = new DateTime(2026, 12, 5, 23, 59, 0, DateTimeKind.Utc)
+        }));
+        Assert.Equal(422, loi.StatusCode);
+
+        var rieng = await gv.TaoCaNhanAsync(new TaoLichCaNhanRequest
+        {
+            MaDot = c.MaDot,
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Báo cáo riêng đúng hạn",
+            HanNop = new DateTime(2026, 11, 30, 23, 59, 0, DateTimeKind.Utc)
+        });
+
+        Assert.Equal(c.MaGiangVien, rieng.MaGiangVien);
+    }
+
+    [Fact]
+    public async Task BieuMau_CRUD_QuyenGiaoVuAdmin()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoBieuMauService(c, GiaoVu());
+
+        var daTao = await service.TaoAsync(new TaoBieuMauRequest
+        {
+            TenBieuMau = "PL.06 — Báo cáo thực tập",
+            Loai = LoaiBieuMau.BaoCao,
+            FileUrl = "https://example.edu.vn/pl06.docx",
+            ThuTu = 3
+        });
+        Assert.Equal("PL.06 — Báo cáo thực tập", daTao.TenBieuMau);
+
+        var ds = await TaoBieuMauService(c, NguoiDungGiangVien(c)).DanhSachAsync();
+        Assert.Contains(ds, b => b.MaBieuMau == daTao.MaBieuMau);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() =>
+            TaoBieuMauService(c, NguoiDungGiangVien(c)).TaoAsync(new TaoBieuMauRequest
+            {
+                TenBieuMau = "X",
+                Loai = LoaiBieuMau.NhatKy
+            }));
+        Assert.Equal(403, loi.StatusCode);
+
+        var daSua = await service.SuaAsync(daTao.MaBieuMau, new SuaBieuMauRequest
+        {
+            TenBieuMau = "PL.06 — Báo cáo thực tập (mới)",
+            Loai = LoaiBieuMau.BaoCao,
+            ThuTu = 4
+        });
+        Assert.Equal(4, daSua.ThuTu);
+
+        await service.XoaAsync(daTao.MaBieuMau);
+        Assert.DoesNotContain(await service.DanhSachAsync(), b => b.MaBieuMau == daTao.MaBieuMau);
+    }
+
+    private static BieuMauService TaoBieuMauService(BoiCanh c, ICurrentUser nguoiDung)
+        => new(c.Db, nguoiDung, new FakeAuditLogger());
+
+    [Fact]
     public async Task P34_TaoLich_TrungLoaiTrongDot_Tra409()
     {
         var c = await ChuanBiAsync();
@@ -812,7 +996,7 @@ public class InternshipServiceTests
 
         Assert.Equal(TrangThaiNopBai.Muon, baiNop.TrangThaiNop);
 
-        var daKhoa = await TaoLichService(c, GiaoVu()).DoiKhoaAsync(lich.MaLich,
+        var daKhoa = await TaoLichService(c, NguoiDuyetToTrinh()).DoiKhoaAsync(lich.MaLich,
             new DoiKhoaLichBaoCaoRequest { DaKhoa = true, GhiChu = "Hết hạn" });
 
         Assert.True(daKhoa.DaKhoa);
@@ -995,7 +1179,7 @@ public class InternshipServiceTests
         var c = await ChuanBiAsync();
         var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c, maSoThue: null));
 
-        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, GiaoVu())
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, NguoiDuyetToTrinh())
             .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true }));
 
         Assert.Equal(422, loi.StatusCode);
@@ -1007,7 +1191,7 @@ public class InternshipServiceTests
         var c = await ChuanBiAsync();
         var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
 
-        var kq = await TaoToTrinhService(c, GiaoVu()).DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest
+        var kq = await TaoToTrinhService(c, NguoiDuyetToTrinh()).DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest
         {
             Duyet = true,
             GhiChuKiemTra = "Đã xác minh"
@@ -1037,10 +1221,36 @@ public class InternshipServiceTests
         });
         await c.Db.SaveChangesAsync();
 
-        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, GiaoVu())
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, NguoiDuyetToTrinh())
             .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true }));
 
         Assert.Equal(409, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P36_GiaoVuDuyetToTrinh_GiuNguyenNhanh404()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
+
+        // Service giữ nhánh 404 cũ cho người không có quyền duyệt (HTTP bị 403 ở [Authorize]).
+        var loi = await Assert.ThrowsAsync<AppException>(() => TaoToTrinhService(c, GiaoVu())
+            .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true }));
+
+        Assert.Equal(404, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P36_GiaoVuKiemNhiemTrungBoMon_DuyetToTrinhDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var toTrinh = await TaoToTrinhService(c, NguoiDungSinhVien(c)).TaoAsync(ToTrinhRequest(c));
+
+        var kq = await TaoToTrinhService(c, GiaoVuKiemTruongBoMon())
+            .DuyetAsync(toTrinh.MaToTrinh, new DuyetToTrinhRequest { Duyet = true });
+
+        Assert.Equal(TrangThaiDuyetToTrinh.DaDuyet, kq.TrangThaiDuyet);
+        Assert.NotNull(kq.MaDoanhNghiep);
     }
 
     [Fact]

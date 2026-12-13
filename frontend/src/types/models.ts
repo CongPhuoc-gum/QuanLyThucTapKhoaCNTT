@@ -114,6 +114,7 @@ export interface DotOjt {
   ngayBatDauThucTap: string | null
   ngayKetThucThucTap: string | null
   ngayCongBoDiem: string | null
+  hanNopDiem: string | null
   trangThai: string
   trongSoDiemDoanhNghiep: number
   trongSoGiangVien: number
@@ -133,6 +134,9 @@ export interface HocPhan {
   loaiMon: string
   hocKy: string | null
   namHoc: string | null
+  maQldt: string | null
+  maCtdt: string | null
+  khoaApDung: string | null
   soTinChi: number | null
   moTa: string | null
   soSinhVienDangKy: number
@@ -169,6 +173,112 @@ export interface DangKyCuaToi {
   soTinChi: number | null
   trangThai: string
   ngayDangKy: string
+}
+
+// ---------------------------------------------------------------------------
+// Đề xuất doanh nghiệp (Đợt 1)
+// ---------------------------------------------------------------------------
+export interface DeXuatDoanhNghiep {
+  maDeXuat: string
+  maNguoiDeXuat: string
+  hoTenNguoiDeXuat: string | null
+  tenDoanhNghiep: string
+  maSoThue: string
+  diaChi: string | null
+  emailLienHe: string | null
+  dienThoaiLienHe: string | null
+  nguoiLienHe: string | null
+  website: string | null
+  hoTenHr: string
+  emailHr: string
+  dienThoaiHr: string | null
+  hoTenMentor: string | null
+  emailMentor: string | null
+  dienThoaiMentor: string | null
+  soSvDuKien: number | null
+  ghiChu: string | null
+  trangThai: string
+  maNguoiDuyet: string | null
+  hoTenNguoiDuyet: string | null
+  ngayDuyet: string | null
+  lyDoTuChoi: string | null
+  maDoanhNghiep: string | null
+  tenDoanhNghiepDaTao: string | null
+  ngayTao: string
+}
+
+export interface TaoDoanhNghiepTuDeXuat {
+  maDeXuat: string
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  reused: boolean
+}
+
+export interface TaiKhoanNhanVienDnDaCap {
+  maNguoiDung: string
+  email: string
+  hoTen: string
+  vaiTroNoiBo: string
+  daGuiMail: boolean
+}
+
+export interface CapTaiKhoanDeXuat {
+  maDeXuat: string
+  maDoanhNghiep: string
+  matKhauBanDau: string | null
+  canhBao: string | null
+  taiKhoanDaTao: TaiKhoanNhanVienDnDaCap[]
+}
+
+export interface DoanhNghiepLookup {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  maSoThue: string | null
+  diaChiTruSo: string | null
+  loaiDoanhNghiep: string | null
+  trangThai: string | null
+  diemUyTin: number | null
+  soFeedback: number
+}
+
+export interface HoiDongThanhVien {
+  maGiangVien: string
+  maSoGiangVien: string | null
+  hoTen: string | null
+}
+
+export interface HoiDongSinhVien {
+  maSinhVien: string
+  maDiem: string | null
+  maSoSinhVien: string | null
+  hoTen: string | null
+  daNhapCuaToi: boolean | null
+  diemTrungBinh100: number | null
+}
+
+export interface HoiDong {
+  maHoiDong: string
+  maDot: string
+  tenHoiDong: string
+  phong: string | null
+  ghiChu: string | null
+  danhSachThanhVien: HoiDongThanhVien[]
+  danhSachSinhVien: HoiDongSinhVien[]
+  tongThanhVien: number
+  tongSinhVien: number
+  ngayTao: string
+}
+
+export interface ThongKeDiem {
+  maDot: string
+  tongSoBanGhi: number
+  daKhoa: number
+  chuaKhoa: number
+  chuaDuDiem: number
+  diemTrungBinhCuaDaKhoa: number | null
+  diemThapNhat: number | null
+  diemCaoNhat: number | null
+  phanBoXepLoai: Record<string, number>
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +333,7 @@ export interface BaiTuyenDung {
   ngayDuyet: string | null
   lyDoTraVe: string | null
   trangThaiTuyen: string
+  canPhongVan: boolean
   soHoSoUngTuyen: number
   yeuCauKyNangs: YeuCauKyNang[]
   yeuCauNgoaiNgus: YeuCauNgoaiNgu[]
@@ -255,6 +366,7 @@ export interface HoSoUngTuyen {
   emailMentor?: string | null
   ngayGanMentor?: string | null
   trangThai: string
+  nguonTiepNhan?: string | null
   ngayNop: string | null
   ngayPhongVan: string | null
   hinhThucPhongVan: string | null
@@ -262,6 +374,138 @@ export interface HoSoUngTuyen {
   lyDoTuChoi: string | null
   ngayQuyetDinh: string | null
   daGuiEmail: boolean
+  ngayTao: string
+}
+
+export interface PhanCongSinhVienItem {
+  maSinhVien: string
+  maSoSinhVien: string
+  hoTen: string
+  lop: string | null
+  email: string | null
+  nhom: string
+}
+
+export interface PhanCongSinhVien {
+  daCoViec: PhanCongSinhVienItem[]
+  dangXuLy: PhanCongSinhVienItem[]
+  chuaCoViec: PhanCongSinhVienItem[]
+}
+
+export interface TinRandom {
+  maBai: string
+  tenViTri: string
+  tenDoanhNghiep: string
+  maDoanhNghiep: string
+  soLuongConLai: number
+  canPhongVan: boolean
+}
+
+export interface TinRandomList {
+  duDieuKien: TinRandom[]
+  daHetSlotKhongPV: TinRandom[]
+}
+
+export interface RandomAssignment {
+  maSinhVien: string
+  hoTen: string
+  maBai: string
+  tenViTri: string
+  tenDn: string
+}
+
+export interface RandomChuaPhanDuoc {
+  maSinhVien: string
+  hoTen: string
+}
+
+export interface RandomBoQua {
+  maBai: string
+  lyDo: string
+}
+
+export interface RandomPreview {
+  assignments: RandomAssignment[]
+  chuaPhanDuoc: RandomChuaPhanDuoc[]
+  boQua: RandomBoQua[]
+}
+
+export interface RandomThatBai {
+  maSinhVien: string
+  maBai: string
+  lyDo: string
+}
+
+export interface RandomConfirmKetQua {
+  daTao: number
+  thatBai: RandomThatBai[]
+}
+
+export interface YeuCauThemSlot {
+  maYeuCau: string
+  maBai: string
+  tenViTri: string | null
+  tenDoanhNghiep: string | null
+  maDot: string
+  soLuongCanThem: number
+  ghiChu: string | null
+  trangThai: string
+  soLuongThemThucTe: number | null
+  lyDoTuChoi: string | null
+  maNguoiGui: string | null
+  maNguoiPhanHoi: string | null
+  ngayPhanHoi: string | null
+  ngayTao: string
+}
+
+export interface GanGvhdItem {
+  maPhien: string
+  maSinhVien: string
+  hoTenSv: string
+  maGiangVien: string
+  tenGiangVien: string
+}
+
+export interface GvhdChuaPhanDuoc {
+  maPhien: string
+  maSinhVien: string
+  hoTenSv: string
+}
+
+export interface GvhdPreview {
+  assignments: GanGvhdItem[]
+  chuaPhanDuoc: GvhdChuaPhanDuoc[]
+}
+
+export interface GvhdThatBai {
+  maPhien: string
+  lyDo: string
+}
+
+export interface GvhdConfirmKetQua {
+  daGan: number
+  thatBai: GvhdThatBai[]
+}
+
+export interface DonSv {
+  maDon: string
+  maSinhVien: string
+  maSoSinhVien: string | null
+  hoTenSinhVien: string | null
+  maDot: string
+  tenDot: string | null
+  loaiDon: string
+  maPhienHienTai: string | null
+  maBaiDnMoi: string | null
+  tenViTriDnMoi: string | null
+  tenDnMoi: string | null
+  lyDo: string
+  trangThai: string
+  maNguoiDuyet: string | null
+  hoTenNguoiDuyet: string | null
+  ngayDuyet: string | null
+  lyDoTuChoi: string | null
+  thongBaoKetQua?: string | null
   ngayTao: string
 }
 
@@ -297,6 +541,7 @@ export interface PhienOjt {
   ngayBatDau: string | null
   ngayKetThuc: string | null
   trangThai: string
+  laPhienChinh: boolean
   lyDoNghi: string | null
   ngayNghi: string | null
   ghiChu: string | null
@@ -336,10 +581,32 @@ export interface NhatKyTuan {
 // ---------------------------------------------------------------------------
 // Lịch báo cáo / bài nộp
 // ---------------------------------------------------------------------------
+export interface ThanhPhanDiem {
+  maThanhPhanDiem: string
+  tenThanhPhan: string
+  loaiNguoiCham: string
+  trongSo: number
+  thuTu: number
+}
+
+export interface BieuMau {
+  maBieuMau: string
+  tenBieuMau: string
+  loai: string
+  fileUrl: string | null
+  ghiChu: string | null
+  thuTu: number
+  ngayTao: string
+}
+
 export interface LichBaoCao {
   maLich: string
   maDot: string
   tenDot?: string | null
+  maGiangVien?: string | null
+  tenGiangVien?: string | null
+  maBieuMau?: string | null
+  tenBieuMau?: string | null
   loai: string
   tieuDe: string
   moTa: string | null
@@ -559,6 +826,14 @@ export interface PhieuDanhGia {
   ngaySua: string | null
 }
 
+export interface DiemThanhPhanItem {
+  maThanhPhan: string
+  tenThanhPhan: string
+  loaiNguoiCham: string
+  trongSo: number
+  diem: number | null
+}
+
 export interface DiemTongKet {
   maDiem: string
   maDot: string
@@ -587,6 +862,7 @@ export interface DiemTongKet {
   lyDoSuaDiem: string | null
   ngayTao: string
   ngaySua: string | null
+  diemThanhPhan: DiemThanhPhanItem[]
 }
 
 export interface DashboardDiem {

@@ -19,6 +19,11 @@ const ChamDiemDoanhNghiepPage = page(() => import('./pages/cham-diem/ChamDiemPag
 const ChamDiemSanPhamPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemSanPhamPage')
 const DangKyCuaToiPage = page(() => import('./pages/DangKyCuaToiPage'), 'DangKyCuaToiPage')
 const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
+const DeXuatDoanhNghiepPage = page(() => import('./pages/DeXuatDoanhNghiepPage'), 'DeXuatDoanhNghiepPage')
+const DoanhNghiepPage = page(() => import('./pages/DoanhNghiepPage'), 'DoanhNghiepPage')
+const DonSvPage = page(() => import('./pages/DonSvPage'), 'DonSvPage')
+const PhanCongPage = page(() => import('./pages/PhanCongPage'), 'PhanCongPage')
+const HoiDongPage = page(() => import('./pages/HoiDongPage'), 'HoiDongPage')
 const DiemCuaToiPage = page(() => import('./pages/DiemCuaToiPage'), 'DiemCuaToiPage')
 const DiemTongKetPage = page(() => import('./pages/DiemTongKetPage'), 'DiemTongKetPage')
 const DoiMatKhauPage = page(() => import('./pages/DoiMatKhauPage'), 'DoiMatKhauPage')
@@ -120,6 +125,48 @@ export default function App() {
                 element={
                   <RequireRole roles={[R.SinhVien, R.NhanVienDN, ...R_QUAN_LY]}>
                     <UngTuyenPage />
+                  </RequireRole>
+                }
+              />
+
+              <Route
+                path="/de-xuat-doanh-nghiep"
+                element={
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                    <DeXuatDoanhNghiepPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/doanh-nghiep"
+                element={
+                  <RequireRole roles={[R.GiangVien, R.NhanVienDN, ...R_XEM_TOAN_BO]}>
+                    <DoanhNghiepPage />
+                  </RequireRole>
+                }
+              />
+
+              <Route
+                path="/phan-cong"
+                element={
+                  <RequireRole roles={[R.TrungBoMon, R.LanhDaoKhoa, R.Admin]}>
+                    <PhanCongPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/hoi-dong"
+                element={
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                    <HoiDongPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/don-sv"
+                element={
+                  <RequireRole roles={[R.SinhVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                    <DonSvPage />
                   </RequireRole>
                 }
               />

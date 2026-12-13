@@ -22,6 +22,17 @@ public class DotOjtService : IDotOjtService
         _audit = audit;
     }
 
+    // Tạo/sửa/đổi trạng thái/xoá đợt: Trưởng bộ môn (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
+    // Giáo vụ chỉ nạp sinh viên/import đăng ký môn (không đụng các endpoint đó ở Đợt 0).
+    private string? VaiTroQuanLyDot => _currentUser.CacVaiTro
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
+
+    private void YeuCauQuyenQuanLyDot()
+    {
+        if (VaiTroQuanLyDot is null)
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được tạo/sửa đợt thực tập.");
+    }
+
     public async Task<PagedResult<DotOjtResponse>> DanhSachAsync(DotOjtQuery query, CancellationToken cancellationToken = default)
     {
         var page = query.Page < 1 ? 1 : query.Page;
@@ -60,6 +71,7 @@ public class DotOjtService : IDotOjtService
                 NgayBatDauThucTap = d.NgayBatDauThucTap,
                 NgayKetThucThucTap = d.NgayKetThucThucTap,
                 NgayCongBoDiem = d.NgayCongBoDiem,
+                HanNopDiem = d.HanNopDiem,
                 TrangThai = d.TrangThai,
                 TrongSoDiemDoanhNghiep = d.TrongSoDiemDoanhNghiep,
                 TrongSoGiangVien = d.TrongSoGiangVien,
@@ -96,6 +108,8 @@ public class DotOjtService : IDotOjtService
 
     public async Task<DotOjtResponse> TaoAsync(TaoDotOjtRequest request, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenQuanLyDot();
+
         var hocKy = request.HocKy.Trim();
         var namHoc = request.NamHoc.Trim();
 
@@ -106,22 +120,33 @@ public class DotOjtService : IDotOjtService
         if (daCo)
             throw AppException.Conflict($"Đợt {hocKy} năm học {namHoc} đã tồn tại.");
 
+        // Validate cấu hình thành phần điểm TRƯỚC khi tạo đợt (tổng=100/trùng tên → 422, không tạo đợt mồ côi).
+        var cacThanhPhan = request.ThanhPhanDiem is { Count: > 0 }
+            ? KiemTraThanhPhanDiem(request.ThanhPhanDiem)
+            : ThanhPhanDiemMacDinh();
+
         // Mặc định sinh viên có 1 tháng kể từ ngày bắt đầu đợt để ứng tuyển;
         // ngày chốt danh sách mặc định trùng hạn ứng tuyển.
         var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
 
+        // Tên đợt trống → tự sinh từ học phần liên kết.
+        var tenDot = string.IsNullOrWhiteSpace(request.TenDot)
+            ? await SinhTenDotTuHocPhanAsync(request.MaHocPhan, hocKy, namHoc, cancellationToken)
+            : request.TenDot.Trim();
+
         var dot = new DotOjt
         {
-            TenDot = request.TenDot.Trim(),
+            TenDot = tenDot,
             HocKy = hocKy,
             NamHoc = namHoc,
             NgayBatDau = request.NgayBatDau,
-            NgayKetThuc = request.NgayKetThuc,
+            NgayKetThuc = request.NgayKetThuc ?? request.NgayBatDau.AddMonths(5),
             HanUngTuyen = hanUngTuyen,
             NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen,
             NgayBatDauThucTap = request.NgayBatDauThucTap,
             NgayKetThucThucTap = request.NgayKetThucThucTap,
             NgayCongBoDiem = request.NgayCongBoDiem,
+            HanNopDiem = request.HanNopDiem,
             TrangThai = TrangThaiDotOjt.ChuanBi,
             TrongSoDiemDoanhNghiep = request.TrongSoDiemDoanhNghiep,
             TrongSoGiangVien = request.TrongSoGiangVien,
@@ -130,12 +155,25 @@ public class DotOjtService : IDotOjtService
         };
 
         _db.DotOjts.Add(dot);
+
+        foreach (var item in cacThanhPhan)
+        {
+            _db.DotThanhPhanDiems.Add(new DotThanhPhanDiem
+            {
+                MaDot = dot.Id,
+                TenThanhPhan = item.Ten,
+                LoaiNguoiCham = item.LoaiNguoiCham,
+                TrongSo = item.TrongSo,
+                ThuTu = item.ThuTu
+            });
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.DotOjt, dot.Id,
             moTa: $"Tạo đợt thực tập {dot.TenDot}",
-            giaTriMoi: new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.TrangThai },
+            giaTriMoi: new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.TrangThai, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroQuanLyDot },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -145,6 +183,8 @@ public class DotOjtService : IDotOjtService
 
     public async Task<DotOjtResponse> SuaAsync(string maDot, SuaDotOjtRequest request, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenQuanLyDot();
+
         var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
@@ -164,16 +204,19 @@ public class DotOjtService : IDotOjtService
 
         var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
 
-        dot.TenDot = request.TenDot.Trim();
+        // Tên trống khi sửa thì giữ tên cũ; ngày kết thúc trống thì giữ ngày cũ.
+        if (!string.IsNullOrWhiteSpace(request.TenDot))
+            dot.TenDot = request.TenDot.Trim();
         dot.HocKy = hocKy;
         dot.NamHoc = namHoc;
         dot.NgayBatDau = request.NgayBatDau;
-        dot.NgayKetThuc = request.NgayKetThuc;
+        dot.NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThuc;
         dot.HanUngTuyen = hanUngTuyen;
         dot.NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen;
         dot.NgayBatDauThucTap = request.NgayBatDauThucTap;
         dot.NgayKetThucThucTap = request.NgayKetThucThucTap;
         dot.NgayCongBoDiem = request.NgayCongBoDiem;
+        dot.HanNopDiem = request.HanNopDiem;
         dot.TrongSoDiemDoanhNghiep = request.TrongSoDiemDoanhNghiep;
         dot.TrongSoGiangVien = request.TrongSoGiangVien;
         dot.GhiChu = request.GhiChu;
@@ -184,7 +227,7 @@ public class DotOjtService : IDotOjtService
             HanhDong.Sua, TenBang.DotOjt, dot.Id,
             moTa: "Cập nhật đợt thực tập",
             giaTriCu: truoc,
-            giaTriMoi: new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.NgayBatDau, dot.NgayKetThuc, dot.TrongSoDiemDoanhNghiep },
+            giaTriMoi: new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.NgayBatDau, dot.NgayKetThuc, dot.TrongSoDiemDoanhNghiep, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroQuanLyDot },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -197,6 +240,8 @@ public class DotOjtService : IDotOjtService
 
     public async Task<DotOjtResponse> DoiTrangThaiAsync(string maDot, DoiTrangThaiDotRequest request, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenQuanLyDot();
+
         var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
@@ -215,7 +260,7 @@ public class DotOjtService : IDotOjtService
             HanhDong.Sua, TenBang.DotOjt, dot.Id,
             moTa: "Đổi trạng thái đợt thực tập",
             giaTriCu: new { TrangThai = truoc },
-            giaTriMoi: new { TrangThai = dot.TrangThai },
+            giaTriMoi: new { TrangThai = dot.TrangThai, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroQuanLyDot },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -228,6 +273,8 @@ public class DotOjtService : IDotOjtService
 
     public async Task XoaAsync(string maDot, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenQuanLyDot();
+
         var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
@@ -247,6 +294,7 @@ public class DotOjtService : IDotOjtService
             HanhDong.Xoa, TenBang.DotOjt, dot.Id,
             moTa: "Xoá mềm đợt thực tập",
             giaTriCu: new { dot.TenDot, dot.HocKy, dot.NamHoc },
+            giaTriMoi: new { VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroQuanLyDot },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -265,6 +313,7 @@ public class DotOjtService : IDotOjtService
         NgayBatDauThucTap = d.NgayBatDauThucTap,
         NgayKetThucThucTap = d.NgayKetThucThucTap,
         NgayCongBoDiem = d.NgayCongBoDiem,
+        HanNopDiem = d.HanNopDiem,
         TrangThai = d.TrangThai,
         TrongSoDiemDoanhNghiep = d.TrongSoDiemDoanhNghiep,
         TrongSoGiangVien = d.TrongSoGiangVien,
@@ -278,4 +327,168 @@ public class DotOjtService : IDotOjtService
     private async Task<int> DemDangKyAsync(string maDot, string loaiMon, CancellationToken cancellationToken)
         => await _db.DangKyMons.AsNoTracking()
             .CountAsync(d => d.MaDot == maDot && d.HocPhan != null && d.HocPhan.LoaiMon == loaiMon, cancellationToken);
+
+    // -------------------------------------------------------------------
+    // Thành phần điểm động (Đợt 2A — chỉ lưu cấu hình, công thức điểm ở Đợt 3)
+    // -------------------------------------------------------------------
+    private sealed record ThanhPhanDaKiemTra(string Ten, string LoaiNguoiCham, int TrongSo, int ThuTu);
+
+    private static List<ThanhPhanDaKiemTra> ThanhPhanDiemMacDinh() => new()
+    {
+        new("Doanh nghiệp chấm", LoaiNguoiChamDiem.DoanhNghiep, 30, 1),
+        new("Giảng viên hướng dẫn", LoaiNguoiChamDiem.GiangVienHD, 70, 2)
+    };
+
+    private static AppException Loi422ThanhPhan(string noiDung)
+        => new(noiDung, 422,
+            new Dictionary<string, string[]> { ["thanhPhanDiem"] = new[] { noiDung } });
+
+    private static List<ThanhPhanDaKiemTra> KiemTraThanhPhanDiem(List<ThanhPhanDiemItemRequest>? danhSach)
+    {
+        if (danhSach is null || danhSach.Count == 0)
+            throw Loi422ThanhPhan("Danh sách thành phần điểm không được để trống.");
+
+        var ketQua = new List<ThanhPhanDaKiemTra>(danhSach.Count);
+        var tenDaCo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var tong = 0;
+
+        for (var i = 0; i < danhSach.Count; i++)
+        {
+            var item = danhSach[i];
+            var ten = item.TenThanhPhan?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(ten))
+                throw Loi422ThanhPhan("Tên thành phần điểm không được để trống.");
+            if (ten.Length > 150)
+                throw Loi422ThanhPhan("Tên thành phần điểm tối đa 150 ký tự.");
+            if (!tenDaCo.Add(ten))
+                throw Loi422ThanhPhan($"Tên thành phần điểm \"{ten}\" bị trùng trong đợt.");
+
+            var loai = item.LoaiNguoiCham?.Trim() ?? string.Empty;
+            if (!LoaiNguoiChamDiem.HopLe(loai))
+                throw Loi422ThanhPhan("Loại người chấm phải là DoanhNghiep, GiangVienHD, HoiDong hoặc TruongBoMon.");
+
+            if (item.TrongSo < 1 || item.TrongSo > 100)
+                throw Loi422ThanhPhan("Trọng số mỗi thành phần điểm phải trong khoảng 1–100.");
+
+            tong += item.TrongSo;
+            ketQua.Add(new ThanhPhanDaKiemTra(ten, loai, item.TrongSo, item.ThuTu ?? i + 1));
+        }
+
+        if (tong != 100)
+            throw Loi422ThanhPhan($"Tổng trọng số các thành phần điểm phải bằng 100 (hiện tại {tong}).");
+
+        return ketQua;
+    }
+
+    private async Task<string> SinhTenDotTuHocPhanAsync(
+        string? maHocPhan, string hocKy, string namHoc, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(maHocPhan))
+            return $"Đợt {hocKy} {namHoc}";
+
+        var hocPhan = await _db.HocPhans.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.Id == maHocPhan.Trim(), cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy học phần.");
+
+        var cacPhan = new[] { hocPhan.TenHocPhan, hocPhan.KhoaApDung, hocKy, namHoc }
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => p!.Trim());
+        var ten = string.Join(" ", cacPhan);
+        return ten.Length > 100 ? ten[..100] : ten;
+    }
+
+    private async Task<bool> DaCoDiemTrongDotAsync(string maDot, CancellationToken cancellationToken)
+    {
+        var cacPhien = await _db.PhienOjts.AsNoTracking()
+            .Where(p => p.MaDot == maDot)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
+        if (cacPhien.Count == 0) return false;
+
+        return await _db.DanhGiaThucTaps.AnyAsync(g => cacPhien.Contains(g.MaPhien), cancellationToken)
+               || await _db.DanhGiaSanPhams.AnyAsync(g => cacPhien.Contains(g.MaPhien), cancellationToken);
+    }
+
+    public async Task<List<ThanhPhanDiemResponse>> DanhSachThanhPhanDiemAsync(
+        string maDot,
+        CancellationToken cancellationToken = default)
+    {
+        var coDot = await _db.DotOjts.AsNoTracking()
+            .AnyAsync(d => d.Id == maDot, cancellationToken);
+        if (!coDot)
+            throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var items = await _db.DotThanhPhanDiems.AsNoTracking()
+            .Where(t => t.MaDot == maDot)
+            .OrderBy(t => t.ThuTu)
+            .ThenBy(t => t.TenThanhPhan)
+            .ToListAsync(cancellationToken);
+
+        return items.Select(t => new ThanhPhanDiemResponse
+        {
+            MaThanhPhanDiem = t.Id,
+            TenThanhPhan = t.TenThanhPhan,
+            LoaiNguoiCham = t.LoaiNguoiCham,
+            TrongSo = t.TrongSo,
+            ThuTu = t.ThuTu
+        }).ToList();
+    }
+
+    public async Task<List<ThanhPhanDiemResponse>> LuuThanhPhanDiemAsync(
+        string maDot,
+        LuuThanhPhanDiemRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenQuanLyDot();
+
+        var coDot = await _db.DotOjts.AsNoTracking()
+            .AnyAsync(d => d.Id == maDot, cancellationToken);
+        if (!coDot)
+            throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var cacThanhPhan = KiemTraThanhPhanDiem(request.ThanhPhanDiem);
+
+        if (await DaCoDiemTrongDotAsync(maDot, cancellationToken))
+            throw AppException.Conflict("Đợt đã có điểm thành phần — không thể sửa trọng số điểm nữa.");
+
+        // Thay toàn bộ: xoá mềm cấu hình cũ rồi thêm mới trong cùng lần lưu.
+        var cu = await _db.DotThanhPhanDiems
+            .Where(t => t.MaDot == maDot)
+            .ToListAsync(cancellationToken);
+        foreach (var t in cu)
+        {
+            t.DaXoa = true;
+            t.NgaySua = DateTime.UtcNow;
+        }
+
+        foreach (var item in cacThanhPhan)
+        {
+            _db.DotThanhPhanDiems.Add(new DotThanhPhanDiem
+            {
+                MaDot = maDot,
+                TenThanhPhan = item.Ten,
+                LoaiNguoiCham = item.LoaiNguoiCham,
+                TrongSo = item.TrongSo,
+                ThuTu = item.ThuTu
+            });
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.DotThanhPhanDiem, maDot,
+            moTa: "Cập nhật thành phần điểm của đợt",
+            giaTriMoi: new
+            {
+                MaDot = maDot,
+                ThanhPhan = cacThanhPhan.Select(t => new { t.Ten, t.LoaiNguoiCham, t.TrongSo, t.ThuTu }).ToList(),
+                VaiTroChinh = _currentUser.VaiTro,
+                VaiTroThaoTac = VaiTroQuanLyDot
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await DanhSachThanhPhanDiemAsync(maDot, cancellationToken);
+    }
 }

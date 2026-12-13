@@ -35,6 +35,9 @@ public class BaiTuyenDung : BaseEntity, IDeleteAuditable
 
     public string TrangThaiTuyen { get; set; } = Constants.TrangThaiTuyen.DangTuyen;
 
+    /// <summary>TRUE = tin có phỏng vấn (mặc định tin cũ); FALSE = tuyển thẳng theo chỉ tiêu (random Đợt 2B dùng cờ này).</summary>
+    public bool CanPhongVan { get; set; } = true;
+
     // Navigation
     public DoanhNghiep? DoanhNghiep { get; set; }
     public DotOjt? DotOjt { get; set; }

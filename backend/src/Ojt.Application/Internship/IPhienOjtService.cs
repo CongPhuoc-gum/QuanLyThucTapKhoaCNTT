@@ -13,4 +13,7 @@ public interface IPhienOjtService
     Task<PhienOjtResponse> SuaAsync(string maPhien, SuaPhienOjtRequest request, CancellationToken cancellationToken = default);
     Task<PhienOjtResponse> DoiTrangThaiAsync(string maPhien, DoiTrangThaiPhienRequest request, CancellationToken cancellationToken = default);
     Task XoaAsync(string maPhien, CancellationToken cancellationToken = default);
+
+    /// <summary>Đưa phiên phụ lên làm phiên chính của SV trong đợt (chỉ khi phiên chính cũ đã Rut/Ngung hoặc không còn).</summary>
+    Task<PhienOjtResponse> DatPhienChinhAsync(string maPhien, CancellationToken cancellationToken = default);
 }

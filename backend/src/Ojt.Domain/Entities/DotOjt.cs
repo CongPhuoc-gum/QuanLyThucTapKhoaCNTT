@@ -15,6 +15,9 @@ public class DotOjt : BaseEntity, IDeleteAuditable
     public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
 
+    /// <summary>Hạn nộp điểm của đợt (Đợt 3A): quá hạn này thì chặn nhập/chấm điểm (không chặn khóa công bố).</summary>
+    public DateTime? HanNopDiem { get; set; }
+
     public string TrangThai { get; set; } = Constants.TrangThaiDotOjt.ChuanBi;
 
     /// <summary>Tỉ lệ điểm DN/GV, tổng phải bằng 100 (CHECK chk_dot_ojt_trong_so).</summary>

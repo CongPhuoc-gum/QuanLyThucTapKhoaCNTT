@@ -30,6 +30,25 @@ public class DieuChinhDiemRequest
     public string? LyDoSuaDiem { get; set; }
 }
 
+/// <summary>Nhập điểm một thành phần tùy chỉnh (0–100) lên bản ghi điểm tổng kết.</summary>
+public class NhapThanhPhanRequest
+{
+    public decimal Diem { get; set; }
+
+    [MaxLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")]
+    public string? GhiChu { get; set; }
+}
+
+/// <summary>Một thành phần điểm hiển thị kèm bản ghi điểm tổng kết (gồm điểm lõi suy từ phiếu).</summary>
+public class DiemThanhPhanItemResponse
+{
+    public string MaThanhPhan { get; set; } = string.Empty;
+    public string TenThanhPhan { get; set; } = string.Empty;
+    public string LoaiNguoiCham { get; set; } = string.Empty;
+    public int TrongSo { get; set; }
+    public decimal? Diem { get; set; }
+}
+
 /// <summary>Khóa / mở khóa (công bố) bảng điểm.</summary>
 public class KhoaDiemRequest
 {
@@ -76,6 +95,9 @@ public class DiemTongKetResponse
     public string? LyDoSuaDiem { get; set; }
     public DateTime NgayTao { get; set; }
     public DateTime? NgaySua { get; set; }
+
+    /// <summary>Chi tiết điểm từng thành phần theo trọng số động của đợt (điểm lõi lấy từ phiếu chấm).</summary>
+    public List<DiemThanhPhanItemResponse> DiemThanhPhan { get; set; } = new();
 }
 
 /// <summary>Yêu cầu xem dashboard điểm của một đợt.</summary>

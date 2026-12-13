@@ -81,9 +81,9 @@ public class BaiTuyenDungController : ControllerBase
         return Ok(ApiResponse<BaiTuyenDungResponse>.Ok(data, "Cập nhật bài tuyển dụng thành công.", TraceId));
     }
 
-    /// <summary>Giáo vụ / Admin duyệt bài — sau khi duyệt sinh viên mới thấy.</summary>
+    /// <summary>Trưởng bộ môn / Admin duyệt bài — sau khi duyệt sinh viên mới thấy. Giáo vụ chỉ xem.</summary>
     [HttpPatch("{maBai}/duyet")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiTuyenDungResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
@@ -93,9 +93,9 @@ public class BaiTuyenDungController : ControllerBase
         return Ok(ApiResponse<BaiTuyenDungResponse>.Ok(data, "Đã duyệt bài tuyển dụng.", TraceId));
     }
 
-    /// <summary>Giáo vụ / Admin trả bài về doanh nghiệp kèm lý do.</summary>
+    /// <summary>Trưởng bộ môn / Admin trả bài về doanh nghiệp kèm lý do. Giáo vụ chỉ xem.</summary>
     [HttpPatch("{maBai}/tra-ve")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiTuyenDungResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]

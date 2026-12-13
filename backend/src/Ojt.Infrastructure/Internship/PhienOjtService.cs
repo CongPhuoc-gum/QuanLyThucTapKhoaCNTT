@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
@@ -95,6 +96,7 @@ public class PhienOjtService : IPhienOjtService
                 NgayBatDau = p.NgayBatDau,
                 NgayKetThuc = p.NgayKetThuc,
                 TrangThai = p.TrangThai,
+                LaPhienChinh = p.LaPhienChinh,
                 LyDoNghi = p.LyDoNghi,
                 NgayNghi = p.NgayNghi,
                 GhiChu = p.GhiChu,
@@ -164,12 +166,12 @@ public class PhienOjtService : IPhienOjtService
         maNhanVien = await KiemTraNhanVienAsync(maNhanVien, dn.Id, cancellationToken);
         var maGiangVien = await KiemTraGiangVienAsync(request.MaGiangVien, dot.Id, null, cancellationToken);
 
-        // UNIQUE (ma_sinh_vien, ma_dot) là ràng buộc toàn phần ở DB → phải tính cả bản ghi đã xoá mềm
-        var daCo = await _db.PhienOjts.IgnoreQueryFilters()
-            .AnyAsync(p => p.MaSinhVien == sv.Id && p.MaDot == dot.Id, cancellationToken);
+        // Đợt 2A: chỉ chặn trùng PHÊN CHÍNH (partial unique la_phien_chinh) — phiên phụ không tạo qua đường này.
+        var daCoPhienChinh = await _db.PhienOjts
+            .AnyAsync(p => p.MaSinhVien == sv.Id && p.MaDot == dot.Id && p.LaPhienChinh, cancellationToken);
 
-        if (daCo)
-            throw AppException.Conflict("Sinh viên đã có phiên thực tập trong đợt này.");
+        if (daCoPhienChinh)
+            throw AppException.Conflict("Sinh viên đã có phiên chính trong đợt này.");
 
         var phien = new PhienOjt
         {
@@ -180,8 +182,9 @@ public class PhienOjtService : IPhienOjtService
             MaGiangVien = maGiangVien,
             MaHoSoUngTuyen = string.IsNullOrWhiteSpace(request.MaHoSoUngTuyen) ? null : request.MaHoSoUngTuyen,
             ViTriThucTap = request.ViTriThucTap?.Trim(),
-            NgayBatDau = request.NgayBatDau ?? dot.NgayBatDauThucTap,
-            NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThucThucTap,
+            // Fallback: ngày thực tập của đợt → khung đợt (NgayBatDau/NgayKetThuc) khi UI ẩn ô nhập.
+            NgayBatDau = request.NgayBatDau ?? dot.NgayBatDauThucTap ?? dot.NgayBatDau,
+            NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThucThucTap ?? dot.NgayKetThuc,
             TrangThai = TrangThaiPhienOjt.DangThucTap,
             GhiChu = request.GhiChu
         };
@@ -273,10 +276,11 @@ public class PhienOjtService : IPhienOjtService
         var maGiangVienMacDinh = KiemTraGiangVienMacDinh(giangViens, request.MaGiangVienMacDinh);
         var maDoanhNghiepMacDinh = KiemTraDoanhNghiepMacDinh(doanhNghieps, request.MaDoanhNghiepMacDinh);
 
-        // UNIQUE (ma_sinh_vien, ma_dot) là ràng buộc toàn phần → nạp cả bản ghi đã xoá mềm.
+        // Đợt 2A: chỉ phiên CHÍNH quyết định bỏ qua/khôi phục khi import (nạp cả bản ghi xoá mềm để khôi phục);
+        // phiên phụ của SV không chặn import tạo phiên chính.
         var phienTheoSinhVien = new Dictionary<string, PhienOjt>(StringComparer.Ordinal);
         foreach (var p in await _db.PhienOjts.IgnoreQueryFilters()
-                     .Where(p => p.MaDot == dot.Id)
+                     .Where(p => p.MaDot == dot.Id && p.LaPhienChinh)
                      .ToListAsync(cancellationToken))
         {
             phienTheoSinhVien.TryAdd(p.MaSinhVien, p);
@@ -284,6 +288,7 @@ public class PhienOjtService : IPhienOjtService
 
         var soSvTheoGiangVien = await _db.PhienOjts.AsNoTracking()
             .Where(p => p.MaDot == dot.Id
+                        && p.LaPhienChinh
                         && p.MaGiangVien != null
                         && (p.TrangThai == TrangThaiPhienOjt.DangThucTap
                             || p.TrangThai == TrangThaiPhienOjt.BaoLuu
@@ -793,6 +798,97 @@ public class PhienOjtService : IPhienOjtService
         return await ChiTietAsync(phien.Id, cancellationToken);
     }
 
+    // Vai trò thao tác đặt phiên chính: Trưởng bộ môn/Admin kể cả kiêm nhiệm qua CacVaiTro.
+    private string? VaiTroDatPhienChinh => _currentUser.CacVaiTro
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
+
+    public async Task<PhienOjtResponse> DatPhienChinhAsync(string maPhien, CancellationToken cancellationToken = default)
+    {
+        if (VaiTroDatPhienChinh is null)
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được đặt phiên chính.");
+
+        var phien = await _db.PhienOjts
+            .FirstOrDefaultAsync(p => p.Id == maPhien, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy phiên thực tập.");
+
+        if (phien.LaPhienChinh)
+            throw AppException.Conflict("Phiên này đã là phiên chính.");
+
+        // Phiên chính hiện tại của SV trong đợt (nếu còn) phải đã Rut/Ngung mới được thay thế.
+        var phienChinhHienTai = await _db.PhienOjts
+            .FirstOrDefaultAsync(p => p.MaSinhVien == phien.MaSinhVien
+                                     && p.MaDot == phien.MaDot
+                                     && p.LaPhienChinh,
+                cancellationToken);
+
+        if (phienChinhHienTai is not null
+            && phienChinhHienTai.TrangThai is not (TrangThaiPhienOjt.Rut or TrangThaiPhienOjt.Ngung))
+        {
+            throw AppException.Conflict(
+                "Phiên chính hiện tại chưa rút/ngừng — chỉ đặt được phiên chính mới khi phiên cũ đã rút hoặc ngừng.");
+        }
+
+        var now = DateTime.UtcNow;
+
+        // Partial unique (ma_sinh_vien, ma_dot) WHERE la_phien_chinh được PostgreSQL kiểm tra NGAY
+        // sau từng statement: phải hạ phiên chính cũ xuống phụ và LƯU trước, rồi mới nâng phiên đích —
+        // cả hai bước + audit bọc trong một transaction tường minh (pattern MoTransactionAsync của UngTuyenService).
+        IDbContextTransaction? tx = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        try
+        {
+            if (phienChinhHienTai is not null)
+            {
+                phienChinhHienTai.LaPhienChinh = false;
+                phienChinhHienTai.NgaySua = now;
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+
+            phien.LaPhienChinh = true;
+            phien.NgaySua = now;
+            await _db.SaveChangesAsync(cancellationToken);
+
+            // Audit nằm trong cùng transaction: rollback sẽ kéo theo cả dòng audit (toàn vẹn).
+            await _audit.GhiAsync(
+                HanhDong.Sua, TenBang.PhienOjt, phien.Id,
+                moTa: "Đặt phiên thực tập làm phiên chính",
+                giaTriCu: new { LaPhienChinh = false, MaPhienChinhCu = phienChinhHienTai?.Id },
+                giaTriMoi: new
+                {
+                    LaPhienChinh = true,
+                    phien.MaDot,
+                    phien.MaSinhVien,
+                    VaiTroChinh = _currentUser.VaiTro,
+                    VaiTroThaoTac = VaiTroDatPhienChinh
+                },
+                maNguoiDung: _currentUser.MaNguoiDung,
+                ip: _currentUser.IpAddress,
+                cancellationToken: cancellationToken);
+
+            if (tx is not null) await tx.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            if (tx is not null) await tx.RollbackAsync(cancellationToken);
+
+            // Race promote đồng thời / dữ liệu vừa đổi: DB chặn bằng partial unique → trả 409 thay vì 500.
+            throw AppException.Conflict(
+                "Phiên chính của sinh viên trong đợt vừa thay đổi, vui lòng tải lại danh sách.");
+        }
+        catch
+        {
+            if (tx is not null) await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
+
+        return await ChiTietAsync(phien.Id, cancellationToken);
+    }
+
     public async Task XoaAsync(string maPhien, CancellationToken cancellationToken = default)
     {
         var phien = await _db.PhienOjts
@@ -1028,12 +1124,13 @@ public class PhienOjtService : IPhienOjtService
 
     /// <summary>
     /// Đọc khoảng thời gian thực tập dạng 13/10/2025-12/01/2026 (chấp nhận dấu / hoặc -,
-    /// các dấu nối – — → và chữ "đến"). Bỏ trống thì lấy theo thời gian thực tập của đợt.
+    /// các dấu nối – — → và chữ "đến"). Bỏ trống thì lấy theo thời gian thực tập của đợt,
+    /// thiếu nữa thì lấy khung đợt (NgayBatDau/NgayKetThuc) để phiên không sinh ra ngày null.
     /// </summary>
     private static (DateOnly? BatDau, DateOnly? KetThuc) DocThoiGianThucTap(string? value, DotOjt dot)
     {
         if (string.IsNullOrWhiteSpace(value))
-            return (dot.NgayBatDauThucTap, dot.NgayKetThucThucTap);
+            return (dot.NgayBatDauThucTap ?? dot.NgayBatDau, dot.NgayKetThucThucTap ?? dot.NgayKetThuc);
 
         var text = value.Trim();
         var match = Regex.Match(
@@ -1164,6 +1261,7 @@ public class PhienOjtService : IPhienOjtService
         NgayBatDau = p.NgayBatDau,
         NgayKetThuc = p.NgayKetThuc,
         TrangThai = p.TrangThai,
+        LaPhienChinh = p.LaPhienChinh,
         LyDoNghi = p.LyDoNghi,
         NgayNghi = p.NgayNghi,
         GhiChu = p.GhiChu,

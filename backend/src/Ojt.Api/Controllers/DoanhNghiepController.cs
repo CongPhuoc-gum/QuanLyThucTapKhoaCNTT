@@ -4,10 +4,12 @@ using Microsoft.AspNetCore.Mvc;
 using Ojt.Application.Common;
 using Ojt.Application.Companies;
 using Ojt.Application.Companies.Dtos;
+using Ojt.Application.DeXuatDoanhNghiep.Dtos;
+using Ojt.Domain.Constants;
 
 namespace Ojt.Api.Controllers;
 
-/// <summary>Tra cứu doanh nghiệp cho các ô chọn (tạo phiên thực tập, import Excel).</summary>
+/// <summary>Doanh nghiệp: tra cứu ô chọn + quản lý vòng đời (Đợt 1: ngừng hợp tác, HR tự thêm nhân viên).</summary>
 [ApiController]
 [Route("api/v1/doanh-nghiep")]
 [Authorize]
@@ -30,5 +32,43 @@ public class DoanhNghiepController : ControllerBase
     {
         var data = await _service.DanhSachAsync(tuKhoa, cancellationToken);
         return Ok(ApiResponse<List<DoanhNghiepLookupResponse>>.Ok(data, null, TraceId));
+    }
+
+    /// <summary>
+    /// Trưởng bộ môn/Trưởng khoa/Admin ngừng hợp tác với doanh nghiệp (chặn 409 khi còn phiên đang thực tập;
+    /// khóa đăng nhập toàn bộ nhân viên DN, dữ liệu cũ giữ nguyên).
+    /// </summary>
+    [HttpPost("{maDoanhNghiep}/ngung-hop-tac")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> NgungHopTac(string maDoanhNghiep, CancellationToken cancellationToken)
+    {
+        await _service.NgungHopTacAsync(maDoanhNghiep, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã ngừng hợp tác với doanh nghiệp và khóa tài khoản nhân viên DN.", TraceId));
+    }
+
+    /// <summary>
+    /// HR/CaHai của đúng doanh nghiệp tự thêm nhân viên DN mới (Mentor thuần → 403; DN khác → 404).
+    /// </summary>
+    [HttpPost("{maDoanhNghiep}/nhan-vien")]
+    [Authorize(Roles = VaiTro.NhanVienDN)]
+    [ProducesResponseType(typeof(ApiResponse<ThemNhanVienDnResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ThemNhanVien(
+        string maDoanhNghiep,
+        [FromBody] ThemNhanVienDnRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _service.ThemNhanVienAsync(maDoanhNghiep, request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<ThemNhanVienDnResponse>.Ok(data, "Đã tạo tài khoản nhân viên doanh nghiệp.", TraceId));
     }
 }

@@ -157,12 +157,31 @@ INSERT INTO dot_ojt (
 -- ---------------------------------------------------------------------------
 -- 4b. Học phần & đăng ký môn mẫu (HKDN / TTTN theo đợt)
 -- ---------------------------------------------------------------------------
-INSERT INTO hoc_phan (ma_hoc_phan, ten_hoc_phan, loai_mon, hoc_ky, nam_hoc, so_tin_chi, mo_ta) VALUES
-('abababab-0000-0000-0000-000000000001', 'Học kỳ doanh nghiệp', 'HocKyDoanhNghiep', NULL, NULL, 3,
+INSERT INTO hoc_phan (ma_hoc_phan, ten_hoc_phan, loai_mon, hoc_ky, nam_hoc, ma_qldt, ma_ctdt, khoa_ap_dung, so_tin_chi, mo_ta) VALUES
+('abababab-0000-0000-0000-000000000001', 'Học kỳ doanh nghiệp', 'HocKyDoanhNghiep', NULL, NULL, '5505333', 'KD505133', 'CNTT', 3,
  'Sinh viên đăng ký học kỳ doanh nghiệp tại doanh nghiệp đối tác.'),
-('abababab-0000-0000-0000-000000000002', 'Thực tập tốt nghiệp', 'ThucTapTotNghiep', NULL, NULL, 6,
- 'Sinh viên đăng ký thực tập tốt nghiệp và làm đồ án/khóa luận tốt nghiệp.')
-ON CONFLICT (ma_hoc_phan) DO NOTHING;
+('abababab-0000-0000-0000-000000000002', 'Thực tập tốt nghiệp', 'ThucTapTotNghiep', NULL, NULL, '5505327', 'KD505327', 'CNTT', 3,
+ 'Sinh viên đăng ký thực tập tốt nghiệp và làm đồ án/khóa luận tốt nghiệp.'),
+('abababab-0000-0000-0000-000000000003', 'Học kỳ doanh nghiệp khóa 2026', 'HocKyDoanhNghiep', NULL, NULL, '5516103', NULL, 'CNTT', 3,
+ 'Học kỳ doanh nghiệp dành cho khóa nhập học 2026.')
+ON CONFLICT (ma_hoc_phan) DO UPDATE SET
+    ten_hoc_phan = EXCLUDED.ten_hoc_phan,
+    loai_mon = EXCLUDED.loai_mon,
+    hoc_ky = EXCLUDED.hoc_ky,
+    nam_hoc = EXCLUDED.nam_hoc,
+    ma_qldt = EXCLUDED.ma_qldt,
+    ma_ctdt = EXCLUDED.ma_ctdt,
+    khoa_ap_dung = EXCLUDED.khoa_ap_dung,
+    so_tin_chi = EXCLUDED.so_tin_chi,
+    mo_ta = EXCLUDED.mo_ta;
+
+INSERT INTO bieu_mau (ma_bieu_mau, ten_bieu_mau, loai, file_url, ghi_chu, thu_tu) VALUES
+('b1e10000-0000-0000-0000-000000000001', 'PL.04 — Kế hoạch thực tập', 'KeHoach', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 1),
+('b1e10000-0000-0000-0000-000000000002', 'PL.05 — Nhật ký thực tập', 'NhatKy', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 2),
+('b1e10000-0000-0000-0000-000000000003', 'PL.06 — Báo cáo thực tập', 'BaoCao', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 3),
+('b1e10000-0000-0000-0000-000000000004', 'PL.07 — Phiếu chấm điểm doanh nghiệp', 'DanhGiaDn', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 4),
+('b1e10000-0000-0000-0000-000000000005', 'BM.05 — Giấy giới thiệu', 'GiayGioiThieu', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 5)
+ON CONFLICT (ma_bieu_mau) DO NOTHING;
 
 INSERT INTO dang_ky_mon (ma_dang_ky, ma_sinh_vien, ma_hoc_phan, ma_dot, trang_thai) VALUES
 ('abababab-0000-0000-0000-000000000101', 'aaaaaaaa-0000-0000-0000-000000000001',

@@ -105,6 +105,7 @@ public class HoSoUngTuyenResponse
     public DateTime? NgayGanMentor { get; set; }
 
     public string TrangThai { get; set; } = string.Empty;
+    public string? NguonTiepNhan { get; set; }
     public DateTime? NgayNop { get; set; }
     public DateTime? NgayPhongVan { get; set; }
     public string? HinhThucPhongVan { get; set; }

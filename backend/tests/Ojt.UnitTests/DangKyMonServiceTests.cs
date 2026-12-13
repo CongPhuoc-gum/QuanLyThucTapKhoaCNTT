@@ -89,8 +89,9 @@ public class DangKyMonServiceTests
         };
     }
 
-    private static DangKyMonService TaoService(BoiCanh c, ICurrentUser? nguoiDung = null)
-        => new(c.Db, nguoiDung ?? GiaoVu(), new FakeAuditLogger(), TestSupport.TaoConfig());
+    private static DangKyMonService TaoService(BoiCanh c, ICurrentUser? nguoiDung = null, FakeThongBaoNotifier? notifier = null)
+        => new(c.Db, nguoiDung ?? GiaoVu(), new FakeAuditLogger(), TestSupport.TaoConfig(),
+            notifier ?? new FakeThongBaoNotifier());
 
     private static FakeCurrentUser GiaoVu() => new() { VaiTro = VaiTro.GiaoVu };
 
@@ -118,6 +119,24 @@ public class DangKyMonServiceTests
     // -------------------------------------------------------------------
     // Import
     // -------------------------------------------------------------------
+
+    [Fact]
+    public async Task Import_DangKyMoi_GuiThongBao_DongTrungBoQua_KhongGuiThem()
+    {
+        var c = await ChuanBiAsync();
+        var notifier = new FakeThongBaoNotifier();
+        var service = TaoService(c, notifier: notifier);
+
+        var kq1 = await service.ImportAsync(c.Dot.Id, Request(MaHocPhanHkdn, Dong(2, "SV001")));
+        Assert.Equal(1, kq1.ThanhCong);
+        Assert.Contains(notifier.DaGui, x => x.MaNguoiDung == c.SinhVien.MaNguoiDung);
+        var soThongBaoSauLanMot = notifier.DaGui.Count;
+
+        // Import lại cùng dòng → bỏ qua trùng, không gửi thêm thông báo.
+        var kq2 = await service.ImportAsync(c.Dot.Id, Request(MaHocPhanHkdn, Dong(2, "SV001")));
+        Assert.Equal(1, kq2.BoQua);
+        Assert.Equal(soThongBaoSauLanMot, notifier.DaGui.Count);
+    }
 
     [Fact]
     public async Task Import_DongHopLe_DangKyVaTuTaoTaiKhoanConThieu()
@@ -358,7 +377,8 @@ public class DangKyMonServiceTests
             c.Db,
             new FakeCurrentUser { VaiTro = VaiTro.SinhVien, MaSinhVien = c.SinhVien.Id },
             new FakeAuditLogger(),
-            TestSupport.TaoConfig());
+            TestSupport.TaoConfig(),
+            new FakeThongBaoNotifier());
 
         var danhSach = await cuaToi.CuaToiAsync();
 

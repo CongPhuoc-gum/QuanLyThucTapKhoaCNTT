@@ -17,4 +17,15 @@ public interface IDotOjtService
     Task<DotOjtResponse> DoiTrangThaiAsync(string maDot, DoiTrangThaiDotRequest request, CancellationToken cancellationToken = default);
 
     Task XoaAsync(string maDot, CancellationToken cancellationToken = default);
+
+    /// <summary>Danh sách thành phần điểm động của đợt (theo Thứ tự cấu hình).</summary>
+    Task<List<ThanhPhanDiemResponse>> DanhSachThanhPhanDiemAsync(
+        string maDot,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Thay toàn bộ cấu hình thành phần điểm (khóa sửa khi đã có điểm đầu tiên → 409).</summary>
+    Task<List<ThanhPhanDiemResponse>> LuuThanhPhanDiemAsync(
+        string maDot,
+        LuuThanhPhanDiemRequest request,
+        CancellationToken cancellationToken = default);
 }

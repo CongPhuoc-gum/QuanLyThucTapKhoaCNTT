@@ -165,6 +165,68 @@ export const TRANG_THAI_TO_TRINH: LabelMap = {
 }
 
 // ---------------------------------------------------------------------------
+// Thành phần điểm đợt & biểu mẫu (Đợt 2A)
+// ---------------------------------------------------------------------------
+export const LOAI_NGUOI_CHAM: LabelMap = {
+  DoanhNghiep: { label: 'Doanh nghiệp chấm', color: 'magenta' },
+  GiangVienHD: { label: 'Giảng viên hướng dẫn', color: 'geekblue' },
+  HoiDong: { label: 'Hội đồng', color: 'purple' },
+  TruongBoMon: { label: 'Trưởng bộ môn', color: 'volcano' },
+}
+
+export const LOAI_NGUOI_CHAM_OPTIONS = optionsOf(LOAI_NGUOI_CHAM)
+
+export const LOAI_BIEU_MAU: LabelMap = {
+  KeHoach: { label: 'Kế hoạch', color: 'blue' },
+  NhatKy: { label: 'Nhật ký', color: 'cyan' },
+  BaoCao: { label: 'Báo cáo', color: 'geekblue' },
+  DanhGiaDn: { label: 'Phiếu DN chấm', color: 'magenta' },
+  GiayGioiThieu: { label: 'Giấy giới thiệu', color: 'gold' },
+}
+
+// ---------------------------------------------------------------------------
+// Phân công & đơn SV (Đợt 2B)
+// ---------------------------------------------------------------------------
+export const NHOM_PHAN_CONG: LabelMap = {
+  DaCoViec: { label: 'Đã có việc', color: 'green' },
+  DangXuLy: { label: 'Đang xử lý', color: 'gold' },
+  ChuaCoViec: { label: 'Chưa có việc', color: 'red' },
+}
+
+export const TRANG_THAI_YEU_CAU_SLOT: LabelMap = {
+  ChoPhanHoi: { label: 'Chờ phản hồi', color: 'gold' },
+  DaChapNhan: { label: 'Đã chấp nhận', color: 'green' },
+  DaTuChoi: { label: 'Đã từ chối', color: 'red' },
+}
+
+export const LOAI_DON_SV: LabelMap = {
+  DoiCho: { label: 'Đổi chỗ thực tập', color: 'volcano' },
+  LamThemDNThu2: { label: 'Làm thêm DN thứ 2', color: 'cyan' },
+}
+
+export const TRANG_THAI_DON_SV: LabelMap = {
+  ChoDuyet: { label: 'Chờ duyệt', color: 'gold' },
+  DaDuyet: { label: 'Đã duyệt', color: 'green' },
+  DaTuChoi: { label: 'Đã từ chối', color: 'red' },
+}
+
+// ---------------------------------------------------------------------------
+// Đề xuất & trạng thái doanh nghiệp (Đợt 1)
+// ---------------------------------------------------------------------------
+export const TRANG_THAI_DE_XUAT: LabelMap = {
+  ChoDuyet: { label: 'Chờ duyệt', color: 'gold' },
+  DaDuyet: { label: 'Đã duyệt', color: 'green' },
+  DaTuChoi: { label: 'Đã từ chối', color: 'red' },
+}
+
+export const TRANG_THAI_DOANH_NGHIEP: LabelMap = {
+  ChoPhepTaoTaiKhoan: { label: 'Chờ tạo tài khoản', color: 'gold' },
+  DangHopTac: { label: 'Đang hợp tác', color: 'green' },
+  DungHopTac: { label: 'Tạm dừng hợp tác', color: 'orange' },
+  NgungHopTac: { label: 'Ngừng hợp tác', color: 'red' },
+}
+
+// ---------------------------------------------------------------------------
 // Hồ sơ sinh viên
 // ---------------------------------------------------------------------------
 export const TRANG_THAI_XAC_MINH: LabelMap = {
@@ -250,6 +312,7 @@ export const TEN_BANG: LabelMap = {
   lich_bao_cao: { label: 'Lịch báo cáo', color: 'default' },
   bai_nop: { label: 'Bài nộp', color: 'default' },
   to_trinh_doanh_nghiep_ngoai: { label: 'Tờ trình DN ngoài', color: 'default' },
+  de_xuat_doanh_nghiep: { label: 'Đề xuất doanh nghiệp', color: 'default' },
   chung_chi_ngoai_ngu: { label: 'Chứng chỉ ngoại ngữ', color: 'default' },
   ky_nang: { label: 'Kỹ năng', color: 'default' },
   kinh_nghiem: { label: 'Kinh nghiệm', color: 'default' },

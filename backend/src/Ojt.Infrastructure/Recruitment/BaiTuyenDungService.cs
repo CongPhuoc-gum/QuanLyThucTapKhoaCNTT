@@ -9,7 +9,7 @@ using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Recruitment;
 
-/// <summary>Nghiệp vụ bài tuyển dụng: DN đăng – giáo vụ duyệt – SV xem (P2.2, P2.3).</summary>
+/// <summary>Nghiệp vụ bài tuyển dụng: DN đăng – Trưởng bộ môn duyệt – SV xem (P2.2, P2.3).</summary>
 public class BaiTuyenDungService : IBaiTuyenDungService
 {
     private readonly IAppDbContext _db;
@@ -46,7 +46,20 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             maNguoiDungs, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail: true, cancellationToken);
     }
 
+    // LaQuanLy (Admin/GiaoVu) chỉ dùng cho xem/đóng/xoá bài — KHÔNG dùng để duyệt/trả bài.
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
+
+    // Helper riêng cho duyệt/trả bài: Trưởng bộ môn (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
+    private string? VaiTroDuyetTin => _currentUser.CacVaiTro
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
+
+    private bool LaNguoiDuyetTin => VaiTroDuyetTin is not null;
+
+    private void YeuCauQuyenDuyetTin()
+    {
+        if (!LaNguoiDuyetTin)
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được duyệt/trả bài tuyển dụng.");
+    }
 
     private bool LaDoanhNghiep => _currentUser.IsInRole(VaiTro.NhanVienDN);
 
@@ -138,6 +151,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
                 NgayDuyet = b.NgayDuyet,
                 LyDoTraVe = b.LyDoTraVe,
                 TrangThaiTuyen = b.TrangThaiTuyen,
+                CanPhongVan = b.CanPhongVan,
                 SoHoSoUngTuyen = _db.HoSoUngTuyens.Count(h => h.MaBai == b.Id),
                 YeuCauKyNangs = b.YeuCauKyNangs
                     .Select(k => new YeuCauKyNangResponse
@@ -232,7 +246,8 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             SoNamKinhNghiemToiThieu = request.SoNamKinhNghiemToiThieu,
             MoTaKinhNghiem = request.MoTaKinhNghiem,
             TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.ChoDuyet,
-            TrangThaiTuyen = TrangThaiTuyen.DangTuyen
+            TrangThaiTuyen = TrangThaiTuyen.DangTuyen,
+            CanPhongVan = request.CanPhongVan
         };
 
         ThemYeuCau(bai, request);
@@ -262,7 +277,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         await KiemTraQuyenQuanLyBaiAsync(bai, cancellationToken);
 
         if (bai.TrangThaiDuyet == TrangThaiDuyetBaiTuyenDung.DaDuyet)
-            throw AppException.Conflict("Bài đã được duyệt, không sửa được. Hãy đề nghị giáo vụ trả về.");
+            throw AppException.Conflict("Bài đã được duyệt, không sửa được. Hãy đề nghị Trưởng bộ môn trả về.");
 
         if (bai.MaDot != request.MaDot)
         {
@@ -295,6 +310,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         bai.MucHoTro = request.MucHoTro;
         bai.SoNamKinhNghiemToiThieu = request.SoNamKinhNghiemToiThieu;
         bai.MoTaKinhNghiem = request.MoTaKinhNghiem;
+        bai.CanPhongVan = request.CanPhongVan;
 
         // Sửa xong thì quay lại chờ duyệt (kể cả bài từng bị trả về)
         bai.TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.ChoDuyet;
@@ -320,6 +336,8 @@ public class BaiTuyenDungService : IBaiTuyenDungService
 
     public async Task<BaiTuyenDungResponse> DuyetAsync(string maBai, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenDuyetTin();
+
         var bai = await _db.BaiTuyenDungs.FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy bài tuyển dụng.");
 
@@ -337,7 +355,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             HanhDong.Sua, TenBang.BaiTuyenDung, bai.Id,
             moTa: "Duyệt bài tuyển dụng",
             giaTriCu: new { TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.ChoDuyet },
-            giaTriMoi: new { bai.TrangThaiDuyet, bai.NguoiDuyet },
+            giaTriMoi: new { bai.TrangThaiDuyet, bai.NguoiDuyet, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroDuyetTin },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -355,6 +373,8 @@ public class BaiTuyenDungService : IBaiTuyenDungService
 
     public async Task<BaiTuyenDungResponse> TraVeAsync(string maBai, TraVeBaiTuyenDungRequest request, CancellationToken cancellationToken = default)
     {
+        YeuCauQuyenDuyetTin();
+
         var bai = await _db.BaiTuyenDungs.FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy bài tuyển dụng.");
 
@@ -371,7 +391,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         await _audit.GhiAsync(
             HanhDong.Sua, TenBang.BaiTuyenDung, bai.Id,
             moTa: "Trả bài tuyển dụng về doanh nghiệp",
-            giaTriMoi: new { bai.TrangThaiDuyet, bai.LyDoTraVe },
+            giaTriMoi: new { bai.TrangThaiDuyet, bai.LyDoTraVe, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroDuyetTin },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -623,6 +643,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         NgayDuyet = b.NgayDuyet,
         LyDoTraVe = b.LyDoTraVe,
         TrangThaiTuyen = b.TrangThaiTuyen,
+        CanPhongVan = b.CanPhongVan,
         SoHoSoUngTuyen = soHoSo,
         YeuCauKyNangs = b.YeuCauKyNangs.Select(k => new YeuCauKyNangResponse
         {

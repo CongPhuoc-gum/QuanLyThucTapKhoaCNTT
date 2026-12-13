@@ -9,7 +9,7 @@ using Ojt.Domain.Entities;
 namespace Ojt.Infrastructure.Internship;
 
 /// <summary>
-/// Tờ trình doanh nghiệp ngoài liên kết: sinh viên khai biểu mẫu, giáo vụ kiểm tra và duyệt;
+/// Tờ trình doanh nghiệp ngoài liên kết: sinh viên khai biểu mẫu, Trưởng bộ môn/Trưởng khoa duyệt;
 /// khi duyệt thì gắn doanh nghiệp đã có hoặc tự tạo doanh nghiệp từ thông tin tờ trình (P3.6).
 /// </summary>
 public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
@@ -27,7 +27,12 @@ public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
 
     private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
 
-    private bool LaQuanLy => VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro);
+    // Duyệt tờ trình: Trưởng bộ môn / Trưởng khoa (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
+    // Kiểm cục bộ bằng IsInRole — không đụng helper VaiTro.LaQuanLyDaoTao dùng chung.
+    private string? VaiTroDuyetToTrinh => _currentUser.CacVaiTro
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa or VaiTro.Admin);
+
+    private bool LaNguoiDuyetToTrinh => VaiTroDuyetToTrinh is not null;
 
     // -------------------------------------------------------------------
     // Danh sách / chi tiết
@@ -256,7 +261,8 @@ public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
         DuyetToTrinhRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!LaQuanLy)
+        // Giữ nguyên nhánh 404 cũ cho người không có quyền duyệt (HTTP trả 403 ở [Authorize]).
+        if (!LaNguoiDuyetToTrinh)
             throw AppException.NotFound("Không tìm thấy tờ trình doanh nghiệp ngoài.");
 
         var toTrinh = await _db.ToTrinhDoanhNghiepNgoais
@@ -302,7 +308,7 @@ public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
             HanhDong.Sua, TenBang.ToTrinhDoanhNghiepNgoai, toTrinh.Id,
             moTa: request.Duyet ? "Duyệt tờ trình doanh nghiệp ngoài" : "Từ chối tờ trình doanh nghiệp ngoài",
             giaTriCu: new { TrangThaiDuyet = truoc },
-            giaTriMoi: new { toTrinh.TrangThaiDuyet, toTrinh.MaDoanhNghiep, toTrinh.GhiChuKiemTra },
+            giaTriMoi: new { toTrinh.TrangThaiDuyet, toTrinh.MaDoanhNghiep, toTrinh.GhiChuKiemTra, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroDuyetToTrinh },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
@@ -372,7 +378,7 @@ public class ToTrinhDnNgoaiService : IToTrinhDnNgoaiService
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.DoanhNghiep, doanhNghiep.Id,
             moTa: $"Tạo doanh nghiệp ngoài liên kết từ tờ trình: {doanhNghiep.TenDoanhNghiep}",
-            giaTriMoi: new { doanhNghiep.TenDoanhNghiep, doanhNghiep.MaSoThue, doanhNghiep.LoaiDoanhNghiep, doanhNghiep.TrangThai },
+            giaTriMoi: new { doanhNghiep.TenDoanhNghiep, doanhNghiep.MaSoThue, doanhNghiep.LoaiDoanhNghiep, doanhNghiep.TrangThai, VaiTroChinh = _currentUser.VaiTro, VaiTroThaoTac = VaiTroDuyetToTrinh },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);

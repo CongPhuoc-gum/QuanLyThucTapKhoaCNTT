@@ -12,11 +12,29 @@ public class DotOjtQuery
     public string? TuKhoa { get; set; }
 }
 
+/// <summary>Một thành phần điểm động của đợt (Đợt 2A chỉ lưu cấu hình).</summary>
+public class ThanhPhanDiemItemRequest
+{
+    [Required(ErrorMessage = "Tên thành phần điểm không được để trống.")]
+    [MaxLength(150, ErrorMessage = "Tên thành phần điểm tối đa 150 ký tự.")]
+    public string TenThanhPhan { get; set; } = string.Empty;
+
+    /// <summary>DoanhNghiep / GiangVienHD / HoiDong / TruongBoMon.</summary>
+    [Required(ErrorMessage = "Loại người chấm không được để trống.")]
+    public string LoaiNguoiCham { get; set; } = string.Empty;
+
+    public int TrongSo { get; set; }
+    public int? ThuTu { get; set; }
+}
+
 public class TaoDotOjtRequest
 {
-    [Required(ErrorMessage = "Tên đợt không được để trống.")]
+    /// <summary>Để trống thì service tự sinh từ học phần liên kết (xem MaHocPhan).</summary>
     [MaxLength(100, ErrorMessage = "Tên đợt tối đa 100 ký tự.")]
     public string TenDot { get; set; } = string.Empty;
+
+    /// <summary>Học phần liên kết của đợt — dùng để tự sinh TenDot khi trống.</summary>
+    public string? MaHocPhan { get; set; }
 
     [Required(ErrorMessage = "Học kỳ không được để trống.")]
     [MaxLength(10, ErrorMessage = "Học kỳ tối đa 10 ký tự.")]
@@ -27,12 +45,17 @@ public class TaoDotOjtRequest
     public string NamHoc { get; set; } = string.Empty;
 
     public DateOnly NgayBatDau { get; set; }
-    public DateOnly NgayKetThuc { get; set; }
+
+    /// <summary>Để trống khi tạo đợt thì mặc định = NgayBatDau + 5 tháng.</summary>
+    public DateOnly? NgayKetThuc { get; set; }
     public DateOnly? HanUngTuyen { get; set; }
     public DateOnly? NgayChotDanhSach { get; set; }
     public DateOnly? NgayBatDauThucTap { get; set; }
     public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
+
+    /// <summary>Hạn nộp điểm của đợt (Đợt 3A); null = chưa đặt hạn.</summary>
+    public DateTime? HanNopDiem { get; set; }
 
     /// <summary>Tỉ lệ điểm doanh nghiệp (mặc định 30).</summary>
     public short TrongSoDiemDoanhNghiep { get; set; } = 30;
@@ -42,6 +65,26 @@ public class TaoDotOjtRequest
 
     [MaxLength(500, ErrorMessage = "Ghi chú tối đa 500 ký tự.")]
     public string? GhiChu { get; set; }
+
+    /// <summary>Thành phần điểm động kèm khi tạo đợt; trống thì service sinh mặc định DN 30 + GVHD 70.</summary>
+    public List<ThanhPhanDiemItemRequest>? ThanhPhanDiem { get; set; }
+}
+
+/// <summary>Body thay toàn bộ danh sách thành phần điểm của đợt (PUT).</summary>
+public class LuuThanhPhanDiemRequest
+{
+    [Required(ErrorMessage = "Danh sách thành phần điểm không được để trống.")]
+    public List<ThanhPhanDiemItemRequest> ThanhPhanDiem { get; set; } = new();
+}
+
+/// <summary>Một thành phần điểm của đợt trả về cho client.</summary>
+public class ThanhPhanDiemResponse
+{
+    public string MaThanhPhanDiem { get; set; } = string.Empty;
+    public string TenThanhPhan { get; set; } = string.Empty;
+    public string LoaiNguoiCham { get; set; } = string.Empty;
+    public int TrongSo { get; set; }
+    public int ThuTu { get; set; }
 }
 
 public class SuaDotOjtRequest : TaoDotOjtRequest
@@ -67,6 +110,7 @@ public class DotOjtResponse
     public DateOnly? NgayBatDauThucTap { get; set; }
     public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
+    public DateTime? HanNopDiem { get; set; }
     public string TrangThai { get; set; } = string.Empty;
     public short TrongSoDiemDoanhNghiep { get; set; }
     public short TrongSoGiangVien { get; set; }

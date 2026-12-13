@@ -124,6 +124,15 @@ public class RecruitmentServiceTests
 
     private static FakeCurrentUser GiaoVu() => new() { VaiTro = VaiTro.GiaoVu };
 
+    private static FakeCurrentUser TruongBoMon() => new() { VaiTro = VaiTro.TrungBoMon };
+
+    /// <summary>Giáo vụ kiêm nhiệm Trưởng bộ môn (vai trò phụ qua CacVaiTro).</summary>
+    private static FakeCurrentUser GiaoVuKiemTruongBoMon() => new()
+    {
+        VaiTro = VaiTro.GiaoVu,
+        VaiTroPhu = VaiTro.TrungBoMon
+    };
+
     private static FakeCurrentUser SinhVienCua(BoiCanh c) => new()
     {
         MaNguoiDung = c.SinhVien.MaNguoiDung,
@@ -210,7 +219,7 @@ public class RecruitmentServiceTests
     public async Task TaoDot_TrungHocKyNamHoc_KhongChoPhep()
     {
         var c = await ChuanBiAsync();
-        var service = TaoDotService(c, GiaoVu());
+        var service = TaoDotService(c, TruongBoMon());
 
         var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
         {
@@ -228,7 +237,7 @@ public class RecruitmentServiceTests
     public async Task TaoDot_HopLe_TaoOMauChuanBi()
     {
         var c = await ChuanBiAsync();
-        var service = TaoDotService(c, GiaoVu());
+        var service = TaoDotService(c, TruongBoMon());
 
         var kq = await service.TaoAsync(new TaoDotOjtRequest
         {
@@ -250,7 +259,7 @@ public class RecruitmentServiceTests
     public async Task TaoDot_KhongNhapHanUngTuyen_MacDinhMotThangVaChotDanhSach()
     {
         var c = await ChuanBiAsync();
-        var service = TaoDotService(c, GiaoVu());
+        var service = TaoDotService(c, TruongBoMon());
 
         var kq = await service.TaoAsync(new TaoDotOjtRequest
         {
@@ -268,10 +277,125 @@ public class RecruitmentServiceTests
     }
 
     [Fact]
+    public async Task TaoDot_ThieuTenVaNgayKetThuc_TuSinhTenTuHocPhanVaMacDinh5Thang()
+    {
+        var c = await ChuanBiAsync();
+        var hocPhan = new HocPhan
+        {
+            TenHocPhan = "Học kỳ doanh nghiệp",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            KhoaApDung = "CNTT",
+            SoTinChi = 3
+        };
+        c.Db.HocPhans.Add(hocPhan);
+        await c.Db.SaveChangesAsync();
+
+        var kq = await TaoDotService(c, TruongBoMon()).TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "",
+            MaHocPhan = hocPhan.Id,
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 5)
+            // NgayKetThuc để trống → mặc định +5 tháng
+        });
+
+        Assert.Equal("Học kỳ doanh nghiệp CNTT HK2 2026-2027", kq.TenDot);
+        Assert.Equal(new DateOnly(2027, 6, 5), kq.NgayKetThuc);
+
+        // Không kèm danh sách thành phần → tự sinh mặc định DN 30 + GVHD 70.
+        var thanhPhan = await TaoDotService(c, TruongBoMon()).DanhSachThanhPhanDiemAsync(kq.MaDot);
+        Assert.Equal(2, thanhPhan.Count);
+        Assert.Equal(100, thanhPhan.Sum(t => t.TrongSo));
+    }
+
+    [Fact]
+    public async Task TaoDot_ThanhPhanTongKhac100_Tra422_Tong100_LuuDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoDotService(c, TruongBoMon());
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt lỗi trọng số",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 5),
+            NgayKetThuc = new DateOnly(2027, 5, 30),
+            ThanhPhanDiem = new List<ThanhPhanDiemItemRequest>
+            {
+                new() { TenThanhPhan = "Doanh nghiệp chấm", LoaiNguoiCham = LoaiNguoiChamDiem.DoanhNghiep, TrongSo = 40 },
+                new() { TenThanhPhan = "Giảng viên hướng dẫn", LoaiNguoiCham = LoaiNguoiChamDiem.GiangVienHD, TrongSo = 40 }
+            }
+        }));
+        Assert.Equal(422, ex.StatusCode);
+
+        var kq = await service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt trọng số đúng",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 5),
+            NgayKetThuc = new DateOnly(2027, 5, 30),
+            ThanhPhanDiem = new List<ThanhPhanDiemItemRequest>
+            {
+                new() { TenThanhPhan = "Doanh nghiệp chấm", LoaiNguoiCham = LoaiNguoiChamDiem.DoanhNghiep, TrongSo = 30 },
+                new() { TenThanhPhan = "Hội đồng", LoaiNguoiCham = LoaiNguoiChamDiem.HoiDong, TrongSo = 20 },
+                new() { TenThanhPhan = "Giảng viên hướng dẫn", LoaiNguoiCham = LoaiNguoiChamDiem.GiangVienHD, TrongSo = 50 }
+            }
+        });
+
+        var thanhPhan = await service.DanhSachThanhPhanDiemAsync(kq.MaDot);
+        Assert.Equal(3, thanhPhan.Count);
+        Assert.Equal(100, thanhPhan.Sum(t => t.TrongSo));
+    }
+
+    [Fact]
+    public async Task LuuThanhPhanDiem_TrungTen_Tra422_DaCoDiem_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoDotService(c, TruongBoMon());
+
+        var exTrungTen = await Assert.ThrowsAsync<AppException>(() => service.LuuThanhPhanDiemAsync(c.MaDot,
+            new LuuThanhPhanDiemRequest
+            {
+                ThanhPhanDiem = new List<ThanhPhanDiemItemRequest>
+                {
+                    new() { TenThanhPhan = "Phần A", LoaiNguoiCham = LoaiNguoiChamDiem.DoanhNghiep, TrongSo = 50 },
+                    new() { TenThanhPhan = "phần a", LoaiNguoiCham = LoaiNguoiChamDiem.GiangVienHD, TrongSo = 50 }
+                }
+            }));
+        Assert.Equal(422, exTrungTen.StatusCode);
+
+        // Đợt đã có điểm đầu tiên (phiếu DN của một phiên trong đợt) → khóa sửa trọng số.
+        var phien = new PhienOjt
+        {
+            MaDot = c.MaDot,
+            MaSinhVien = c.SinhVien.Id,
+            MaDoanhNghiep = MaDoanhNghiep,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        };
+        c.Db.PhienOjts.Add(phien);
+        c.Db.DanhGiaThucTaps.Add(new DanhGiaThucTap { MaPhien = phien.Id });
+        await c.Db.SaveChangesAsync();
+
+        var exDaCoDiem = await Assert.ThrowsAsync<AppException>(() => service.LuuThanhPhanDiemAsync(c.MaDot,
+            new LuuThanhPhanDiemRequest
+            {
+                ThanhPhanDiem = new List<ThanhPhanDiemItemRequest>
+                {
+                    new() { TenThanhPhan = "Doanh nghiệp chấm", LoaiNguoiCham = LoaiNguoiChamDiem.DoanhNghiep, TrongSo = 30 },
+                    new() { TenThanhPhan = "Giảng viên hướng dẫn", LoaiNguoiCham = LoaiNguoiChamDiem.GiangVienHD, TrongSo = 70 }
+                }
+            }));
+        Assert.Equal(409, exDaCoDiem.StatusCode);
+    }
+
+    [Fact]
     public async Task SuaDot_DaKhoa_KhongChoSua()
     {
         var c = await ChuanBiAsync(TrangThaiDotOjt.DaKhoa);
-        var service = TaoDotService(c, GiaoVu());
+        var service = TaoDotService(c, TruongBoMon());
 
         var ex = await Assert.ThrowsAsync<AppException>(() => service.SuaAsync(c.MaDot, new SuaDotOjtRequest
         {
@@ -291,7 +415,7 @@ public class RecruitmentServiceTests
         var c = await ChuanBiAsync(TrangThaiDotOjt.ChuanBi);
         await TaoBaiDaDuyetAsync(c);
 
-        var service = TaoDotService(c, GiaoVu());
+        var service = TaoDotService(c, TruongBoMon());
         var ex = await Assert.ThrowsAsync<AppException>(() => service.XoaAsync(c.MaDot));
 
         Assert.Equal(409, ex.StatusCode);
@@ -420,11 +544,109 @@ public class RecruitmentServiceTests
     {
         var c = await ChuanBiAsync();
         var bai = await TaoBaiDaDuyetAsync(c);
-        var service = TaoBaiService(c, GiaoVu());
+        var service = TaoBaiService(c, TruongBoMon());
 
         var ex = await Assert.ThrowsAsync<AppException>(() => service.DuyetAsync(bai.Id));
 
         Assert.Equal(409, ex.StatusCode);
+    }
+
+    /// <summary>Bài chờ duyệt để test ma trận quyền duyệt/trả (Đợt 0).</summary>
+    private static async Task<BaiTuyenDung> TaoBaiChoDuyetAsync(BoiCanh c)
+    {
+        var bai = new BaiTuyenDung
+        {
+            MaDot = c.MaDot,
+            MaDoanhNghiep = MaDoanhNghiep,
+            TenViTri = "Thực tập Backend .NET",
+            SoLuong = 2,
+            SoLuongConLai = 2,
+            TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.ChoDuyet,
+            TrangThaiTuyen = TrangThaiTuyen.DangTuyen
+        };
+
+        c.Db.BaiTuyenDungs.Add(bai);
+        await c.Db.SaveChangesAsync();
+        return bai;
+    }
+
+    [Fact]
+    public async Task DuyetBai_TrungBoMon_DuyetDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiChoDuyetAsync(c);
+
+        var kq = await TaoBaiService(c, TruongBoMon()).DuyetAsync(bai.Id);
+
+        Assert.Equal(TrangThaiDuyetBaiTuyenDung.DaDuyet, kq.TrangThaiDuyet);
+    }
+
+    [Fact]
+    public async Task DuyetBai_GiaoVu_BiCam403()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiChoDuyetAsync(c);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => TaoBaiService(c, GiaoVu()).DuyetAsync(bai.Id));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task DuyetBai_GiaoVuKiemNhiemTrungBoMon_DuyetDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiChoDuyetAsync(c);
+
+        var kq = await TaoBaiService(c, GiaoVuKiemTruongBoMon()).DuyetAsync(bai.Id);
+
+        Assert.Equal(TrangThaiDuyetBaiTuyenDung.DaDuyet, kq.TrangThaiDuyet);
+    }
+
+    [Fact]
+    public async Task TraVeBai_GiaoVu_BiCam403()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiChoDuyetAsync(c);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoBaiService(c, GiaoVu()).TraVeAsync(bai.Id, new TraVeBaiTuyenDungRequest { LyDo = "Thiếu mô tả" }));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaoDot_GiaoVu_BiCam403_TrungBoMonVaKiemNhiemTaoDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var request = new TaoDotOjtRequest
+        {
+            TenDot = "Đợt HK2",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 5),
+            NgayKetThuc = new DateOnly(2027, 5, 30),
+            TrongSoDiemDoanhNghiep = 30,
+            TrongSoGiangVien = 70
+        };
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => TaoDotService(c, GiaoVu()).TaoAsync(request));
+        Assert.Equal(403, ex.StatusCode);
+
+        var kq = await TaoDotService(c, GiaoVuKiemTruongBoMon()).TaoAsync(request);
+        Assert.Equal(TrangThaiDotOjt.ChuanBi, kq.TrangThai);
+    }
+
+    [Fact]
+    public async Task ChiTietBai_SinhVienXemBaiChuaDuyet_Tra404()
+    {
+        var c = await ChuanBiAsync();
+        var bai = await TaoBaiChoDuyetAsync(c);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoBaiService(c, SinhVienCua(c)).ChiTietAsync(bai.Id));
+
+        Assert.Equal(404, ex.StatusCode);
     }
 
     [Fact]

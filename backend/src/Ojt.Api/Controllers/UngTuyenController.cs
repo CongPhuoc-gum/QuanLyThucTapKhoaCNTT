@@ -71,6 +71,20 @@ public class UngTuyenController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<HoSoUngTuyenResponse>.Ok(data, "Đã thêm sinh viên vào bài tuyển dụng.", TraceId));
     }
 
+    /// <summary>Sinh viên hủy hồ sơ chưa có kết quả (hồ sơ random chốt danh sách bị chặn 409).</summary>
+    [HttpDelete("{maHoSo}")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Huy(string maHoSo, CancellationToken cancellationToken)
+    {
+        await _service.HuyAsync(maHoSo, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã hủy hồ sơ ứng tuyển.", TraceId));
+    }
+
     /// <summary>Doanh nghiệp mời sinh viên phỏng vấn online.</summary>
     [HttpPatch("{maHoSo}/moi-phong-van")]
     [Authorize(Roles = VaiTro.NhanVienDN)]

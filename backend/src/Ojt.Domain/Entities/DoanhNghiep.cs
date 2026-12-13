@@ -20,6 +20,9 @@ public class DoanhNghiep : BaseEntity, IDeleteAuditable
     public DateOnly? NgayKetThucHopTac { get; set; }
     public string? MaGiaoVuPhuTrach { get; set; }
     public string? GhiChu { get; set; }
+
+    /// <summary>Nguồn gốc doanh nghiệp (vd. "DeXuat" khi tạo từ đề xuất DN); các đường cũ để NULL.</summary>
+    public string? NguonGoc { get; set; }
 }
 
 /// <summary>Bảng nhan_vien_dn — mentor/nhân viên doanh nghiệp, kế thừa 1-1 từ nguoi_dung.</summary>

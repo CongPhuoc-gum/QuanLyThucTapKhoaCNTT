@@ -1,22 +1,49 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Companies;
 using Ojt.Application.Companies.Dtos;
+using Ojt.Application.DeXuatDoanhNghiep.Dtos;
+using Ojt.Application.Notifications;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Companies;
 
 /// <summary>
-/// Danh sách doanh nghiệp cho ô chọn. Trước đây frontend phải suy ra từ bài tuyển dụng,
-/// nên doanh nghiệp tạo bằng import/tờ trình không hiện ra.
+/// Doanh nghiệp: tra cứu ô chọn + quản lý vòng đời (Đợt 1: ngừng hợp tác, HR tự thêm nhân viên).
 /// </summary>
 public class DoanhNghiepService : IDoanhNghiepService
 {
     private readonly IAppDbContext _db;
+    private readonly ICurrentUser _currentUser;
+    private readonly IAuditLogger _audit;
+    private readonly IEmailSender _email;
+    private readonly IThongBaoNotifier _notifier;
+    private readonly IConfiguration _configuration;
 
-    public DoanhNghiepService(IAppDbContext db)
+    public DoanhNghiepService(
+        IAppDbContext db,
+        ICurrentUser currentUser,
+        IAuditLogger audit,
+        IEmailSender email,
+        IThongBaoNotifier notifier,
+        IConfiguration configuration)
     {
         _db = db;
+        _currentUser = currentUser;
+        _audit = audit;
+        _email = email;
+        _notifier = notifier;
+        _configuration = configuration;
     }
+
+    private string MatKhauMacDinh => _configuration["Auth:DefaultPassword"] ?? "Abc123456@";
+
+    // Ngừng hợp tác: Trưởng bộ môn/Trưởng khoa (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
+    private string? VaiTroNgungHopTac => _currentUser.CacVaiTro
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa or VaiTro.Admin);
 
     public async Task<List<DoanhNghiepLookupResponse>> DanhSachAsync(
         string? tuKhoa,
@@ -31,17 +58,246 @@ public class DoanhNghiepService : IDoanhNghiepService
                              || d.MaSoThue.ToLower().Contains(tk));
         }
 
-        return await q
+        var danhSach = await q
             .OrderBy(d => d.TenDoanhNghiep)
-            .Select(d => new DoanhNghiepLookupResponse
+            .ToListAsync(cancellationToken);
+
+        // Uy tín DN theo nhóm trên bảng feedback (1 truy vấn gom nhóm, không N+1 theo từng DN).
+        var uyTinTheoDn = new Dictionary<string, (decimal DiemTrungBinh, int SoLuong)>(StringComparer.Ordinal);
+        if (danhSach.Count > 0)
+        {
+            var cacMaDn = danhSach.Select(d => d.Id).ToList();
+            var cacFeedback = await _db.FeedbackDns.AsNoTracking()
+                .Where(f => cacMaDn.Contains(f.MaDoanhNghiep))
+                .Select(f => new { f.MaDoanhNghiep, f.DiemHaiLong })
+                .ToListAsync(cancellationToken);
+            foreach (var nhom in cacFeedback.GroupBy(f => f.MaDoanhNghiep))
+            {
+                uyTinTheoDn[nhom.Key] = (
+                    Math.Round((decimal)nhom.Average(f => f.DiemHaiLong), 2, MidpointRounding.AwayFromZero),
+                    nhom.Count());
+            }
+        }
+
+        return danhSach.Select(d =>
+        {
+            var uyTin = uyTinTheoDn.GetValueOrDefault(d.Id);
+            return new DoanhNghiepLookupResponse
             {
                 MaDoanhNghiep = d.Id,
                 TenDoanhNghiep = d.TenDoanhNghiep,
                 MaSoThue = d.MaSoThue,
                 DiaChiTruSo = d.DiaChiTruSo,
                 LoaiDoanhNghiep = d.LoaiDoanhNghiep,
-                TrangThai = d.TrangThai
-            })
+                TrangThai = d.TrangThai,
+                DiemUyTin = uyTin.SoLuong > 0 ? uyTin.DiemTrungBinh : null,
+                SoFeedback = uyTin.SoLuong
+            };
+        }).ToList();
+    }
+
+    public async Task NgungHopTacAsync(string maDoanhNghiep, CancellationToken cancellationToken = default)
+    {
+        if (VaiTroNgungHopTac is null)
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn, Trưởng khoa hoặc Admin được ngừng hợp tác với doanh nghiệp.");
+
+        var doanhNghiep = await _db.DoanhNghieps
+            .FirstOrDefaultAsync(d => d.Id == maDoanhNghiep, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy doanh nghiệp.");
+
+        if (doanhNghiep.TrangThai == TrangThaiDoanhNghiep.NgungHopTac)
+            throw AppException.Conflict("Doanh nghiệp đã ngừng hợp tác.");
+
+        // Chặn khi còn phiên đang thực tập — dữ liệu cũ giữ nguyên, không đụng phiên.
+        var soPhienDangChay = await _db.PhienOjts
+            .CountAsync(p => p.MaDoanhNghiep == maDoanhNghiep
+                             && p.TrangThai == TrangThaiPhienOjt.DangThucTap,
+                cancellationToken);
+        if (soPhienDangChay > 0)
+        {
+            throw AppException.Conflict(
+                $"Doanh nghiệp còn {soPhienDangChay} phiên đang thực tập. Chỉ ngừng hợp tác khi đã kết thúc/rút hết các phiên này.");
+        }
+
+        var truoc = doanhNghiep.TrangThai;
+
+        doanhNghiep.TrangThai = TrangThaiDoanhNghiep.NgungHopTac;
+        doanhNghiep.NgayKetThucHopTac = DateOnly.FromDateTime(DateTime.UtcNow);
+        doanhNghiep.NgaySua = DateTime.UtcNow;
+
+        // Khóa đăng nhập toàn bộ nhân viên DN theo cùng cơ chế UserService.KhoaAsync.
+        var maNguoiDungs = await _db.NhanVienDns.AsNoTracking()
+            .Where(n => n.MaDoanhNghiep == maDoanhNghiep && n.MaNguoiDung != null)
+            .Select(n => n.MaNguoiDung!)
             .ToListAsync(cancellationToken);
+
+        var now = DateTime.UtcNow;
+        var soDaKhoa = 0;
+        foreach (var maNguoiDung in maNguoiDungs.Distinct())
+        {
+            var nguoiDung = await _db.NguoiDungs
+                .FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken);
+            if (nguoiDung is null || nguoiDung.TrangThai == TrangThaiNguoiDung.DaKhoa)
+                continue;
+
+            nguoiDung.TrangThai = TrangThaiNguoiDung.DaKhoa;
+            nguoiDung.NgayKhoa = now;
+            nguoiDung.LyDoKhoa = "Doanh nghiệp ngừng hợp tác";
+            nguoiDung.MaNguoiKhoa = _currentUser.MaNguoiDung;
+            nguoiDung.NgaySua = now;
+            soDaKhoa++;
+        }
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.DoanhNghiep, doanhNghiep.Id,
+            moTa: "Ngừng hợp tác với doanh nghiệp (khóa tài khoản nhân viên DN)",
+            giaTriCu: new { TrangThai = truoc },
+            giaTriMoi: new
+            {
+                doanhNghiep.TrangThai,
+                doanhNghiep.NgayKetThucHopTac,
+                SoTaiKhoanDaKhoa = soDaKhoa,
+                VaiTroChinh = _currentUser.VaiTro,
+                VaiTroThaoTac = VaiTroNgungHopTac
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        // Thông báo cho HR/CaHai của DN (mail lỗi không hỏng nghiệp vụ đã lưu ở trên).
+        var nhanVienHr = await _db.NhanVienDns
+            .Include(n => n.NguoiDung)
+            .Where(n => n.MaDoanhNghiep == maDoanhNghiep
+                        && n.MaNguoiDung != null
+                        && (n.VaiTroNoiBo == VaiTroNoiBo.Hr || n.VaiTroNoiBo == VaiTroNoiBo.CaHai))
+            .ToListAsync(cancellationToken);
+
+        var noiDung = $"Doanh nghiệp {doanhNghiep.TenDoanhNghiep} đã ngừng hợp tác với Khoa. "
+                      + "Tài khoản nhân viên của doanh nghiệp trên hệ thống OJT đã bị khóa; dữ liệu cũ vẫn được giữ nguyên.";
+
+        foreach (var nhanVien in nhanVienHr)
+        {
+            var email = nhanVien.NguoiDung?.Email;
+            if (!string.IsNullOrWhiteSpace(email))
+            {
+                try
+                {
+                    await _email.GuiAsync(email, "Thông báo ngừng hợp tác — Hệ thống OJT", noiDung, cancellationToken);
+                }
+                catch
+                {
+                    // Lỗi mail không được làm hỏng nghiệp vụ chính.
+                }
+            }
+        }
+
+        var maNguoiDungHr = nhanVienHr
+            .Select(n => n.MaNguoiDung!)
+            .Distinct()
+            .ToList();
+        if (maNguoiDungHr.Count > 0)
+        {
+            await _notifier.GuiNhieuAsync(
+                maNguoiDungHr,
+                LoaiSuKienThongBao.HeThong,
+                "Doanh nghiệp đã ngừng hợp tác",
+                noiDung,
+                $"/doanh-nghiep/{doanhNghiep.Id}",
+                guiMail: false,
+                cancellationToken);
+        }
+    }
+
+    public async Task<ThemNhanVienDnResponse> ThemNhanVienAsync(
+        string maDoanhNghiep,
+        ThemNhanVienDnRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var doanhNghiep = await _db.DoanhNghieps.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == maDoanhNghiep, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy doanh nghiệp.");
+
+        // Chỉ HR/CaHai của đúng DN này: DN khác/không gắn DN → 404 (ẩn tồn tại), Mentor thuần → 403.
+        var nhanVienCuaToi = await _db.NhanVienDns.AsNoTracking()
+            .FirstOrDefaultAsync(n => n.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
+        if (nhanVienCuaToi is null || nhanVienCuaToi.MaDoanhNghiep != maDoanhNghiep)
+            throw AppException.NotFound("Không tìm thấy doanh nghiệp.");
+
+        if (!VaiTroNoiBo.LaHr(nhanVienCuaToi.VaiTroNoiBo))
+            throw AppException.Forbidden("Chỉ nhân viên HR của doanh nghiệp được thêm nhân viên mới.");
+
+        var vaiTroNoiBo = string.IsNullOrWhiteSpace(request.VaiTroNoiBo)
+            ? VaiTroNoiBo.CaHai
+            : request.VaiTroNoiBo.Trim();
+        if (!VaiTroNoiBo.HopLe(vaiTroNoiBo))
+        {
+            throw new AppException(
+                "Loại nhân viên doanh nghiệp không hợp lệ.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["vaiTroNoiBo"] = new[] { "Loại nhân viên phải là HR, Mentor hoặc CaHai." }
+                });
+        }
+
+        var email = request.Email.Trim().ToLowerInvariant();
+        if (await _db.NguoiDungs.AnyAsync(n => n.Email == email, cancellationToken))
+            throw AppException.Conflict($"Email {email} đã thuộc tài khoản khác.");
+
+        var (nguoiDung, nhanVienDn) = NhanVienDnAccountHelper.TaoTaiKhoanNhanVienDn(
+            request.HoTen,
+            email,
+            request.DienThoai,
+            vaiTroNoiBo,
+            maDoanhNghiep,
+            BCrypt.Net.BCrypt.HashPassword(MatKhauMacDinh),
+            maGiaoVuCap: null);
+
+        _db.NguoiDungs.Add(nguoiDung);
+        _db.NhanVienDns.Add(nhanVienDn);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            foreach (var entry in _db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+                entry.State = EntityState.Detached;
+
+            throw AppException.Conflict($"Email {email} đã thuộc tài khoản khác.");
+        }
+
+        await _audit.GhiAsync(
+            HanhDong.Them, TenBang.NguoiDung, nguoiDung.Id,
+            moTa: "HR doanh nghiệp tự thêm nhân viên DN",
+            giaTriMoi: new
+            {
+                nguoiDung.Email,
+                nguoiDung.HoTen,
+                nguoiDung.VaiTro,
+                VaiTroNoiBo = vaiTroNoiBo,
+                MaDoanhNghiep = maDoanhNghiep,
+                VaiTroChinh = _currentUser.VaiTro,
+                VaiTroThaoTac = _currentUser.VaiTro
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        var daGuiMail = await NhanVienDnAccountHelper.GuiMailTaiKhoanAsync(
+            _email, email, nguoiDung.HoTen, MatKhauMacDinh, doanhNghiep.TenDoanhNghiep, cancellationToken);
+
+        return new ThemNhanVienDnResponse
+        {
+            MaNguoiDung = nguoiDung.Id,
+            MaNhanVien = nhanVienDn.Id,
+            Email = email,
+            VaiTroNoiBo = vaiTroNoiBo,
+            MatKhauBanDau = MatKhauMacDinh,
+            DaGuiMail = daGuiMail
+        };
     }
 }

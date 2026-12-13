@@ -16,11 +16,22 @@ public interface IAppDbContext
     DbSet<GiaoVu> GiaoVus { get; }
     DbSet<DoanhNghiep> DoanhNghieps { get; }
     DbSet<NhanVienDn> NhanVienDns { get; }
+    DbSet<Ojt.Domain.Entities.DeXuatDoanhNghiep> DeXuatDoanhNghieps { get; }
+    DbSet<YeuCauThemSlot> YeuCauThemSlots { get; }
+    DbSet<DonSv> DonSvs { get; }
+    DbSet<DiemThanhPhan> DiemThanhPhans { get; }
+    DbSet<HoiDong> HoiDongs { get; }
+    DbSet<HoiDongThanhVien> HoiDongThanhViens { get; }
+    DbSet<HoiDongSinhVien> HoiDongSinhViens { get; }
+    DbSet<DiemHoiDong> DiemHoiDongs { get; }
+    DbSet<FeedbackDn> FeedbackDns { get; }
     DbSet<NhatKyHeThong> NhatKyHeThongs { get; }
     DbSet<LanImport> LanImports { get; }
 
     // P2 — đợt thực tập, tuyển dụng, ứng tuyển
     DbSet<DotOjt> DotOjts { get; }
+    DbSet<DotThanhPhanDiem> DotThanhPhanDiems { get; }
+    DbSet<BieuMau> BieuMaus { get; }
     DbSet<DanhMucKyNang> DanhMucKyNangs { get; }
     DbSet<BaiTuyenDung> BaiTuyenDungs { get; }
     DbSet<YeuCauKyNang> YeuCauKyNangs { get; }

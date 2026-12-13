@@ -136,6 +136,7 @@ public class UngTuyenService : IUngTuyenService
                 EmailMentor = h.Mentor != null && h.Mentor.NguoiDung != null ? h.Mentor.NguoiDung.Email : null,
                 NgayGanMentor = h.NgayGanMentor,
                 TrangThai = h.TrangThai,
+                NguonTiepNhan = h.NguonTiepNhan,
                 NgayNop = h.NgayNop,
                 NgayPhongVan = h.NgayPhongVan,
                 HinhThucPhongVan = h.HinhThucPhongVan,
@@ -227,7 +228,8 @@ public class UngTuyenService : IUngTuyenService
             MaBai = bai.Id,
             MaHoSoCaNhan = hoSoCaNhan.Id,
             TrangThai = TrangThaiHoSoUngTuyen.ChoDuyet,
-            NgayNop = now
+            NgayNop = now,
+            NguonTiepNhan = NguonTiepNhan.Thuong
         };
 
         _db.HoSoUngTuyens.Add(hoSo);
@@ -312,6 +314,7 @@ public class UngTuyenService : IUngTuyenService
         }
 
         hoSo.MaHoSoCaNhan = maHoSoCaNhan;
+        hoSo.NguonTiepNhan = NguonTiepNhan.ThemTrucTiep;
         hoSo.TrangThai = TrangThaiHoSoUngTuyen.TiepNhan;
         hoSo.NgayNop = hoSo.NgayNop ?? now;
         hoSo.NguoiQuyetDinh = _currentUser.MaNguoiDung;
@@ -366,6 +369,8 @@ public class UngTuyenService : IUngTuyenService
             ?? throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
 
         await KiemTraQuyenQuanLyHoSoAsync(hoSo, cancellationToken);
+
+        KiemTraKhongPhaiHoSoRandom(hoSo);
 
         if (hoSo.TrangThai is TrangThaiHoSoUngTuyen.TiepNhan or TrangThaiHoSoUngTuyen.TuChoi)
             throw AppException.Conflict("Hồ sơ đã có kết quả cuối cùng, không thể mời phỏng vấn.");
@@ -433,6 +438,10 @@ public class UngTuyenService : IUngTuyenService
             ?? throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
 
         await KiemTraQuyenQuanLyHoSoAsync(hoSo, cancellationToken);
+
+        // Đợt 2B: DN không được từ chối hồ sơ được phân công bắt buộc lúc chốt danh sách.
+        if (!request.TiepNhan)
+            KiemTraKhongPhaiHoSoRandom(hoSo);
 
         if (hoSo.TrangThai is TrangThaiHoSoUngTuyen.TiepNhan or TrangThaiHoSoUngTuyen.TuChoi)
             throw AppException.Conflict("Hồ sơ đã có kết quả cuối cùng.");
@@ -678,6 +687,46 @@ public class UngTuyenService : IUngTuyenService
         throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
     }
 
+    /// <summary>Đợt 2B: hồ sơ RandomChotDanhSach là phân công bắt buộc — không hủy/không từ chối (kể cả DN).</summary>
+    private static void KiemTraKhongPhaiHoSoRandom(HoSoUngTuyen hoSo)
+    {
+        if (hoSo.NguonTiepNhan == NguonTiepNhan.RandomChotDanhSach)
+        {
+            throw AppException.Conflict(
+                "Hồ sơ được phân công bắt buộc theo chốt danh sách. Liên hệ Trưởng bộ môn để đổi chỗ.");
+        }
+    }
+
+    public async Task HuyAsync(string maHoSo, CancellationToken cancellationToken = default)
+    {
+        var hoSo = await _db.HoSoUngTuyens
+            .Include(h => h.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .FirstOrDefaultAsync(h => h.Id == maHoSo, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
+
+        // SV chỉ hủy được hồ sơ của mình; truy cập chéo → 404 như DataScope hiện có.
+        if (hoSo.SinhVien?.MaNguoiDung != _currentUser.MaNguoiDung)
+            throw AppException.NotFound("Không tìm thấy hồ sơ ứng tuyển.");
+
+        KiemTraKhongPhaiHoSoRandom(hoSo);
+
+        if (hoSo.TrangThai is TrangThaiHoSoUngTuyen.TiepNhan or TrangThaiHoSoUngTuyen.TuChoi)
+            throw AppException.Conflict("Hồ sơ đã có kết quả cuối cùng, không thể hủy.");
+
+        hoSo.DaXoa = true;
+        hoSo.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Xoa, TenBang.HoSoUngTuyen, hoSo.Id,
+            moTa: "Sinh viên hủy hồ sơ ứng tuyển",
+            giaTriCu: new { hoSo.TrangThai, hoSo.MaBai },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
     private async Task KiemTraQuyenQuanLyHoSoAsync(HoSoUngTuyen hoSo, CancellationToken cancellationToken)
     {
         if (LaQuanLy) return;
@@ -817,6 +866,7 @@ public class UngTuyenService : IUngTuyenService
         EmailMentor = h.Mentor?.NguoiDung?.Email,
         NgayGanMentor = h.NgayGanMentor,
         TrangThai = h.TrangThai,
+        NguonTiepNhan = h.NguonTiepNhan,
         NgayNop = h.NgayNop,
         NgayPhongVan = h.NgayPhongVan,
         HinhThucPhongVan = h.HinhThucPhongVan,

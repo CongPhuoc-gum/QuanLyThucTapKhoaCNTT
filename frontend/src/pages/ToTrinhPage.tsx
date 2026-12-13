@@ -26,7 +26,7 @@ import { TRANG_THAI_TO_TRINH, optionsOf } from '../constants/labels'
 import { formatDateTime } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R, R_QUAN_LY } from '../layout/navigation'
+import { R, R_DUYET_TO_TRINH } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { DotOjt, ToTrinhDnNgoai } from '../types/models'
 
@@ -46,13 +46,13 @@ interface ToTrinhFormValues {
 
 /**
  * Tờ trình xin thực tập tại doanh nghiệp ngoài (P3.6):
- * sinh viên khai biểu mẫu, giáo vụ duyệt — duyệt xong hệ thống tự tạo doanh nghiệp.
+ * sinh viên khai biểu mẫu, Trưởng bộ môn/Trưởng khoa duyệt — duyệt xong hệ thống tự tạo doanh nghiệp.
  */
 export function ToTrinhPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const isStudent = hasRole(R.SinhVien)
-  const canApprove = hasRole(...R_QUAN_LY)
+  const canApprove = hasRole(...R_DUYET_TO_TRINH)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)

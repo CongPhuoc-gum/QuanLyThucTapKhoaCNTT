@@ -27,7 +27,7 @@ import { formatDate, toDateOnly } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useDoanhNghiepOptions, useNguoiDungTheoVaiTro } from '../lib/lookups'
-import { R_QUAN_LY } from '../layout/navigation'
+import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { DotOjt, PhienOjt } from '../types/models'
 
@@ -47,6 +47,7 @@ export function PhienOjtPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const canManage = hasRole(...R_QUAN_LY)
+  const canPromote = hasRole(...R_TRUONG_BO_MON_ADMIN)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
@@ -156,6 +157,19 @@ export function PhienOjtPage() {
     }
   }
 
+  const datPhienChinh = async (record: PhienOjt) => {
+    setSaving(true)
+    try {
+      await http.post(`/phien-ojt/${record.maPhien}/dat-phien-chinh`)
+      message.success('Đã đặt phiên này làm phiên chính')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   const columns: TableColumnsType<PhienOjt> = [
     {
       title: 'Sinh viên',
@@ -205,26 +219,44 @@ export function PhienOjtPage() {
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 140,
-      render: (value: string) => <StatusTag map={TRANG_THAI_PHIEN} value={value} />,
+      width: 170,
+      render: (value: string, record) => (
+        <Space direction="vertical" size={0}>
+          <StatusTag map={TRANG_THAI_PHIEN} value={value} />
+          {!record.laPhienChinh ? <Tag color="orange">Phụ — không tính điểm</Tag> : null}
+        </Space>
+      ),
     },
-    ...(canManage
+    ...(canManage || canPromote
       ? [
           {
             title: '',
             key: 'actions',
-            width: 110,
+            width: 150,
             render: (_: unknown, record: PhienOjt) => (
               <Space>
-                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-                <Button
-                  size="small"
-                  icon={<SwapOutlined />}
-                  onClick={() => {
-                    statusForm.setFieldsValue({ trangThai: record.trangThai })
-                    setStatusTarget(record)
-                  }}
-                />
+                {canManage ? (
+                  <>
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                    <Button
+                      size="small"
+                      icon={<SwapOutlined />}
+                      onClick={() => {
+                        statusForm.setFieldsValue({ trangThai: record.trangThai })
+                        setStatusTarget(record)
+                      }}
+                    />
+                  </>
+                ) : null}
+                {canPromote && !record.laPhienChinh ? (
+                  <Button
+                    size="small"
+                    loading={saving}
+                    onClick={() => void datPhienChinh(record)}
+                  >
+                    Đặt làm phiên chính
+                  </Button>
+                ) : null}
               </Space>
             ),
           },
@@ -381,11 +413,10 @@ export function PhienOjtPage() {
           </Row>
 
           <Row gutter={12}>
-            <Col xs={24} md={12}>
-              <Form.Item name="thoiGian" label="Thời gian thực tập">
-                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
-              </Form.Item>
-            </Col>
+            {/* Đợt 0: ẩn ô nhập thời gian thực tập trên form phiên (giữ field/API + giá trị cũ khi sửa phiên). */}
+            <Form.Item name="thoiGian" hidden>
+              <DatePicker.RangePicker format="DD/MM/YYYY" />
+            </Form.Item>
             <Col xs={24} md={12}>
               <Form.Item name="ghiChu" label="Ghi chú">
                 <Input placeholder="Ghi chú (tùy chọn)" maxLength={500} />

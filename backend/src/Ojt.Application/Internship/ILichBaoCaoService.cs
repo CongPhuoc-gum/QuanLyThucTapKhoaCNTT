@@ -12,4 +12,7 @@ public interface ILichBaoCaoService
     Task<LichBaoCaoResponse> SuaAsync(string maLich, SuaLichBaoCaoRequest request, CancellationToken cancellationToken = default);
     Task<LichBaoCaoResponse> DoiKhoaAsync(string maLich, DoiKhoaLichBaoCaoRequest request, CancellationToken cancellationToken = default);
     Task XoaAsync(string maLich, CancellationToken cancellationToken = default);
+
+    /// <summary>GVHD tạo lịch riêng cho nhóm của mình (ma_giang_vien lấy từ hồ sơ GV đăng nhập).</summary>
+    Task<LichBaoCaoResponse> TaoCaNhanAsync(TaoLichCaNhanRequest request, CancellationToken cancellationToken = default);
 }

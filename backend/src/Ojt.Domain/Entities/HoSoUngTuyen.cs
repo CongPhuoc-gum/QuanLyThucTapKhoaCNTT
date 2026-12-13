@@ -27,6 +27,9 @@ public class HoSoUngTuyen : BaseEntity, IDeleteAuditable
     public string? LyDoTuChoi { get; set; }
     public DateTime? NgayQuyetDinh { get; set; }
 
+    /// <summary>Thuong / RandomChotDanhSach / ThemTrucTiep (NULL với bản ghi cũ trước Đợt 2A).</summary>
+    public string? NguonTiepNhan { get; set; }
+
     // Navigation
     public BaiTuyenDung? BaiTuyenDung { get; set; }
     public SinhVien? SinhVien { get; set; }

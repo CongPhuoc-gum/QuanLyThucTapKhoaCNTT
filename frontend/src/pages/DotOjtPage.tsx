@@ -37,7 +37,7 @@ import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
-import { LOAI_HOC_PHAN, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
+import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
 import {
   docFileDangKyMon,
   xuatKetQuaImportDangKyMon,
@@ -45,16 +45,27 @@ import {
   type ImportDangKyMonKetQua,
   type KetQuaDocDangKyMonExcel,
 } from '../lib/excelImportDangKyDot'
-import { toDateOnly } from '../lib/format'
+import { toDateOnly, toIso } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
-import { R_QUAN_LY } from '../layout/navigation'
+import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt } from '../types/models'
+import type { DotOjt, ThanhPhanDiem } from '../types/models'
+
+interface ThanhPhanRow {
+  tenThanhPhan: string
+  loaiNguoiCham: string
+  trongSo: number
+}
+
+const THANH_PHAN_MAC_DINH: ThanhPhanRow[] = [
+  { tenThanhPhan: 'Doanh nghiệp chấm', loaiNguoiCham: 'DoanhNghiep', trongSo: 30 },
+  { tenThanhPhan: 'Giảng viên hướng dẫn', loaiNguoiCham: 'GiangVienHD', trongSo: 70 },
+]
 
 interface DotFormValues {
-  tenDot: string
+  tenDot?: string
   hocKy: string
   namHoc: string
   thoiGian: [dayjs.Dayjs, dayjs.Dayjs]
@@ -62,23 +73,29 @@ interface DotFormValues {
   ngayChotDanhSach?: dayjs.Dayjs | null
   thoiGianThucTap?: [dayjs.Dayjs, dayjs.Dayjs] | null
   ngayCongBoDiem?: dayjs.Dayjs | null
+  hanNopDiem?: dayjs.Dayjs | null
   trongSoDiemDoanhNghiep: number
   trongSoGiangVien: number
   ghiChu?: string
   /** Học phần của file đăng ký import kèm lúc tạo đợt (chỉ khi tạo mới). */
   maHocPhanDangKy?: string
+  /** Học phần liên kết để tự sinh tên đợt khi TenDot trống (chỉ khi tạo mới). */
+  maHocPhanLienKet?: string
   taoTaiKhoanDangKy: boolean
 }
 
-/** Quản lý đợt thực tập (P2.1): mọi vai trò xem, giáo vụ/admin tạo – sửa – đổi trạng thái. */
+/** Quản lý đợt thực tập (P2.1): mọi vai trò xem, Trưởng bộ môn/admin tạo – sửa – đổi trạng thái; giáo vụ/admin nạp đăng ký học phần. */
 export function DotOjtPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
-  const canManage = hasRole(...R_QUAN_LY)
+  const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
+  const canDangKyHocPhan = hasRole(...R_QUAN_LY)
 
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
   const [namHoc, setNamHoc] = useState('')
   const [tuKhoa, setTuKhoa] = useState('')
+  const [thanhPhan, setThanhPhan] = useState<ThanhPhanRow[]>(THANH_PHAN_MAC_DINH)
+  const tongTrongSo = thanhPhan.reduce((s, t) => s + (Number(t.trongSo) || 0), 0)
 
   const list = usePagedList<DotOjt>(
     (page, pageSize) =>
@@ -126,11 +143,12 @@ export function DotOjtPage() {
   const openCreate = () => {
     setEditing(null)
     resetDangKyFile()
+    setThanhPhan(THANH_PHAN_MAC_DINH)
     form.resetFields()
     form.setFieldsValue({
       trongSoDiemDoanhNghiep: 30,
       trongSoGiangVien: 70,
-      thoiGian: [dayjs(), dayjs().add(4, 'month')],
+      thoiGian: [dayjs(), dayjs().add(5, 'month')],
       hanUngTuyen: dayjs().add(1, 'month'),
       ngayChotDanhSach: dayjs().add(1, 'month'),
       taoTaiKhoanDangKy: true,
@@ -153,11 +171,28 @@ export function DotOjtPage() {
           ? [dayjs(record.ngayBatDauThucTap), dayjs(record.ngayKetThucThucTap)]
           : undefined,
       ngayCongBoDiem: record.ngayCongBoDiem ? dayjs(record.ngayCongBoDiem) : null,
+      hanNopDiem: record.hanNopDiem ? dayjs(record.hanNopDiem) : null,
       trongSoDiemDoanhNghiep: record.trongSoDiemDoanhNghiep,
       trongSoGiangVien: record.trongSoGiangVien,
       ghiChu: record.ghiChu ?? undefined,
     })
+    setThanhPhan(THANH_PHAN_MAC_DINH)
     setOpenForm(true)
+    // Tải cấu hình trọng số hiện tại của đợt để sửa (backend sẽ khóa 409 nếu đợt đã có điểm).
+    void http
+      .get<ThanhPhanDiem[]>(`/dot/${record.maDot}/thanh-phan-diem`)
+      .then((items) => {
+        if (items.length > 0) {
+          setThanhPhan(
+            items.map((item) => ({
+              tenThanhPhan: item.tenThanhPhan,
+              loaiNguoiCham: item.loaiNguoiCham,
+              trongSo: item.trongSo,
+            })),
+          )
+        }
+      })
+      .catch(() => undefined)
   }
 
   /**
@@ -182,8 +217,24 @@ export function DotOjtPage() {
   }
 
   const submit = async (values: DotFormValues) => {
+    if (tongTrongSo !== 100) {
+      message.error(`Tổng trọng số các thành phần điểm phải bằng 100 (hiện tại ${tongTrongSo}).`)
+      return
+    }
+    if (thanhPhan.some((t) => !t.tenThanhPhan.trim())) {
+      message.error('Tên thành phần điểm không được để trống.')
+      return
+    }
+
+    const danhSachThanhPhan = thanhPhan.map((t) => ({
+      tenThanhPhan: t.tenThanhPhan.trim(),
+      loaiNguoiCham: t.loaiNguoiCham,
+      trongSo: Number(t.trongSo) || 0,
+    }))
+
     const payload = {
-      tenDot: values.tenDot.trim(),
+      tenDot: (values.tenDot ?? '').trim(),
+      maHocPhan: editing ? null : values.maHocPhanLienKet || null,
       hocKy: values.hocKy.trim(),
       namHoc: values.namHoc.trim(),
       ngayBatDau: toDateOnly(values.thoiGian[0]),
@@ -193,9 +244,11 @@ export function DotOjtPage() {
       ngayBatDauThucTap: toDateOnly(values.thoiGianThucTap?.[0] ?? null),
       ngayKetThucThucTap: toDateOnly(values.thoiGianThucTap?.[1] ?? null),
       ngayCongBoDiem: toDateOnly(values.ngayCongBoDiem ?? null),
+      hanNopDiem: values.hanNopDiem ? toIso(values.hanNopDiem) : null,
       trongSoDiemDoanhNghiep: values.trongSoDiemDoanhNghiep,
       trongSoGiangVien: values.trongSoGiangVien,
       ghiChu: values.ghiChu?.trim() || null,
+      thanhPhanDiem: editing ? undefined : danhSachThanhPhan,
     }
 
     // Kiểm tra file đăng ký trước khi tạo đợt để không tạo đợt xong mới phát hiện lỗi.
@@ -220,6 +273,11 @@ export function DotOjtPage() {
       let dotMoi: DotOjt | null = null
       if (editing) {
         await http.put(`/dot-ojt/${editing.maDot}`, payload)
+        try {
+          await http.put(`/dot/${editing.maDot}/thanh-phan-diem`, { thanhPhanDiem: danhSachThanhPhan })
+        } catch {
+          message.warning('Đã cập nhật đợt thực tập nhưng chưa sửa được trọng số (đợt đã có điểm).')
+        }
         message.success('Đã cập nhật đợt thực tập')
       } else {
         dotMoi = await http.post<DotOjt>('/dot-ojt', payload)
@@ -401,7 +459,7 @@ export function DotOjtPage() {
       width: 125,
       render: (value: string) => <StatusTag map={TRANG_THAI_DOT} value={value} />,
     },
-    ...(canManage
+    ...(canManage || canDangKyHocPhan
       ? [
           {
             title: '',
@@ -409,31 +467,37 @@ export function DotOjtPage() {
             width: 165,
             render: (_: unknown, record: DotOjt) => (
               <Space>
-                <Tooltip title="Đăng ký học phần">
-                  <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(record)} />
-                </Tooltip>
-                <Tooltip title="Sửa">
-                  <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-                </Tooltip>
-                <Tooltip title="Đổi trạng thái">
-                  <Button
-                    size="small"
-                    icon={<SwapOutlined />}
-                    onClick={() => {
-                      setStatusTarget(record)
-                      setStatusValue(undefined)
-                    }}
-                  />
-                </Tooltip>
-                <Popconfirm
-                  title="Xóa đợt thực tập?"
-                  description="Chỉ xóa được khi đợt đang Chuẩn bị và chưa có bài tuyển dụng."
-                  okText="Xóa"
-                  cancelText="Hủy"
-                  onConfirm={() => void remove(record)}
-                >
-                  <Button size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
+                {canDangKyHocPhan ? (
+                  <Tooltip title="Đăng ký học phần">
+                    <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(record)} />
+                  </Tooltip>
+                ) : null}
+                {canManage ? (
+                  <>
+                    <Tooltip title="Sửa">
+                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                    </Tooltip>
+                    <Tooltip title="Đổi trạng thái">
+                      <Button
+                        size="small"
+                        icon={<SwapOutlined />}
+                        onClick={() => {
+                          setStatusTarget(record)
+                          setStatusValue(undefined)
+                        }}
+                      />
+                    </Tooltip>
+                    <Popconfirm
+                      title="Xóa đợt thực tập?"
+                      description="Chỉ xóa được khi đợt đang Chuẩn bị và chưa có bài tuyển dụng."
+                      okText="Xóa"
+                      cancelText="Hủy"
+                      onConfirm={() => void remove(record)}
+                    >
+                      <Button size="small" danger icon={<DeleteOutlined />} />
+                    </Popconfirm>
+                  </>
+                ) : null}
               </Space>
             ),
           },
@@ -500,8 +564,12 @@ export function DotOjtPage() {
         <Form<DotFormValues> form={form} layout="vertical" onFinish={submit} onValuesChange={khiDoiGiaTri}>
           <Row gutter={12}>
             <Col xs={24} md={16}>
-              <Form.Item name="tenDot" label="Tên đợt" rules={[{ required: true, message: 'Nhập tên đợt.' }]}>
-                <Input placeholder="Thực tập tốt nghiệp HK1 2025-2026" />
+              <Form.Item
+                name="tenDot"
+                label="Tên đợt"
+                extra={editing ? undefined : 'Để trống sẽ tự sinh từ học phần liên kết + học kỳ + năm học.'}
+              >
+                <Input placeholder="Thực tập tốt nghiệp HK1 2025-2026" maxLength={100} />
               </Form.Item>
             </Col>
             <Col xs={12} md={4}>
@@ -516,17 +584,39 @@ export function DotOjtPage() {
             </Col>
           </Row>
 
+          {!editing ? (
+            <Row gutter={12}>
+              <Col xs={24} md={12}>
+                <Form.Item
+                  name="maHocPhanLienKet"
+                  label="Học phần liên kết"
+                  extra="Dùng để tự sinh tên đợt khi để trống tên đợt."
+                >
+                  <Select
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    placeholder="Chọn học phần (HKDN/TTTN)"
+                    options={(hocPhans.data ?? []).map((hp) => ({
+                      value: hp.maHocPhan,
+                      label: `${hp.tenHocPhan}${hp.khoaApDung ? ` ${hp.khoaApDung}` : ''} (${meta(LOAI_HOC_PHAN, hp.loaiMon).label})`,
+                    }))}
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
+          ) : null}
+
           <Row gutter={12}>
-            <Col xs={24} md={12}>
+            <Col xs={24}>
               <Form.Item name="thoiGian" label="Thời gian đợt" rules={[{ required: true, message: 'Chọn thời gian đợt.' }]}>
                 <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="thoiGianThucTap" label="Thời gian thực tập tại doanh nghiệp">
-                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
-              </Form.Item>
-            </Col>
+            {/* Đợt 0: ẩn ô nhập thời gian thực tập tại DN (giữ field/API + giá trị cũ khi sửa đợt). */}
+            <Form.Item name="thoiGianThucTap" hidden>
+              <DatePicker.RangePicker format="DD/MM/YYYY" />
+            </Form.Item>
           </Row>
 
           <Row gutter={12}>
@@ -576,10 +666,18 @@ export function DotOjtPage() {
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item name="ngayCongBoDiem" label="Ngày công bố điểm">
-                <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              <Form.Item
+                name="hanNopDiem"
+                label="Hạn nộp điểm"
+                extra="Quá hạn này sẽ chặn nhập/chấm điểm (không chặn khóa công bố)."
+              >
+                <DatePicker showTime style={{ width: '100%' }} format="DD/MM/YYYY HH:mm" />
               </Form.Item>
             </Col>
+            {/* Đợt 0: ẩn ô nhập ngày công bố điểm (giữ field/API + giá trị cũ khi sửa đợt). */}
+            <Form.Item name="ngayCongBoDiem" hidden>
+              <DatePicker format="DD/MM/YYYY" />
+            </Form.Item>
           </Row>
 
           <Row gutter={12}>
@@ -617,6 +715,79 @@ export function DotOjtPage() {
               </Form.Item>
             </Col>
           </Row>
+
+          <Card
+            size="small"
+            title="Thành phần điểm của đợt"
+            extra={
+              <span style={{ color: tongTrongSo === 100 ? undefined : '#cf1322', fontWeight: 600 }}>
+                Tổng trọng số: {tongTrongSo}%
+              </span>
+            }
+            style={{ marginBottom: 12 }}
+          >
+            {thanhPhan.map((row, index) => (
+              <Row key={index} gutter={8} align="middle" style={{ marginBottom: 8 }}>
+                <Col xs={24} md={11}>
+                  <Input
+                    value={row.tenThanhPhan}
+                    placeholder="Tên thành phần (vd. Hội đồng)"
+                    maxLength={150}
+                    onChange={(e) =>
+                      setThanhPhan((prev) => prev.map((r, i) => (i === index ? { ...r, tenThanhPhan: e.target.value } : r)))
+                    }
+                  />
+                </Col>
+                <Col xs={12} md={6}>
+                  <Select
+                    style={{ width: '100%' }}
+                    value={row.loaiNguoiCham}
+                    options={LOAI_NGUOI_CHAM_OPTIONS}
+                    onChange={(value) =>
+                      setThanhPhan((prev) => prev.map((r, i) => (i === index ? { ...r, loaiNguoiCham: value } : r)))
+                    }
+                  />
+                </Col>
+                <Col xs={8} md={4}>
+                  <InputNumber
+                    min={1}
+                    max={100}
+                    style={{ width: '100%' }}
+                    value={row.trongSo}
+                    addonAfter="%"
+                    onChange={(value) =>
+                      setThanhPhan((prev) =>
+                        prev.map((r, i) => (i === index ? { ...r, trongSo: Number(value) || 0 } : r)),
+                      )
+                    }
+                  />
+                </Col>
+                <Col xs={4} md={3}>
+                  <Button
+                    danger
+                    size="small"
+                    icon={<DeleteOutlined />}
+                    disabled={thanhPhan.length <= 1}
+                    onClick={() => setThanhPhan((prev) => prev.filter((_, i) => i !== index))}
+                  />
+                </Col>
+              </Row>
+            ))}
+            <Button
+              size="small"
+              icon={<PlusOutlined />}
+              onClick={() =>
+                setThanhPhan((prev) => [...prev, { tenThanhPhan: '', loaiNguoiCham: 'HoiDong', trongSo: 0 }])
+              }
+            >
+              Thêm thành phần
+            </Button>
+            {tongTrongSo !== 100 ? (
+              <div style={{ color: '#cf1322', marginTop: 8 }}>
+                Tổng trọng số phải bằng 100% mới lưu được đợt.
+              </div>
+            ) : null}
+          </Card>
 
           {!editing ? (
             <Card

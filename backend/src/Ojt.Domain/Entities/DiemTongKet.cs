@@ -2,8 +2,8 @@ namespace Ojt.Domain.Entities;
 
 /// <summary>
 /// Bảng diem_tong_ket — điểm tổng kết của một sinh viên trong một đợt (P4.4).
-/// <c>DiemTong</c> là cột GENERATED (trọng số DN/GV), <c>DiemTongDieuChinh</c> do
-/// giảng viên quyết định và phải kèm lý do (<c>LyDoSuaDiem</c>).
+/// <c>DiemTong</c> do service tính từ trọng số động (Đợt 3A, không còn GENERATED),
+/// <c>DiemTongDieuChinh</c> do giảng viên quyết định và phải kèm lý do (<c>LyDoSuaDiem</c>).
 /// </summary>
 public class DiemTongKet : BaseEntity, IDeleteAuditable
 {
@@ -20,10 +20,10 @@ public class DiemTongKet : BaseEntity, IDeleteAuditable
     public short TrongSoGiangVien { get; set; } = 70;
 
     /// <summary>
-    /// Điểm tổng tự động do PostgreSQL sinh:
-    /// COALESCE(diem_thuc_tap * trong_so_doanh_nghiep / 100 + diem_san_pham * trong_so_giang_vien / 100, 0).
+    /// Điểm tổng tự động do service tính lại mỗi lần ghi điểm (trọng số động Đợt 3A);
+    /// NULL khi còn thành phần có trọng số > 0 chưa có điểm.
     /// </summary>
-    public decimal DiemTong { get; set; }
+    public decimal? DiemTong { get; set; }
 
     /// <summary>Điểm giảng viên quyết định/ghi đè; null = dùng điểm tổng tự động.</summary>
     public decimal? DiemTongDieuChinh { get; set; }

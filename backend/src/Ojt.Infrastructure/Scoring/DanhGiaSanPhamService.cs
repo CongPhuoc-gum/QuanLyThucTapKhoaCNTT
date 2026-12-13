@@ -92,6 +92,7 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
         KiemTraPhienChoPhepCham(phien);
 
         await KiemTraDiemChuaKhoaAsync(phien, cancellationToken);
+        await TinhLaiDiemHelper.LayDotVaKiemTraHanNhapDiemAsync(_db, phien.MaDot, cancellationToken);
 
         var (bo, diem) = await DanhGiaHelper.KiemTraRubricAsync(
             _db, request.MaBoRubric, phien.MaDot, LoaiRubric.GiangVien, request.DiemChiTiet, cancellationToken);
@@ -116,6 +117,9 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
         dg.NgaySua = moiTao ? null : DateTime.UtcNow;
 
         if (moiTao) _db.DanhGiaSanPhams.Add(dg);
+
+        // Đợt 3A: tính lại điểm tổng theo trọng số động trong CÙNG lần lưu với phiếu vừa chấm.
+        await TinhLaiDiemHelper.TinhLaiChoPhienAsync(_db, phien.MaDot, phien.MaSinhVien, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -148,6 +152,7 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
             throw AppException.Conflict("Phiếu đã được xác nhận, không thể sửa điểm.");
 
         await KiemTraDiemChuaKhoaAsync(phien, cancellationToken);
+        await TinhLaiDiemHelper.LayDotVaKiemTraHanNhapDiemAsync(_db, phien.MaDot, cancellationToken);
 
         var (bo, diem) = await DanhGiaHelper.KiemTraRubricAsync(
             _db, request.MaBoRubric, phien.MaDot, LoaiRubric.GiangVien, request.DiemChiTiet, cancellationToken);
@@ -169,6 +174,8 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
         dg.TrangThai = TrangThaiDanhGia.DaCham;
         dg.NgayCham = DateTime.UtcNow;
         dg.NgaySua = DateTime.UtcNow;
+
+        await TinhLaiDiemHelper.TinhLaiChoPhienAsync(_db, phien.MaDot, phien.MaSinhVien, cancellationToken);
 
         await _db.SaveChangesAsync(cancellationToken);
 

@@ -26,9 +26,9 @@ import { LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
 import { formatDateTime, toDateOnly, toIso } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R_QUAN_LY } from '../layout/navigation'
+import { R, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, LichBaoCao } from '../types/models'
+import type { BieuMau, DotOjt, LichBaoCao } from '../types/models'
 
 interface LichFormValues {
   maDot: string
@@ -36,6 +36,7 @@ interface LichFormValues {
   tieuDe: string
   moTa?: string
   fileMauUrl?: string
+  maBieuMau?: string
   ngayBatDauNop?: dayjs.Dayjs | null
   hanNop: dayjs.Dayjs
   batBuoc: boolean
@@ -45,18 +46,21 @@ interface LichFormValues {
 export function LichBaoCaoPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
-  const canManage = hasRole(...R_QUAN_LY)
+  const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
+  const laGiangVien = hasRole(R.GiangVien)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [loai, setLoai] = useState<string | undefined>(undefined)
   const [daKhoa, setDaKhoa] = useState<string | undefined>(undefined)
 
   const [formOpen, setFormOpen] = useState(false)
+  const [caNhanMode, setCaNhanMode] = useState(false)
   const [editing, setEditing] = useState<LichBaoCao | null>(null)
   const [saving, setSaving] = useState(false)
   const [form] = Form.useForm<LichFormValues>()
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
+  const bieuMaus = useAsync(() => http.get<BieuMau[]>('/bieu-mau'), [])
   const list = usePagedList<LichBaoCao>(
     (page, pageSize) =>
       http.get<PagedResult<LichBaoCao>>('/lich-bao-cao', {
@@ -71,6 +75,15 @@ export function LichBaoCaoPage() {
 
   const openCreate = () => {
     setEditing(null)
+    setCaNhanMode(false)
+    form.resetFields()
+    form.setFieldsValue({ batBuoc: true, loai: 'BaoCao', hanNop: dayjs().add(7, 'day').hour(17).minute(0), maDot: dots.data?.[0]?.maDot })
+    setFormOpen(true)
+  }
+
+  const openCreateCaNhan = () => {
+    setEditing(null)
+    setCaNhanMode(true)
     form.resetFields()
     form.setFieldsValue({ batBuoc: true, loai: 'BaoCao', hanNop: dayjs().add(7, 'day').hour(17).minute(0), maDot: dots.data?.[0]?.maDot })
     setFormOpen(true)
@@ -78,12 +91,14 @@ export function LichBaoCaoPage() {
 
   const openEdit = (record: LichBaoCao) => {
     setEditing(record)
+    setCaNhanMode(false)
     form.setFieldsValue({
       maDot: record.maDot,
       loai: record.loai,
       tieuDe: record.tieuDe,
       moTa: record.moTa ?? undefined,
       fileMauUrl: record.fileMauUrl ?? undefined,
+      maBieuMau: record.maBieuMau ?? undefined,
       ngayBatDauNop: record.ngayBatDauNop ? dayjs(record.ngayBatDauNop) : null,
       hanNop: dayjs(record.hanNop),
       batBuoc: record.batBuoc,
@@ -98,6 +113,7 @@ export function LichBaoCaoPage() {
       tieuDe: values.tieuDe.trim(),
       moTa: values.moTa?.trim() || null,
       fileMauUrl: values.fileMauUrl?.trim() || null,
+      maBieuMau: values.maBieuMau ?? null,
       ngayBatDauNop: toDateOnly(values.ngayBatDauNop ?? null),
       hanNop: toIso(values.hanNop),
       batBuoc: values.batBuoc,
@@ -107,6 +123,9 @@ export function LichBaoCaoPage() {
       if (editing) {
         await http.put(`/lich-bao-cao/${editing.maLich}`, payload)
         message.success('Đã cập nhật lịch nộp')
+      } else if (caNhanMode) {
+        await http.post('/lich-bao-cao/ca-nhan', payload)
+        message.success('Đã tạo lịch riêng cho nhóm của bạn')
       } else {
         await http.post('/lich-bao-cao', payload)
         message.success('Đã tạo lịch nộp báo cáo')
@@ -149,6 +168,8 @@ export function LichBaoCaoPage() {
           <div style={{ fontWeight: 600 }}>{record.tieuDe}</div>
           <div className="ojt-muted">
             {record.tenDot ?? record.maDot} · {record.soBaiNop} bài nộp
+            {record.maGiangVien ? ` · Lịch riêng: ${record.tenGiangVien ?? ''}` : ' · Mốc chung'}
+            {record.tenBieuMau ? ` · ${record.tenBieuMau}` : ''}
           </div>
         </div>
       ),
@@ -209,12 +230,17 @@ export function LichBaoCaoPage() {
     <div>
       <PageHeader
         title="Lịch nộp báo cáo"
-        description="Giáo vụ tạo các mốc nộp (đề cương, nhật ký, biểu mẫu ký, báo cáo) để hệ thống nhắc hạn trước 3 ngày."
+        description="Trưởng bộ môn/Admin tạo mốc chung; giảng viên hướng dẫn tạo lịch riêng cho nhóm mình (không muộn hơn mốc chung)."
         extra={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
             </Button>
+            {laGiangVien ? (
+              <Button icon={<PlusOutlined />} onClick={openCreateCaNhan}>
+                Tạo lịch cho nhóm của tôi
+              </Button>
+            ) : null}
             {canManage ? (
               <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                 Tạo lịch nộp
@@ -267,7 +293,7 @@ export function LichBaoCaoPage() {
 
       <Modal
         open={formOpen}
-        title={editing ? 'Cập nhật lịch nộp' : 'Tạo lịch nộp báo cáo'}
+        title={editing ? 'Cập nhật lịch nộp' : caNhanMode ? 'Tạo lịch cho nhóm của tôi' : 'Tạo lịch nộp báo cáo'}
         okText="Lưu"
         cancelText="Hủy"
         width={720}
@@ -314,6 +340,15 @@ export function LichBaoCaoPage() {
           </Row>
           <Form.Item name="moTa" label="Mô tả">
             <Input.TextArea rows={2} maxLength={500} showCount />
+          </Form.Item>
+          <Form.Item name="maBieuMau" label="Biểu mẫu">
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn biểu mẫu (nếu có)"
+              options={(bieuMaus.data ?? []).map((b) => ({ value: b.maBieuMau, label: b.tenBieuMau }))}
+            />
           </Form.Item>
           <Form.Item name="fileMauUrl" label="File mẫu (đường dẫn)">
             <Input placeholder="https://…" maxLength={255} />

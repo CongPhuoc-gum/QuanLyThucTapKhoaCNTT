@@ -9,4 +9,10 @@ public class DoanhNghiepLookupResponse
     public string? DiaChiTruSo { get; set; }
     public string? LoaiDoanhNghiep { get; set; }
     public string? TrangThai { get; set; }
+
+    /// <summary>Điểm uy tín DN = TB feedback của SV (làm tròn 2), null khi chưa có feedback.</summary>
+    public decimal? DiemUyTin { get; set; }
+
+    /// <summary>Số lượt feedback đã nhận.</summary>
+    public int SoFeedback { get; set; }
 }

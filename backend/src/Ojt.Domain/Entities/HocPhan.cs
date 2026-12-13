@@ -10,6 +10,16 @@ public class HocPhan : BaseEntity, IDeleteAuditable
 
     public string? HocKy { get; set; }
     public string? NamHoc { get; set; }
+
+    /// <summary>Mã học phần trên hệ thống quản lý đào tạo (QLDT), vd. 5505333.</summary>
+    public string? MaQldt { get; set; }
+
+    /// <summary>Mã học phần trong chương trình đào tạo (CTĐT), vd. KD505133.</summary>
+    public string? MaCtdt { get; set; }
+
+    /// <summary>Khoa áp dụng học phần, vd. CNTT.</summary>
+    public string? KhoaApDung { get; set; }
+
     public short? SoTinChi { get; set; }
     public string? MoTa { get; set; }
 }

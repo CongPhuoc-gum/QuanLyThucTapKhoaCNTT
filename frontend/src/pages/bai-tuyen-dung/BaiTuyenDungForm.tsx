@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { App as AntdApp, Button, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select, Space, Switch } from 'antd'
+import { App as AntdApp, Button, Checkbox, Col, DatePicker, Form, Input, InputNumber, Modal, Row, Select, Space, Switch } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
 import { useAsync } from '../../lib/hooks'
@@ -11,6 +11,7 @@ interface BaiFormValues {
   maDot: string
   tenViTri: string
   soLuong: number
+  khongPhongVan?: boolean
   hanNopUngTuyen?: dayjs.Dayjs | null
   diaDiem?: string
   loaiHinhLamViec?: string
@@ -49,6 +50,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
         maDot: record.maDot,
         tenViTri: record.tenViTri,
         soLuong: record.soLuong,
+        khongPhongVan: !record.canPhongVan,
         hanNopUngTuyen: record.hanNopUngTuyen ? dayjs(record.hanNopUngTuyen) : null,
         diaDiem: record.diaDiem ?? undefined,
         loaiHinhLamViec: record.loaiHinhLamViec ?? undefined,
@@ -73,6 +75,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
       form.resetFields()
       form.setFieldsValue({
         soLuong: 1,
+        khongPhongVan: false,
         yeuCauKyNangs: [],
         yeuCauNgoaiNgus: [],
         maDot: dots[0]?.maDot,
@@ -87,6 +90,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
       moTaCongViec: values.moTaCongViec?.trim() || null,
       yeuCauChung: values.yeuCauChung?.trim() || null,
       soLuong: values.soLuong,
+      canPhongVan: !values.khongPhongVan,
       hanNopUngTuyen: toDateOnly(values.hanNopUngTuyen ?? null),
       diaDiem: values.diaDiem?.trim() || null,
       loaiHinhLamViec: values.loaiHinhLamViec?.trim() || null,
@@ -113,7 +117,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
         message.success('Đã cập nhật bài tuyển dụng (chờ duyệt lại)')
       } else {
         await http.post('/bai-tuyen-dung', payload)
-        message.success('Đã gửi bài tuyển dụng, chờ giáo vụ duyệt')
+        message.success('Đã gửi bài tuyển dụng, chờ Trưởng bộ môn duyệt')
       }
       onSaved()
       onClose()
@@ -159,6 +163,14 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
           <Col xs={12} md={3}>
             <Form.Item name="hanNopUngTuyen" label="Hạn nộp">
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={12}>
+          <Col xs={24}>
+            <Form.Item name="khongPhongVan" valuePropName="checked">
+              <Checkbox>Không phỏng vấn — tuyển thẳng theo chỉ tiêu</Checkbox>
             </Form.Item>
           </Col>
         </Row>

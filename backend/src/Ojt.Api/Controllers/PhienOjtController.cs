@@ -127,4 +127,21 @@ public class PhienOjtController : ControllerBase
         await _service.XoaAsync(maPhien, cancellationToken);
         return Ok(ApiResponse<object>.Ok(null!, "Đã xoá phiên thực tập.", TraceId));
     }
+
+    /// <summary>
+    /// Đặt phiên phụ làm phiên chính (Trưởng bộ môn/Admin): chỉ khi phiên chính hiện tại của SV đã rút/ngừng
+    /// hoặc không còn; phiên chính cũ nếu còn sẽ bị hạ xuống phụ cùng lúc.
+    /// </summary>
+    [HttpPost("{maPhien}/dat-phien-chinh")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<PhienOjtResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DatPhienChinh(string maPhien, CancellationToken cancellationToken)
+    {
+        var data = await _service.DatPhienChinhAsync(maPhien, cancellationToken);
+        return Ok(ApiResponse<PhienOjtResponse>.Ok(data, "Đã đặt phiên này làm phiên chính.", TraceId));
+    }
 }
