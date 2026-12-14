@@ -1,0 +1,290 @@
+# Luồng hoạt động theo Actor & Nghiệp vụ hệ thống OJT
+
+**Hệ thống Quản lý Thực tập tốt nghiệp (OJT) — Khoa Công nghệ thông tin**
+Phiên bản chốt 14/12/2026 (sau 4 đợt nâng cấp theo góp ý báo cáo 09/12/2026).
+Mọi sơ đồ vẽ bằng Mermaid (xem được trên GitHub/VS Code). Tài liệu này mô tả **đúng hành vi hiện tại của hệ thống đã triển khai**, không phải kế hoạch tương lai.
+
+---
+
+## 1. Nguyên tắc nền tảng
+
+1. **Một con người = một email = một tài khoản.** Vai trò nội bộ doanh nghiệp (HR/Mentor/Cả hai) là *khả năng* gắn trên tài khoản, không phải mỗi vai trò một tài khoản.
+2. **Kiêm nhiệm lãnh đạo:** Giảng viên/Giáo vụ/Admin có thể kiêm Trưởng bộ môn / Trưởng khoa / Lãnh đạo khoa bằng *vai trò phụ* — JWT chứa nhiều claim vai trò. Quyền **đọc** mở theo cả vai trò phụ; quyền **ghi** kiểm theo tập vai trò hợp nhất nhưng **phạm vi dữ liệu (DataScope) không đổi** (ví dụ GV kiêm Trưởng bộ môn vẫn chỉ chấm phiên của mình). Mọi thao tác ghi đều vào nhật ký hệ thống kèm vai trò chính + vai trò đang thao tác.
+3. **Trả 404 thay vì 403 khi truy cập chéo dữ liệu** của người khác (trừ Admin) — không lộ tồn tại của bản ghi.
+4. **Mỗi sinh viên/đợt có tối đa 1 phiên chính** tính điểm. Phiên phụ (làm thêm doanh nghiệp thứ 2) nộp nhật ký/bài như thường nhưng **không vào điểm tổng**; Trưởng bộ môn chuyển phiên phụ lên chính khi phiên chính bị rút/ngừng (có audit).
+5. **Mail lỗi không bao giờ làm hỏng nghiệp vụ:** mọi sự kiện gửi mail/thông báo đều bọc try/catch; khi SMTP tắt, hệ thống chỉ ghi log và Giáo vụ gửi lại bằng mật khẩu hiển thị 1 lần.
+6. **Mật khẩu cấp lần đầu giống nhau cho mọi tài khoản** (`Abc123456@` cấu hình hệ thống), đăng nhập dùng ngay, **không bắt đổi lần đầu**; quá hạn đổi mật khẩu 7 ngày chỉ cảnh báo, không khóa tài khoản. Sai mật khẩu ≥ 5 lần khóa tạm 15 phút (Redis), ≥ 10 lần khóa tài khoản.
+
+## 2. Sơ đồ tổng quan các Actor
+
+```mermaid
+flowchart TD
+    subgraph LanhDao["Lãnh đạo & điều phối"]
+        TK["Trưởng khoa<br/>(TrungKhoa)"]
+        LDK["Lãnh đạo khoa<br/>(LanhDaoKhoa)"]
+        TBM["Trưởng bộ môn<br/>(TrungBoMon)"]
+    end
+    GVU["Giáo vụ<br/>(GiaoVu)"]
+    GV["Giảng viên hướng dẫn<br/>(GiangVien)"]
+    SV["Sinh viên<br/>(SinhVien)"]
+    HR["HR doanh nghiệp<br/>(NhanVienDN · HR)"]
+    MN["Mentor doanh nghiệp<br/>(NhanVienDN · Mentor)"]
+    AD["Quản trị hệ thống<br/>(Admin)"]
+
+    TBM -->|tạo đợt, duyệt tin, random phân công| HE["Hệ thống OJT"]
+    TK -->|duyệt đề xuất DN · tờ trình, xem thống kê| HE
+    LDK -->|duyệt, khóa công bố điểm, xuất Excel| HE
+    GVU -->|nạp SV, tạo DN + cấp tài khoản DN| HE
+    GV -->|duyệt nhật ký, chấm sản phẩm, hội đồng| HE
+    SV -->|ứng tuyển, nhật ký, bài nộp, đơn, feedback| HE
+    HR -->|đăng tin, xét hồ sơ, gán mentor| HE
+    MN -->|duyệt nhật ký, chấm quá trình| HE
+    AD -->|toàn bộ quyền khẩn cấp + cấu hình| HE
+```
+
+## 3. Luồng hoạt động theo từng Actor
+
+### 3.1 Trưởng bộ môn (TrungBoMon) — người điều phối trung tâm
+
+**Trách nhiệm:** sở hữu kỳ thực tập từ lúc mở đợt đến khi chốt điểm cùng Trưởng khoa.
+
+```mermaid
+flowchart TD
+    A["Tạo đợt: chọn học phần<br/>tự sinh tên + ngày chốt danh sách<br/>ngày kết thúc mặc định +5 tháng"] --> B["Cấu hình trọng số động<br/>nút + thêm đầu điểm<br/>tổng phải = 100%"]
+    B --> C["Duyệt / trả bài tuyển dụng"]
+    C --> D["Duyệt đề xuất doanh nghiệp<br/>hoặc tờ trình DN ngoài"]
+    D --> E["Tới ngày chốt danh sách"]
+    E --> F["Màn Phân công: chọn hết SV chưa có việc<br/>Random vào slot còn lại của tin không phỏng vấn<br/>Xem trước → Xác nhận (bắt buộc)"]
+    F --> G{"Slot không đủ?"}
+    G -->|Có| H["Gửi yêu cầu DN nhận thêm<br/>HR đồng ý + nhập số tăng → mở lại tin"]
+    G -->|Không| I["Random GVHD cân bằng theo tải<br/>tôn trọng số SV tối đa"]
+    H --> I
+    I --> J["Lập hội đồng + gán SV<br/>Tạo lịch mốc chung + biểu mẫu"]
+    J --> K["Duyệt đơn đổi chỗ / làm thêm DN của SV"]
+    K --> L["Nhập thành phần điểm loại Trưởng bộ môn<br/>(nếu đợt có cấu hình)"]
+    L --> M["Ngừng hợp tác DN khi cần<br/>(chặn khi còn SV đang thực tập)"]
+```
+
+- Tạo/sửa/đổi trạng thái/xóa đợt; cấu hình trọng số đầu điểm (khóa sửa sau khi đã có điểm đầu tiên).
+- Duyệt/trả bài tuyển dụng; duyệt đề xuất doanh nghiệp và tờ trình DN ngoài (cùng Trưởng khoa/Lãnh đạo khoa — ai duyệt trước tính, người duyệt sau nhận thông báo).
+- Điều hành chốt danh sách bằng random bắt buộc; gửi yêu cầu doanh nghiệp mở thêm chỉ tiêu; random GVHD.
+- Lập hội đồng chấm điểm (tự chọn số GV), gán sinh viên vào hội đồng.
+- Tạo mốc chung lịch nộp báo cáo; duyệt đơn của sinh viên; chuyển phiên phụ lên chính khi cần.
+
+### 3.2 Trưởng khoa (TrungKhoa) và Lãnh đạo khoa (LanhDaoKhoa)
+
+```mermaid
+flowchart TD
+    A["Xem toàn bộ: đợt, bài tuyển, phiên,<br/>nhật ký, tờ trình, điểm, thống kê"] --> B["Duyệt đề xuất DN / tờ trình DN ngoài<br/>(Lãnh đạo khoa)"]
+    A --> C["Khóa / mở khóa công bố điểm<br/>(Lãnh đạo khoa + Admin)"]
+    C --> D["Xuất Excel tổng hợp nộp Phòng Đào tạo<br/>(cả 3 vai trò lãnh đạo + Giáo vụ)"]
+    A --> E["Xem thống kê điểm theo đợt<br/>TB · min/max · phân bố A/B/C/D/F"]
+    B --> F["Ngừng hợp tác doanh nghiệp<br/>(Lãnh đạo khoa + Trưởng bộ môn)"]
+```
+
+- Phạm vi đọc: toàn bộ hệ thống (trừ Phiếu chấm chi tiết và Bài nộp của từng sinh viên — lãnh đạo không xem hai mục này).
+- Phân biệt quyền ghi: **Lãnh đạo khoa** khóa/mở khóa công bố điểm và ngừng hợp tác; **Trưởng khoa** hiện chỉ ở phạm vi xem + xuất Excel (điểm cần lưu ý khi mô tả trách nhiệm trong báo cáo).
+
+### 3.3 Giáo vụ (GiaoVu) — vận hành, không còn điều phối
+
+```mermaid
+flowchart TD
+    A["Nạp sinh viên vào đợt<br/>Import Excel đăng ký học phần"] --> B["Hệ thống tự tạo tài khoản SV chưa có<br/>và gửi thông báo cho từng SV"]
+    A --> C["Import Excel phiên thực tập<br/>(mẫu quyết định phân công)"]
+    D["Đề xuất DN đã được duyệt"] --> E["Tạo hồ sơ doanh nghiệp<br/>vào thẳng Đang hợp tác"]
+    E --> F["Cấp tài khoản HR + Mentor<br/>2 mail riêng · mật khẩu hiện 1 lần"]
+    F --> G["Đặt lại mật khẩu về mặc định<br/>khi người dùng quên"]
+    H["Quản lý danh mục biểu mẫu (link + ghi chú)"] --> I["Đóng bài tuyển dụng sai nội dung<br/>(quyền khẩn cấp, có thông báo DN)"]
+```
+
+- Giáo vụ **không** tạo đợt, không duyệt tin/tờ trình/đề xuất, không khóa điểm (đã chuyển cho Trưởng bộ môn/Trưởng khoa từ Đợt 0) — tránh mô tả sai vai trò này trong báo cáo.
+- Là người tạo bản ghi doanh nghiệp và cấp tài khoản đăng nhập cho doanh nghiệp đối tác (HR tự thêm nhân viên sau đó).
+
+### 3.4 Giảng viên hướng dẫn (GiangVien)
+
+```mermaid
+flowchart TD
+    A["Nhận phân công GVHD<br/>(random cân bằng hoặc được chỉ định)"] --> B["Xem phiên của mình"]
+    B --> C["Duyệt nhật ký tuần<br/>duyệt thay mentor quá 7 ngày"]
+    B --> D["Chấm điểm sản phẩm (rubric 0–10)<br/>Chốt điểm + ghi đè có lý do"]
+    B --> E["Tạo lịch nộp riêng<br/>không muộn hơn mốc chung"]
+    F["Là thành viên hội đồng"] --> G["Nhập điểm hội đồng 0–10 blind<br/>đủ mọi người mới tính trung bình"]
+    D --> H["Sau khi Trưởng khoa khóa điểm:<br/>sinh viên mới thấy điểm"]
+```
+
+- Chỉ thấy phiên có `ma_giang_vien` của mình (DataScope). Chấm điểm phiếu của phiên người khác → 404.
+- Mỗi người tối đa số sinh viên hướng dẫn cấu hình trên hồ sơ (hệ thống tôn trọng khi random, mặc định trần 15).
+
+### 3.5 Sinh viên (SinhVien)
+
+```mermaid
+flowchart TD
+    A["Xem đợt + tin tuyển dụng"] --> B{"Tin có yêu cầu phỏng vấn?"}
+    B -->|Có| C["Nộp CV đã chọn → chờ xét → mời phỏng vấn → kết quả"]
+    B -->|Không| D["Tự nộp CV ứng tuyển"]
+    C --> E["Doanh nghiệp tiếp nhận"]
+    D --> E
+    E --> F["Có phiên thực tập<br/>mentor + GVHD hướng dẫn"]
+    F --> G["Nộp nhật ký tuần + bài nộp theo lịch"]
+    G --> H["Được chấm: DN (quá trình)<br/>GVHD (sản phẩm) · Hội đồng (nếu có)"]
+    H --> I["Xem điểm sau khi đã khóa công bố"]
+    F --> J["Feedback doanh nghiệp 1 lần<br/>sau khi hoàn thành phiên"]
+    F --> K["Nộp đơn đổi chỗ / làm thêm DN thứ 2<br/>chờ Trưởng bộ môn duyệt"]
+    L["Chưa có việc tới ngày chốt"] --> M["Bị random bắt buộc vào slot còn lại<br/>không tự hủy được"]
+```
+
+- Được random bắt buộc khi chưa có việc tới ngày chốt — muốn đổi chỗ phải nộp đơn.
+- Chỉ thấy điểm khi đợt đã khóa công bố.
+
+### 3.6 HR doanh nghiệp (NhanVienDN · vai trò nội bộ HR)
+
+```mermaid
+flowchart TD
+    A["Nhận tài khoản từ Giáo vụ<br/>(mail riêng chứa tài khoản + mật khẩu)"] --> B["Đăng bài tuyển dụng<br/>chọn: có phỏng vấn / không phỏng vấn"]
+    B --> C["Bài được Trưởng bộ môn duyệt"]
+    C --> D["Xét hồ sơ: mời phỏng vấn → kết quả<br/>tiếp nhận / từ chối"]
+    D --> E["Gán mentor cho SV được tiếp nhận<br/>(bắt buộc nếu DN đã có mentor)"]
+    E --> F["Phản hồi yêu cầu mở thêm chỉ tiêu<br/>đồng ý + nhập số tăng"]
+    G["Tự thêm nhân viên DN mình"] --> H["Đóng bài khi đã tuyển đủ chỉ tiêu"]
+```
+
+- HR thuần **không** duyệt nhật ký, **không** chấm điểm.
+
+### 3.7 Mentor doanh nghiệp (NhanVienDN · vai trò nội bộ Mentor)
+
+```mermaid
+flowchart TD
+    A["Được HR gán cho sinh viên/phiên"] --> B["Xem sinh viên được gán"]
+    B --> C["Duyệt / không duyệt nhật ký tuần"]
+    C --> D["Chấm điểm quá trình (rubric 0–10)<br/>chỉ là đề xuất — GVHD quyết định"]
+    B --> E["Không đăng bài, không xét hồ sơ,<br/>không gán mentor, không tự thêm nhân viên"]
+```
+
+- Mentor chưa có email chỉ là hồ sơ hướng dẫn (không đăng nhập được) cho tới khi được cấp tài khoản.
+- Ai giữ cả hai vai trò dùng một tài khoản `CaHai` làm được cả việc HR lẫn Mentor.
+
+### 3.8 Quản trị hệ thống (Admin)
+
+Toàn quyền khẩn cấp của Trưởng bộ môn/Lãnh đạo khoa/Giáo vụ (duyệt tin, tạo đợt, duyệt đề xuất/tờ trình, khóa điểm, cấp tài khoản, cấu hình biểu mẫu), quản lý tài khoản và xem nhật ký hệ thống. Mọi thao tác của Admin vẫn ghi audit như các vai trò khác.
+
+---
+
+## 4. Luồng xuyên suốt của một kỳ thực tập (end-to-end)
+
+```mermaid
+flowchart TD
+    A["1. TBM tạo đợt<br/>học phần + ngày chốt + trọng số động"] --> B["2. Giáo vụ nạp SV<br/>import đăng ký · gửi thông báo"]
+    B --> C["3. Doanh nghiệp: đề xuất → duyệt<br/>Giáo vụ tạo DN + cấp tài khoản HR/Mentor"]
+    C --> D["4. HR đăng tin<br/>TBM duyệt bài (có/không phỏng vấn)"]
+    D --> E["5. SV ứng tuyển tự do<br/>phỏng vấn theo yêu cầu DN"]
+    E --> F["6. Ngày chốt: SV chưa có việc<br/>→ random bắt buộc vào slot còn lại<br/>thiếu slot → xin DN mở thêm"]
+    F --> G["7. Tạo phiên + gán mentor<br/>Random GVHD + lập hội đồng"]
+    G --> H["8. Thực tập: nhật ký tuần,<br/>bài nộp theo lịch mốc"]
+    H --> I["9. Chấm điểm: DN quá trình<br/>GVHD sản phẩm · Hội đồng blind 0–10"]
+    I --> J["10. GVHD chốt điểm từng SV<br/>Trưởng khoa khóa công bố"]
+    J --> K["11. Xuất Excel nộp Phòng Đào tạo<br/>SV xem điểm + feedback DN"]
+```
+
+## 5. Nghiệp vụ hệ thống
+
+### 5.1 Doanh nghiệp đối tác (vòng đời)
+
+```mermaid
+stateDiagram-v2
+    [*] --> ChoPhepTaoTaiKhoan: Tạo từ đề xuất đã duyệt (Giáo vụ)
+    ChoPhepTaoTaiKhoan --> DangHopTac: Cấp tài khoản đăng nhập đầu tiên
+    DangHopTac --> NgungHopTac: TBM/Lãnh đạo khoa ngừng hợp tác
+    NgungHopTac --> DangHopTac: Kích hoạt lại
+    NgungHopTac --> [*]
+```
+
+Quy tắc: đề xuất do GV/Giáo vụ/Admin nộp (khối DN + khối HR + khối Mentor, email mentor tùy chọn) → Trưởng bộ môn hoặc Lãnh đạo khoa duyệt (ai trước tính; gửi mail cảm ơn) → Giáo vụ tạo hồ sơ doanh nghiệp — **đã duyệt là hợp tác ngay**, không có trạng thái “chờ hợp tác” — chống trùng theo mã số thuế chuẩn hóa → cấp 2 tài khoản (HR/Mentor, hai mail riêng; cùng email → 1 tài khoản Cả hai; mentor thiếu email → hồ sơ chưa đăng nhập) → ngừng hợp tác bị **chặn khi còn sinh viên đang thực tập**. “Chưa có tài khoản đăng nhập” thể hiện bằng số tài khoản = 0 trên màn Doanh nghiệp, không dùng cột trạng thái chờ.
+
+### 5.2 Bài tuyển dụng và chỉ tiêu (slot)
+
+- Trạng thái: **Chờ duyệt → Đang tuyển → Đã đóng** (hết chỉ tiêu hoặc DN đóng khi đủ). Giáo vụ/Admin đóng được mọi bài đã duyệt để xử lý spam/nội dung sai (có thông báo DN).
+- `so_luong_con_lai` trừ đúng 1 lần mỗi hồ sơ được tiếp nhận, trong transaction; hoàn lại đúng 1 lần khi hồ sơ/phiên bị hủy bỏ vì đổi chỗ đã duyệt.
+- Thiếu slot lúc chốt danh sách: Trưởng bộ môn gửi yêu cầu kèm số cần thêm (kể cả tin đã đóng) → HR đồng ý và nhập số tăng → cộng vào tổng và còn lại, mở lại tin; từ chối phải ghi lý do.
+
+### 5.3 Hồ sơ ứng tuyển
+
+Trạng thái: `ChoDuyet → MoiPV → TiepNhan`, hoặc `TuChoi`. Nguồn tiếp nhận ghi trên hồ sơ: nộp thường, được thêm trực tiếp, random chốt danh sách, đơn đổi chỗ, đơn làm thêm.
+
+- **“Đã có việc”** = có phiên chính đang hoạt động **hoặc** hồ sơ `TiepNhan` **hoặc** tờ trình DN ngoài đã duyệt. `ChoDuyet/MoiPV` = đang xử lý.
+- Hồ sơ từ random chốt danh sách là **bắt buộc**: sinh viên không tự hủy, doanh nghiệp không tự từ chối/mời phỏng vấn lại được — muốn đổi phải qua đơn do Trưởng bộ môn duyệt.
+- Sinh viên hủy hồ sơ thường xong nộp lại được cùng tin (hệ thống khôi phục bản ghi đã hủy).
+
+### 5.4 Phiên thực tập (chính / phụ)
+
+- Mỗi sinh viên/đợt tối đa **1 phiên chính**. Phiên phụ chỉ sinh ra từ đơn “làm thêm doanh nghiệp thứ 2” đã duyệt: nộp nhật ký/bài như thường, điểm hiển thị riêng để tham khảo, **không vào điểm tổng**.
+- Phiên chính bị rút/ngừng → Trưởng bộ môn chuyển phiên phụ lên chính (đổi cờ trong một transaction, có audit).
+- Bị random bắt buộc vẫn phải đi đủ quy trình: doanh nghiệp gán mentor → tạo phiên → random/chỉ định GVHD.
+
+### 5.5 Nhật ký tuần và bài nộp
+
+- Mentor duyệt/không duyệt nhật ký; quá 7 ngày mentor chưa duyệt thì **giảng viên duyệt thay** (ghi cờ duyệt thay + lý do).
+- Bài nộp theo lịch mốc (mốc chung của Trưởng bộ môn hoặc lịch riêng của GVHD không muộn hơn mốc chung); nộp quá hạn bị đánh dấu muộn.
+- Bài nộp **không có bước duyệt**: GVHD/mentor chấm hoặc nhận xét trực tiếp; Giáo vụ/Admin chỉ xem; lãnh đạo không xem bài nộp.
+
+### 5.6 Điểm số và xếp loại
+
+Trọng số là **động theo đợt**: lúc tạo đợt, Trưởng bộ môn thêm/bớt đầu điểm bằng nút “+” (tên, người chấm DoanhNghiep/GiangVienHD/HoiDong/TruongBoMon, %), tổng phải = 100%; khóa sửa trọng số sau khi đã có điểm đầu tiên. Mặc định điền sẵn DN 30 / GVHD 70.
+
+- Điểm lõi DN/GVHD lấy từ phiếu rubric của **phiên chính**; các đầu điểm còn lại lưu ở bảng điểm thành phần. Điểm tổng tự động = Σ(trọng số × điểm thành phần)/100, hệ thống tính lại trong cùng transaction mỗi lần ghi điểm. Thiếu bất kỳ thành phần nào có trọng số > 0 → tổng null, xếp loại **I** (chưa đủ điểm).
+- **Hội đồng:** Trưởng bộ môn tự chọn số thành viên lúc lập hội đồng (gợi ý 3). Mỗi GV nhập **0–10 độc lập (blind)** — không thấy điểm nhau cho tới khi đủ mọi người; điểm hội đồng = trung bình × 10 về thang 100.
+- **Quyết định cuối thuộc giảng viên:** điểm doanh nghiệp chỉ mang tính đề xuất; GVHD chốt điểm từng sinh viên và được ghi đè điểm tổng kèm lý do bắt buộc trước khi khóa.
+- **Hạn nộp điểm của đợt:** quá hạn thì chấm/nhập mọi đầu điểm bị chặn (409); riêng việc khóa công bố vẫn làm được sau hạn.
+- **Xếp loại chữ (thang 100):** A ≥ 85, B ≥ 70, C ≥ 55, D ≥ 40, F < 40; **W** khi rút/ngừng; **I** khi thiếu đầu điểm. Điểm chỉ hiển thị cho sinh viên khi đã khóa công bố.
+- Xuất Excel tổng hợp theo đúng các thành phần động của đợt để nộp Phòng Đào tạo; thống kê điểm (trung bình/min/max/phân bố A–F) chỉ tính trên các bản đã công bố.
+
+### 5.7 Đơn của sinh viên
+
+Hai loại: **Đổi chỗ** (bắt buộc chọn tin đích đang tuyển để trừ chỉ tiêu; duyệt xong phiên chính cũ thành Rút, hoàn slot tin cũ, tạo phiên chính mới) và **Làm thêm doanh nghiệp thứ 2** (duyệt xong tạo phiên phụ). Một sinh viên/đợt chỉ có một đơn đang chờ cho mỗi loại. Trưởng bộ môn hoặc Lãnh đạo khoa duyệt; từ chối bắt buộc lý do.
+
+### 5.8 Tài khoản, bảo mật và nhật ký
+
+- Giáo vụ cấp tài khoản doanh nghiệp theo đề xuất; HR/CaHai tự thêm nhân viên cho doanh nghiệp mình (Mentor thuần không được).
+- Đặt lại mật khẩu về mặc định bởi Admin/Giáo vụ; khóa/mở tài khoản; sai mật khẩu bị khóa tạm 15 phút (lưu Redis, tắt Redis thì dự phòng bộ nhớ).
+- Mọi thao tác tạo/sửa/xóa/duyệt/chấm/khóa đều ghi nhật ký hệ thống (giá trị cũ/mới dạng JSON, kèm vai trò đang thao tác); không ghi mật khẩu/token/nội dung file.
+- Thông báo trong hệ thống phát sinh cho mọi sự kiện chính: mời/kết quả phỏng vấn, bài duyệt/trả, nhật ký duyệt/không duyệt/duyệt thay, nhắc hạn nộp trước 3 ngày, công bố điểm, duyệt đề xuất, random phân công, yêu cầu mở thêm chỉ tiêu.
+
+## 6. Ma trận quyền theo hành động
+
+| Hành động | Trưởng bộ môn | Trưởng khoa | Lãnh đạo khoa | Giáo vụ | GVHD | Sinh viên | HR | Mentor | Admin |
+|---|---|---|---|---|---|---|---|---|---|
+| Tạo/sửa đợt, trọng số | ● | | | | | | | | ● |
+| Duyệt/trả bài tuyển dụng | ● | | | | | | | | ● |
+| Duyệt đề xuất DN / tờ trình | ● | | ● | | | | | | ● |
+| Tạo DN + cấp tài khoản DN | | | | ● | | | | | ● |
+| Nạp SV / import phiên | | | | ● | | | | | ● |
+| Random chốt + random GVHD | ● | | | | | | | | ● |
+| Xin DN mở thêm slot | ● | | | | | | | | ● |
+| Phản hồi xin thêm slot | | | | | | | ● | | |
+| Lập hội đồng + gán SV | ● | | | | | | | | ● |
+| Nhập điểm hội đồng (0–10) | | | | | ●¹ | | | | |
+| Đăng/sửa/đóng bài tuyển dụng | | | |² | | | ● | | ●² |
+| Xét hồ sơ, gán mentor | | | | | | | ● | | |
+| Duyệt nhật ký | | | | | ● | | | ● | |
+| Chấm quá trình (DN) | | | | | | | | ● | |
+| Chấm sản phẩm + chốt điểm SV | | | | | ● | | | | ● |
+| Khóa/mở khóa công bố điểm | | | ● | | | | | | ● |
+| Xuất Excel điểm | ● | ● | ● | ● | | | | | ● |
+| Tạo mốc chung lịch nộp | ● | | | | | | | | ● |
+| Tạo lịch riêng nhóm mình | | | | | ● | | | | |
+| Duyệt đơn SV | ● | | ● | | | | | | ● |
+| Feedback DN | | | | | | ● | | | |
+| Ngừng hợp tác DN | ● | | ● | | | | | | ● |
+| Xem toàn bộ dashboard/thống kê | ● | ● | ● | ●³ | | | | | ● |
+
+¹ Chỉ khi là thành viên hội đồng của sinh viên đó. ² Giáo vụ/Admin đóng bài khẩn cấp khi sai nội dung (không đăng bài thay DN). ³ Giáo vụ xem để vận hành, kể cả bài nộp (chỉ xem).
+
+## 7. Quy tắc nghiệp vụ đã chốt (khóa quyết định)
+
+1. Doanh nghiệp do Giáo vụ tạo; đã duyệt là hợp tác (vào Đang hợp tác), “chưa có tài khoản” báo bằng số tài khoản = 0.
+2. Cấp tài khoản: HR và Mentor là hai người thì hai tài khoản, hai mail riêng; cùng email thì một tài khoản Cả hai.
+3. Tuyển dụng thường giữ nguyên (có phỏng vấn hay không theo tin đăng); random chỉ là bước cuối lúc chốt danh sách cho sinh viên chưa có việc vào slot còn lại của tin không phỏng vấn, và là **bắt buộc**.
+4. Slot thiếu thì xin doanh nghiệp mở thêm — không ép vượt chỉ tiêu.
+5. Trọng số động ngay lúc tạo đợt bằng nút “+”, không chờ đề cương; giảng viên hội đồng nhập thang 0–10.
+6. Biểu mẫu giai đoạn đầu là link + ghi chú (PL.04–PL.07, BM.05); upload file thật để sau.
+7. Một sinh viên một đợt: một học phần, một phiên chính tính điểm; phiên phụ không tính điểm.
+8. Lãnh đạo không xem phiếu chấm chi tiết và bài nộp; sinh viên chỉ thấy điểm sau khóa công bố.
