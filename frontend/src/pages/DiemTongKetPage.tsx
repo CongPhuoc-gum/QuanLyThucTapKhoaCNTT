@@ -28,7 +28,7 @@ import { TRANG_THAI_KHOA_DIEM, XEP_LOAI, optionsOf } from '../constants/labels'
 import { formatDateTime, formatScore } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R, R_KHOA_DIEM } from '../layout/navigation'
+import { R, R_KHOA_DIEM, R_XEM_TOAN_BO } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { DiemTongKet, DotOjt, PhienOjt, ThanhPhanDiem, ThongKeDiem } from '../types/models'
 
@@ -136,7 +136,7 @@ export function DiemTongKetPage() {
       setDangXuatExcel(false)
     }
   }
-  const canXuatExcel = hasRole(R.LanhDaoKhoa, R.GiaoVu, R.Admin)
+  const canXuatExcel = hasRole(...R_XEM_TOAN_BO)
 
   const list = usePagedList<DiemTongKet>(
     (page, pageSize) =>

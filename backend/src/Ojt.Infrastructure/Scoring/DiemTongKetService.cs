@@ -704,8 +704,7 @@ public class DiemTongKetService : IDiemTongKetService
         string maDot,
         CancellationToken cancellationToken = default)
     {
-        var laDuocXuat = _currentUser.CacVaiTro.Any(v =>
-            v is VaiTro.LanhDaoKhoa or VaiTro.GiaoVu or VaiTro.Admin);
+        var laDuocXuat = VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
         if (!laDuocXuat)
             throw AppException.Forbidden("Bạn không có quyền xuất Excel điểm của đợt.");
 
@@ -981,7 +980,7 @@ public class DiemTongKetService : IDiemTongKetService
         if (!VaiTro.DuocXemToanBo(_currentUser.CacVaiTro))
             throw AppException.Forbidden("Bạn không có quyền xuất bảng điểm của đợt.");
 
-        _ = await _db.DotOjts.AsNoTracking()
+        var dot = await _db.DotOjts.AsNoTracking()
                 .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
@@ -994,15 +993,31 @@ public class DiemTongKetService : IDiemTongKetService
 
         var thongTin = await LayThongTinPhienAsync(items, cancellationToken);
 
+        // Cột điểm từng thành phần động (cùng nguồn helper như Excel); đợt chưa cấu hình thì 2 cột lõi theo snapshot.
+        var cacThanhPhanCuaDot = await _db.DotThanhPhanDiems.AsNoTracking()
+            .Where(t => t.MaDot == maDot)
+            .OrderBy(t => t.ThuTu)
+            .ThenBy(t => t.TenThanhPhan)
+            .ToListAsync(cancellationToken);
+        var cacCotThanhPhan = cacThanhPhanCuaDot.Count > 0
+            ? cacThanhPhanCuaDot.Select(t => $"\"{t.TenThanhPhan} ({t.TrongSo}%)\"").ToList()
+            : new List<string>
+            {
+                $"Doanh nghiệp chấm ({dot.TrongSoDiemDoanhNghiep}%)",
+                $"Giảng viên hướng dẫn ({dot.TrongSoGiangVien}%)"
+            };
+
         var sb = new StringBuilder();
         sb.AppendLine(string.Join(',', new[]
         {
             "STT", "Ma sinh vien", "Ho ten", "Lop", "Nganh hoc",
             "Giang vien huong dan", "Doanh nghiep",
-            "Diem thuc tap", "Diem san pham", "Trong so DN (%)", "Trong so GV (%)",
+            "Diem thuc tap", "Diem san pham", "Trong so DN (%)", "Trong so GV (%)"
+        }.Concat(cacCotThanhPhan).Concat(new[]
+        {
             "Diem tong tu dong", "Diem dieu chinh", "Diem cuoi cung",
             "Xep loai", "Trang thai khoa"
-        }));
+        })));
 
         var stt = 0;
         foreach (var ban in items)
@@ -1011,11 +1026,11 @@ public class DiemTongKetService : IDiemTongKetService
                 ? tt
                 : null;
 
-            // Đợt 3A: CSV cũ giữ nguyên cột; điểm tự động đọc theo trọng số động.
-            var (diemTuDong, _) = await TinhLaiDiemHelper.TinhTuDongAsync(_db, ban, cancellationToken);
+            // Điểm tự động + điểm từng thành phần từ cùng helper như Excel (trọng số động).
+            var (diemTuDong, dsThanhPhan) = await TinhLaiDiemHelper.TinhTuDongAsync(_db, ban, cancellationToken);
             var diemCuoi = XepLoaiDiem.TinhDiemCuoiCung(diemTuDong, ban.DiemTongDieuChinh);
 
-            sb.AppendLine(string.Join(',', new[]
+            var cacCot = new List<string>
             {
                 (++stt).ToString(CultureInfo.InvariantCulture),
                 Csv(ban.SinhVien?.MaSoSinhVien),
@@ -1027,13 +1042,20 @@ public class DiemTongKetService : IDiemTongKetService
                 So(ban.DiemThucTap),
                 So(ban.DiemSanPham),
                 ban.TrongSoDoanhNghiep.ToString(CultureInfo.InvariantCulture),
-                ban.TrongSoGiangVien.ToString(CultureInfo.InvariantCulture),
+                ban.TrongSoGiangVien.ToString(CultureInfo.InvariantCulture)
+            };
+            for (var i = 0; i < cacCotThanhPhan.Count; i++)
+                cacCot.Add(i < dsThanhPhan.Count ? So(dsThanhPhan[i].Diem) : string.Empty);
+            cacCot.AddRange(new[]
+            {
                 So(diemTuDong),
                 So(ban.DiemTongDieuChinh),
                 So(diemCuoi),
                 Csv(ban.XepLoai),
                 Csv(ban.TrangThaiKhoa)
-            }));
+            });
+
+            sb.AppendLine(string.Join(',', cacCot));
         }
 
         var noiDung = Encoding.UTF8.GetBytes(sb.ToString());
@@ -1042,7 +1064,8 @@ public class DiemTongKetService : IDiemTongKetService
         coBom.CopyTo(bytes, 0);
         noiDung.CopyTo(bytes, coBom.Length);
 
-        var tenFile = $"diem-tong-ket-{maDot}-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+        var maDotAnToan = string.Concat(maDot.Where(c => char.IsLetterOrDigit(c) || c == '-'));
+        var tenFile = $"diem-tong-ket-{maDotAnToan}-{DateTime.Now:yyyyMMdd-HHmm}.csv";
 
         return new XuatDiemResult(bytes, tenFile, "text/csv; charset=utf-8");
     }

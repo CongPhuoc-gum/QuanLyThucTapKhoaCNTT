@@ -44,7 +44,7 @@ interface LichFormValues {
 
 /** Lịch nộp báo cáo của đợt (P3.4) — dùng cho nhắc hạn nộp và phiên bản bài nộp. */
 export function LichBaoCaoPage() {
-  const { hasRole } = useAuth()
+  const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
   const laGiangVien = hasRole(R.GiangVien)
@@ -89,9 +89,9 @@ export function LichBaoCaoPage() {
     setFormOpen(true)
   }
 
-  const openEdit = (record: LichBaoCao) => {
+  const openEdit = (record: LichBaoCao, modeCaNhan = false) => {
     setEditing(record)
-    setCaNhanMode(false)
+    setCaNhanMode(modeCaNhan)
     form.setFieldsValue({
       maDot: record.maDot,
       loai: record.loai,
@@ -120,7 +120,10 @@ export function LichBaoCaoPage() {
     }
     setSaving(true)
     try {
-      if (editing) {
+      if (editing && caNhanMode) {
+        await http.put(`/lich-bao-cao/ca-nhan/${editing.maLich}`, payload)
+        message.success('Đã cập nhật lịch riêng')
+      } else if (editing) {
         await http.put(`/lich-bao-cao/${editing.maLich}`, payload)
         message.success('Đã cập nhật lịch nộp')
       } else if (caNhanMode) {
@@ -158,6 +161,19 @@ export function LichBaoCaoPage() {
       message.error(toApiError(err).message)
     }
   }
+
+  const removeCaNhan = async (record: LichBaoCao) => {
+    try {
+      await http.del(`/lich-bao-cao/ca-nhan/${record.maLich}`)
+      message.success('Đã xóa lịch riêng')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const laLichRiengCuaToi = (record: LichBaoCao) =>
+    laGiangVien && Boolean(record.maGiangVien) && record.maGiangVien === user?.maGiangVien
 
   const columns: TableColumnsType<LichBaoCao> = [
     {
@@ -202,25 +218,39 @@ export function LichBaoCaoPage() {
       width: 120,
       render: (value: boolean) => <Tag color={value ? 'default' : 'green'}>{value ? 'Đã khóa' : 'Đang mở'}</Tag>,
     },
-    ...(canManage
+    ...(canManage || laGiangVien
       ? [
           {
             title: '',
             key: 'actions',
             width: 150,
-            render: (_: unknown, record: LichBaoCao) => (
-              <Space>
-                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
-                <Button
-                  size="small"
-                  icon={record.daKhoa ? <UnlockOutlined /> : <LockOutlined />}
-                  onClick={() => void toggleLock(record)}
-                />
-                <Popconfirm title="Xóa lịch nộp?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-                  <Button size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
-              </Space>
-            ),
+            render: (_: unknown, record: LichBaoCao) => {
+              const lichRiengCuaToi = laLichRiengCuaToi(record) && !canManage
+              return (
+                <Space>
+                  {canManage ? (
+                    <>
+                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                      <Button
+                        size="small"
+                        icon={record.daKhoa ? <UnlockOutlined /> : <LockOutlined />}
+                        onClick={() => void toggleLock(record)}
+                      />
+                      <Popconfirm title="Xóa lịch nộp?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
+                        <Button size="small" danger icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </>
+                  ) : lichRiengCuaToi ? (
+                    <>
+                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record, true)} />
+                      <Popconfirm title="Xóa lịch riêng này?" okText="Xóa" cancelText="Hủy" onConfirm={() => void removeCaNhan(record)}>
+                        <Button size="small" danger icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    </>
+                  ) : null}
+                </Space>
+              )
+            },
           },
         ]
       : []),

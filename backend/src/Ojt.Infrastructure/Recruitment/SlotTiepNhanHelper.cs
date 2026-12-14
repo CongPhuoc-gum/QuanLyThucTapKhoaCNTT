@@ -18,6 +18,22 @@ internal static class SlotTiepNhanHelper
         return null;
     }
 
+    /// <summary>
+    /// Hoàn 1 slot cho tin cũ khi SV rời chỗ vì đổi chỗ (Đợt sửa lỗi cũ mục A1): tăng còn-lại không vượt tổng,
+    /// PhienBan++, tin đang DaDong mà còn chỗ thì mở lại DangTuyen. Trả false nếu đã đủ chỉ tiêu (không hoàn trùng).
+    /// </summary>
+    public static bool HoanMotSlot(BaiTuyenDung bai)
+    {
+        if (bai.SoLuongConLai >= bai.SoLuong) return false;
+
+        bai.SoLuongConLai += 1;
+        bai.PhienBan += 1;
+        bai.NgaySua = DateTime.UtcNow;
+        if (bai.TrangThaiTuyen == TrangThaiTuyen.DaDong && bai.SoLuongConLai > 0)
+            bai.TrangThaiTuyen = TrangThaiTuyen.DangTuyen;
+        return true;
+    }
+
     /// <summary>Trừ 1 slot; về 0 thì đóng tin. Trả false nếu đã hết slot (không trừ).</summary>
     public static bool TruMotSlot(BaiTuyenDung bai)
     {

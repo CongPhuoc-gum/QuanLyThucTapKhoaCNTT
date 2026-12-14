@@ -177,7 +177,7 @@ export default function App() {
               <Route
                 path="/lich-bao-cao"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
                     <LichBaoCaoPage />
                   </RequireRole>
                 }

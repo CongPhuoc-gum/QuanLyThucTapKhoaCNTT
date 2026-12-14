@@ -628,6 +628,106 @@ public class PhanCongDonSv2BTests
     }
 
     [Fact]
+    public async Task DonSv_DuyetDoiCho_HoanSlotTinCuDungMotLan()
+    {
+        var c = await ChuanBiAsync();
+        var sv = await ThemSinhVienAsync(c, "SV001");
+
+        var baiCu = await ThemBaiAsync(c, c.Dn1, "Tin cũ đã đầy", 0, trangThaiTuyen: TrangThaiTuyen.DaDong);
+        baiCu.SoLuong = 1;
+        await c.Db.SaveChangesAsync();
+        var hoSoCu = new HoSoUngTuyen
+        {
+            MaSinhVien = sv.Id,
+            MaBai = baiCu.Id,
+            TrangThai = TrangThaiHoSoUngTuyen.TiepNhan,
+            NguonTiepNhan = NguonTiepNhan.RandomChotDanhSach
+        };
+        c.Db.HoSoUngTuyens.Add(hoSoCu);
+        await c.Db.SaveChangesAsync();
+
+        var phienCu = await ThemPhienAsync(c, sv, c.Dn1, chinh: true, TrangThaiPhienOjt.DangThucTap, maGv: c.Gv1.Id);
+        phienCu.MaHoSoUngTuyen = hoSoCu.Id;
+        await c.Db.SaveChangesAsync();
+
+        var baiMoi = await ThemBaiAsync(c, c.Dn2, "Tin đích", 2);
+        var don = await TaoDonSv(c, NguoiDungCua(sv)).TaoAsync(new TaoDonSvRequest
+        {
+            MaDot = c.Dot.Id,
+            LoaiDon = LoaiDonSv.DoiCho,
+            MaBaiDnMoi = baiMoi.Id,
+            LyDo = "Đổi chỗ"
+        });
+
+        await TaoDonSv(c, TruongBoMon()).DuyetAsync(don.MaDon);
+
+        var baiCuSau = await c.Db.BaiTuyenDungs.AsNoTracking().FirstAsync(b => b.Id == baiCu.Id);
+        Assert.Equal(1, baiCuSau.SoLuongConLai);
+        Assert.Equal(TrangThaiTuyen.DangTuyen, baiCuSau.TrangThaiTuyen);
+        Assert.Equal(1, baiCuSau.PhienBan);
+
+        // Duyệt lần 2 -> 409 và KHÔNG hoàn trùng lần nữa.
+        var ex2 = await Assert.ThrowsAsync<AppException>(() =>
+            TaoDonSv(c, TruongBoMon()).DuyetAsync(don.MaDon));
+        Assert.Equal(409, ex2.StatusCode);
+        var baiCuSau2 = await c.Db.BaiTuyenDungs.AsNoTracking().FirstAsync(b => b.Id == baiCu.Id);
+        Assert.Equal(1, baiCuSau2.SoLuongConLai);
+    }
+
+    [Fact]
+    public async Task NopLaiSauKhiHuy_KhoiPhucHoSo_TrungKhiChuaHuy_Tra409()
+    {
+        var c = await ChuanBiAsync();
+        var sv = await ThemSinhVienAsync(c, "SV001");
+        var bai = await ThemBaiAsync(c, c.Dn1, "Tin tuyển", 2);
+        var cv = await c.Db.HoSoCaNhans.AsNoTracking().FirstAsync(h => h.MaSinhVien == sv.Id);
+        var ungTuyen = TaoUngTuyen(c, NguoiDungSinhVien(sv));
+
+        var lanDau = await ungTuyen.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        });
+
+        var exTrung = await Assert.ThrowsAsync<AppException>(() =>
+            ungTuyen.NopHoSoAsync(new NopHoSoRequest { MaBai = bai.Id, MaHoSoCaNhan = cv.Id }));
+        Assert.Equal(409, exTrung.StatusCode);
+
+        await ungTuyen.HuyAsync(lanDau.MaHoSo);
+
+        var lanHai = await ungTuyen.NopHoSoAsync(new NopHoSoRequest
+        {
+            MaBai = bai.Id,
+            MaHoSoCaNhan = cv.Id
+        });
+
+        Assert.Equal(lanDau.MaHoSo, lanHai.MaHoSo);
+        Assert.Equal(TrangThaiHoSoUngTuyen.ChoDuyet, lanHai.TrangThai);
+        Assert.Equal(NguonTiepNhan.Thuong, lanHai.NguonTiepNhan);
+        Assert.Single(await c.Db.HoSoUngTuyens.IgnoreQueryFilters()
+            .Where(h => h.MaSinhVien == sv.Id && h.MaBai == bai.Id)
+            .ToListAsync());
+        Assert.False((await c.Db.HoSoUngTuyens.IgnoreQueryFilters()
+            .SingleAsync(h => h.Id == lanDau.MaHoSo)).DaXoa);
+    }
+
+    [Fact]
+    public async Task RandomGvhd_PreviewKhongLayPhienPhu()
+    {
+        var c = await ChuanBiAsync();
+        var sv1 = await ThemSinhVienAsync(c, "SV001");
+        var sv2 = await ThemSinhVienAsync(c, "SV002");
+        var phienChinh = await ThemPhienAsync(c, sv1, c.Dn1, chinh: true, TrangThaiPhienOjt.DangThucTap);
+        var phienPhu = await ThemPhienAsync(c, sv2, c.Dn1, chinh: false, TrangThaiPhienOjt.DangThucTap);
+
+        var preview = await TaoPhanCong(c, TruongBoMon()).RandomGvhdPreviewAsync(c.Dot.Id);
+
+        Assert.Contains(preview.Assignments, a => a.MaPhien == phienChinh.Id);
+        Assert.DoesNotContain(preview.Assignments, a => a.MaPhien == phienPhu.Id);
+        Assert.DoesNotContain(preview.ChuaPhanDuoc, a => a.MaPhien == phienPhu.Id);
+    }
+
+    [Fact]
     public async Task DonSv_TinDichHetSlot_Duyet_Tra422_VaSvXemDonNguoiKhac_404()
     {
         var c = await ChuanBiAsync();

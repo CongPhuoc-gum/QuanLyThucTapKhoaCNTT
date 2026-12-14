@@ -121,6 +121,12 @@ internal static class MiniXlsxWriter
     }
 
     private static string Escape(string s)
-        => s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
+    {
+        // Lọc ký tự điều khiển không hợp lệ trong XML 1.0 (giữ tab/newline/CR hợp lệ) trước khi escape.
+        var daLoc = new string(s.Where(c =>
+            c == '\t' || c == '\n' || c == '\r'
+            || (c >= 0x20 && c != '\uFFFE' && c != '\uFFFF')).ToArray());
+        return daLoc.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;")
             .Replace("\"", "&quot;").Replace("'", "&apos;");
+    }
 }

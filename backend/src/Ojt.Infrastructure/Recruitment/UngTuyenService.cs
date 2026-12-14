@@ -214,30 +214,44 @@ public class UngTuyenService : IUngTuyenService
                     ["maHoSoCaNhan"] = new[] { "Hồ sơ không tồn tại hoặc không thuộc về bạn." }
                 });
 
-        // Ràng buộc DB là UNIQUE toàn phần nên phải kiểm tra cả bản ghi đã xoá mềm
-        var daNop = await _db.HoSoUngTuyens.IgnoreQueryFilters()
-            .AnyAsync(h => h.MaSinhVien == sv.Id && h.MaBai == bai.Id, cancellationToken);
+        // Ràng buộc DB là UNIQUE toàn phần nên phải kiểm tra cả bản ghi đã xoá mềm.
+        // Bản ghi còn sống trùng thật vẫn 409; bản ghi ĐÃ HỦY (xoá mềm) thì khôi phục như ThemTrucTiepAsync.
+        var hoSoCu = await _db.HoSoUngTuyens.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(h => h.MaSinhVien == sv.Id && h.MaBai == bai.Id, cancellationToken);
 
-        if (daNop)
+        if (hoSoCu is not null && !hoSoCu.DaXoa)
             throw AppException.Conflict("Bạn đã ứng tuyển bài tuyển dụng này.");
 
         var now = DateTime.UtcNow;
-        var hoSo = new HoSoUngTuyen
+        var hoSo = hoSoCu ?? new HoSoUngTuyen
         {
             MaSinhVien = sv.Id,
-            MaBai = bai.Id,
-            MaHoSoCaNhan = hoSoCaNhan.Id,
-            TrangThai = TrangThaiHoSoUngTuyen.ChoDuyet,
-            NgayNop = now,
-            NguonTiepNhan = NguonTiepNhan.Thuong
+            MaBai = bai.Id
         };
 
-        _db.HoSoUngTuyens.Add(hoSo);
+        hoSo.MaHoSoCaNhan = hoSoCaNhan.Id;
+        hoSo.TrangThai = TrangThaiHoSoUngTuyen.ChoDuyet;
+        hoSo.NgayNop = now;
+        hoSo.NguonTiepNhan = NguonTiepNhan.Thuong;
+        hoSo.DaXoa = false;
+        hoSo.NgaySua = now;
+        hoSo.LyDoTuChoi = null;
+        hoSo.KetQuaPhongVan = null;
+        hoSo.NgayPhongVan = null;
+        hoSo.HinhThucPhongVan = null;
+        hoSo.NguoiQuyetDinh = null;
+        hoSo.NgayQuyetDinh = null;
+        hoSo.MaMentor = null;
+        hoSo.NgayGanMentor = null;
+
+        if (hoSoCu is null) _db.HoSoUngTuyens.Add(hoSo);
         await _db.SaveChangesAsync(cancellationToken);
 
         await _audit.GhiAsync(
             HanhDong.Them, TenBang.HoSoUngTuyen, hoSo.Id,
-            moTa: $"Sinh viên nộp hồ sơ “{hoSoCaNhan.TieuDe}” vào bài {bai.TenViTri}",
+            moTa: hoSoCu is null
+                ? $"Sinh viên nộp hồ sơ “{hoSoCaNhan.TieuDe}” vào bài {bai.TenViTri}"
+                : $"Sinh viên nộp lại hồ sơ “{hoSoCaNhan.TieuDe}” vào bài {bai.TenViTri} (khôi phục bản ghi đã hủy)",
             giaTriMoi: new { hoSo.MaSinhVien, hoSo.MaBai, hoSo.MaHoSoCaNhan, hoSo.TrangThai },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,

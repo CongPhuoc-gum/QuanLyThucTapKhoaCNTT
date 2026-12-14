@@ -402,6 +402,110 @@ public class LichBaoCaoService : ILichBaoCaoService
         return await ChiTietAsync(lich.Id, cancellationToken);
     }
 
+    /// <summary>Nạp lịch RIÊNG của GV đang đăng nhập; không phải của mình/không tồn tại → 404 (ẩn tồn tại).</summary>
+    private async Task<LichBaoCao> LayLichRiengCuaToiAsync(string maLich, CancellationToken cancellationToken)
+    {
+        if (!_currentUser.IsInRole(VaiTro.GiangVien))
+            throw AppException.Forbidden("Chỉ giảng viên hướng dẫn quản lý được lịch riêng của mình.");
+
+        var maGv = await LayMaGiangVienCuaToiAsync(cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy lịch nộp báo cáo.");
+
+        return await _db.LichBaoCaos
+                   .FirstOrDefaultAsync(l => l.Id == maLich && l.MaGiangVien == maGv, cancellationToken)
+               ?? throw AppException.NotFound("Không tìm thấy lịch nộp báo cáo.");
+    }
+
+    private async Task KiemTraKhongMuonHonMocChungAsync(
+        string maDot, string loai, DateTime hanNop, CancellationToken cancellationToken)
+    {
+        var mocChung = await _db.LichBaoCaos.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.MaDot == maDot && l.Loai == loai && l.MaGiangVien == null,
+                cancellationToken);
+        if (mocChung is not null && hanNop > mocChung.HanNop)
+        {
+            throw new AppException(
+                "Lịch riêng không được muộn hơn mốc chung của đợt.",
+                422,
+                new Dictionary<string, string[]>
+                {
+                    ["hanNop"] = new[] { $"Mốc chung loại {loai} chốt lúc {mocChung.HanNop:dd/MM/yyyy HH:mm} — lịch riêng phải sớm hơn hoặc bằng." }
+                });
+        }
+    }
+
+    public async Task<LichBaoCaoResponse> SuaCaNhanAsync(
+        string maLich,
+        SuaLichBaoCaoRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var lich = await LayLichRiengCuaToiAsync(maLich, cancellationToken);
+
+        if (lich.DaKhoa)
+            throw AppException.Conflict("Lịch đã khóa, không thể sửa. Hãy mở khóa trước.");
+
+        if (lich.Loai != request.Loai)
+        {
+            var daCo = await _db.LichBaoCaos.IgnoreQueryFilters()
+                .AnyAsync(l => l.Id != lich.Id && l.MaDot == lich.MaDot && l.Loai == request.Loai
+                               && l.MaGiangVien == lich.MaGiangVien, cancellationToken);
+            if (daCo)
+                throw AppException.Conflict($"Bạn đã có lịch riêng loại {request.Loai} trong đợt này.");
+        }
+
+        await KiemTraKhongMuonHonMocChungAsync(lich.MaDot, request.Loai, request.HanNop, cancellationToken);
+
+        var maBieuMau = await KiemTraBieuMauAsync(request.MaBieuMau, cancellationToken);
+
+        var truoc = new { lich.Loai, lich.TieuDe, lich.HanNop, lich.BatBuoc };
+        lich.Loai = request.Loai;
+        lich.TieuDe = request.TieuDe.Trim();
+        lich.MoTa = request.MoTa?.Trim();
+        lich.FileMauUrl = request.FileMauUrl?.Trim();
+        lich.MaBieuMau = maBieuMau;
+        lich.NgayBatDauNop = request.NgayBatDauNop;
+        lich.HanNop = request.HanNop;
+        lich.BatBuoc = request.BatBuoc;
+        lich.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.LichBaoCao, lich.Id,
+            moTa: "GVHD cập nhật lịch riêng",
+            giaTriCu: truoc,
+            giaTriMoi: new { lich.Loai, lich.TieuDe, lich.HanNop, lich.BatBuoc },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(lich.Id, cancellationToken);
+    }
+
+    public async Task XoaCaNhanAsync(string maLich, CancellationToken cancellationToken = default)
+    {
+        var lich = await LayLichRiengCuaToiAsync(maLich, cancellationToken);
+
+        if (lich.DaKhoa)
+            throw AppException.Conflict("Lịch đã khóa, không thể xoá.");
+
+        var soBaiNop = await _db.BaiNops.CountAsync(b => b.MaLich == lich.Id, cancellationToken);
+        if (soBaiNop > 0)
+            throw AppException.Conflict($"Lịch đã có {soBaiNop} bài nộp, không thể xoá.");
+
+        lich.DaXoa = true;
+        lich.NgaySua = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Xoa, TenBang.LichBaoCao, lich.Id,
+            moTa: "GVHD xoá mềm lịch riêng",
+            giaTriCu: new { lich.MaDot, lich.Loai, lich.TieuDe },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+    }
+
     private static LichBaoCaoResponse Map(LichBaoCao l, int soBaiNop) => new()
     {
         MaLich = l.Id,

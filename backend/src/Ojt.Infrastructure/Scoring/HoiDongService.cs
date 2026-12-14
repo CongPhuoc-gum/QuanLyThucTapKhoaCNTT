@@ -567,16 +567,10 @@ public class HoiDongService : IHoiDongService
                 if (maGvCuaToi is not null)
                     item.DaNhapCuaToi = dsDiem.Any(d => d.MaGiangVien == maGvCuaToi);
 
-                var dsCuaThanhVien = dsDiem
-                    .Where(d => cacMaGv.Contains(d.MaGiangVien))
-                    .GroupBy(d => d.MaGiangVien)
-                    .Select(g => g.First().Diem)
-                    .ToList();
-                if (cacMaGv.Count > 0 && dsCuaThanhVien.Count == cacMaGv.Count)
-                {
-                    item.DiemTrungBinh100 = Math.Round(
-                        dsCuaThanhVien.Average() * 10m, 2, MidpointRounding.AwayFromZero);
-                }
+                var (_, trungBinh100) = HoiDongTinhDiemHelper.TinhTrungBinh(
+                    cacMaGv,
+                    dsDiem.Select(d => (d.MaGiangVien, d.Diem)).ToList());
+                item.DiemTrungBinh100 = trungBinh100;
             }
             else if (maGvCuaToi is not null)
             {

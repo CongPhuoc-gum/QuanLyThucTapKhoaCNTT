@@ -284,6 +284,23 @@ public class DonSvService : IDonSvService
         {
             if (don.LoaiDon == LoaiDonSv.DoiCho)
             {
+                // QUY TẮC HOÀN SLOT (sửa lỗi cũ A1) — gắn với SỰ KIỆN mất chỗ thật, hoàn đúng 1 lần:
+                // - Slot bị tiêu thụ khi hồ sơ TiepNhan được tạo (bất kể sau đó có thành phiên hay không).
+                // - Phiên chính đang DangThucTap bị Rut vì đổi chỗ: hoàn 1 slot cho tin của hồ sơ gắn với phiên
+                //   (phien.MaHoSoUngTuyen) nếu có. Phiên tạo tay/import không gắn hồ sơ thì không hoàn (chưa từng trừ slot qua tin đó).
+                // - Hồ sơ TiepNhan CHƯA thành phiên bị TuChoi: hoàn 1 slot cho tin của hồ sơ đó.
+                // - Hồ sơ ĐÃ thành phiên chính bị Rut KHÔNG hoàn ở nhánh hồ sơ (đã loại trừ qua maCacPhien) —
+                //   tránh hoàn trùng cùng 1 slot. Phiên ở trạng thái khác (DaHoanThanh/BaoLuu/Rut/Ngung sẵn) chỉ hạ cờ, không hoàn.
+                var cacBaiDaKhoan = new Dictionary<string, BaiTuyenDung>(StringComparer.Ordinal);
+                async Task<BaiTuyenDung?> LayBaiTrackedAsync(string maBai, CancellationToken ct)
+                {
+                    if (cacBaiDaKhoan.TryGetValue(maBai, out var baiTrackedCoSan))
+                        return baiTrackedCoSan;
+                    var baiTracked = await _db.BaiTuyenDungs.FirstOrDefaultAsync(b => b.Id == maBai, ct);
+                    if (baiTracked is not null) cacBaiDaKhoan[maBai] = baiTracked;
+                    return baiTracked;
+                }
+
                 // 1) Phiên chính cũ đang DangThucTap -> Rut + ghi lý do đổi chỗ; mọi phiên chính cũ đều hạ xuống phụ
                 //    TRƯỚC (lưu riêng) để không vỡ partial unique khi tạo phiên chính mới.
                 if (phienChinhCu is not null)
@@ -293,6 +310,19 @@ public class DonSvService : IDonSvService
                         phienChinhCu.TrangThai = TrangThaiPhienOjt.Rut;
                         phienChinhCu.LyDoNghi = don.LyDo;
                         phienChinhCu.NgayNghi = DateOnly.FromDateTime(now);
+
+                        if (!string.IsNullOrWhiteSpace(phienChinhCu.MaHoSoUngTuyen))
+                        {
+                            var maBaiCu = await _db.HoSoUngTuyens.AsNoTracking()
+                                .Where(h => h.Id == phienChinhCu.MaHoSoUngTuyen)
+                                .Select(h => h.MaBai)
+                                .FirstOrDefaultAsync(cancellationToken);
+                            if (!string.IsNullOrWhiteSpace(maBaiCu))
+                            {
+                                var baiCu = await LayBaiTrackedAsync(maBaiCu, cancellationToken);
+                                if (baiCu is not null) SlotTiepNhanHelper.HoanMotSlot(baiCu);
+                            }
+                        }
                     }
 
                     phienChinhCu.LaPhienChinh = false;
@@ -300,7 +330,7 @@ public class DonSvService : IDonSvService
                     await _db.SaveChangesAsync(cancellationToken);
                 }
 
-                // 2) Hồ sơ TiepNhan chưa thành phiên của SV trong đợt -> TuChoi kèm lý do đổi chỗ.
+                // 2) Hồ sơ TiepNhan chưa thành phiên của SV trong đợt -> TuChoi kèm lý do đổi chỗ (+ hoàn 1 slot/tin).
                 //    Đây là đường duyệt bởi TBM nên bỏ qua chặn random-hủy của UngTuyenService (ghi nhận chủ đích).
                 var maCacPhien = await _db.PhienOjts.AsNoTracking()
                     .Where(p => p.MaSinhVien == don.MaSinhVien && p.MaHoSoUngTuyen != null)
@@ -319,6 +349,9 @@ public class DonSvService : IDonSvService
                     hoSoCu.NguoiQuyetDinh = _currentUser.MaNguoiDung;
                     hoSoCu.NgayQuyetDinh = now;
                     hoSoCu.NgaySua = now;
+
+                    var baiCu = await LayBaiTrackedAsync(hoSoCu.MaBai, cancellationToken);
+                    if (baiCu is not null) SlotTiepNhanHelper.HoanMotSlot(baiCu);
                 }
             }
 

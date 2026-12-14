@@ -167,7 +167,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/lich-bao-cao',
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY],
+        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
       },
       {
         path: '/bai-nop',

@@ -1724,6 +1724,42 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task XuatFile_MaTranQuyenVaCotThanhPhanCsv()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        await ThemCauHinhThanhPhanAsync(c,
+            ("Doanh nghiệp chấm", LoaiNguoiChamDiem.DoanhNghiep, 30),
+            ("Giảng viên hướng dẫn", LoaiNguoiChamDiem.GiangVienHD, 30),
+            ("Hội đồng", LoaiNguoiChamDiem.HoiDong, 40));
+        await TaoHaiPhieuChamAsync(c, 80m, 90m);
+        await TaoDiemTongKetService(c, GiangVien1(c))
+            .ChotAsync(new ChotDiemRequest { MaPhien = c.Phien1.Id });
+
+        // TrungKhoa xuất Excel được (DuocXemToanBo gồm kiêm nhiệm qua CacVaiTro).
+        var trungKhoa = new FakeCurrentUser { VaiTro = VaiTro.TrungKhoa };
+        var excel = await TaoDiemTongKetService(c, trungKhoa).XuatExcelAsync(BoiCanh.MaDot);
+        Assert.Contains("spreadsheetml", excel.ContentType);
+        Assert.True(excel.NoiDung.Length > 100);
+
+        // TrungBoMon xuất CSV được, có cột thành phần động "Hội đồng (40%)".
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+        var csv = await TaoDiemTongKetService(c, tBM).XuatCsvAsync(BoiCanh.MaDot);
+        var noiDungCsv = Encoding.UTF8.GetString(csv.NoiDung)
+            .TrimStart('\uFEFF');
+        Assert.Contains("Hội đồng (40%)", noiDungCsv);
+        Assert.Contains("SV0001", noiDungCsv);
+
+        // Sinh viên bị chặn cả hai đường xuất.
+        var exExcelSv = await Assert.ThrowsAsync<AppException>(() =>
+            TaoDiemTongKetService(c, SinhVien1(c)).XuatExcelAsync(BoiCanh.MaDot));
+        Assert.Equal(403, exExcelSv.StatusCode);
+
+        var exCsvSv = await Assert.ThrowsAsync<AppException>(() =>
+            TaoDiemTongKetService(c, SinhVien1(c)).XuatCsvAsync(BoiCanh.MaDot));
+        Assert.Equal(403, exCsvSv.StatusCode);
+    }
+
+    [Fact]
     public async Task ThongKe_DemDungTieuChi()
     {
         await using var c = await BoiCanh.TaoAsync();

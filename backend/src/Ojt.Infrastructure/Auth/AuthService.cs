@@ -137,8 +137,8 @@ public class AuthService : IAuthService
 
     public Task DangXuatAsync(string maNguoiDung, CancellationToken cancellationToken = default)
     {
-        // Refresh token là JWT stateless: muốn thu hồi tức thời cần blacklist bằng Redis.
-        // TODO: thêm Redis blacklist theo jti khi hạ tầng có Redis.
+        // Refresh token là JWT stateless: chưa thu hồi tức thời được (token sống tới hết hạn 30 phút
+        // của access token/7 ngày của refresh token) — blacklist theo jti là pending, cân nhắc sau.
         return Task.CompletedTask;
     }
 

@@ -15,4 +15,13 @@ public interface ILichBaoCaoService
 
     /// <summary>GVHD tạo lịch riêng cho nhóm của mình (ma_giang_vien lấy từ hồ sơ GV đăng nhập).</summary>
     Task<LichBaoCaoResponse> TaoCaNhanAsync(TaoLichCaNhanRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>GVHD sửa lịch RIÊNG của mình (không sửa được mốc chung/lịch người khác).</summary>
+    Task<LichBaoCaoResponse> SuaCaNhanAsync(
+        string maLich,
+        SuaLichBaoCaoRequest request,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>GVHD xoá mềm lịch RIÊNG của mình.</summary>
+    Task XoaCaNhanAsync(string maLich, CancellationToken cancellationToken = default);
 }

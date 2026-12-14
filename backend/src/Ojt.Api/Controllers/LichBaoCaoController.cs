@@ -128,4 +128,36 @@ public class LichBaoCaoController : ControllerBase
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<LichBaoCaoResponse>.Ok(data, "Đã tạo lịch riêng cho nhóm của bạn.", TraceId));
     }
+
+    /// <summary>GVHD sửa lịch RIÊNG của mình (hạn không được muộn hơn mốc chung → 422).</summary>
+    [HttpPut("ca-nhan/{maLich}")]
+    [Authorize(Roles = VaiTro.GiangVien)]
+    [ProducesResponseType(typeof(ApiResponse<LichBaoCaoResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> SuaCaNhan(
+        string maLich,
+        [FromBody] SuaLichBaoCaoRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _service.SuaCaNhanAsync(maLich, request, cancellationToken);
+        return Ok(ApiResponse<LichBaoCaoResponse>.Ok(data, "Đã cập nhật lịch riêng.", TraceId));
+    }
+
+    /// <summary>GVHD xoá mềm lịch RIÊNG của mình.</summary>
+    [HttpDelete("ca-nhan/{maLich}")]
+    [Authorize(Roles = VaiTro.GiangVien)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> XoaCaNhan(string maLich, CancellationToken cancellationToken)
+    {
+        await _service.XoaCaNhanAsync(maLich, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã xoá lịch riêng.", TraceId));
+    }
 }

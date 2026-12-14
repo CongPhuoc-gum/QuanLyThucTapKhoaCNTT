@@ -321,14 +321,33 @@ public class PhanCongService : IPhanCongService
             var chuaCoViec = new HashSet<string>(
                 nhom.ChuaCoViec.Select(s => s.MaSinhVien), StringComparer.Ordinal);
 
-            // DN của các tin liên quan (để kiểm trạng thái hợp tác).
-            var maCacBai = request.Assignments.Select(a => a.MaBai).Distinct().ToList();
+            // Khóa dòng các tin liên quan theo thứ tự id TĂNG DẦN trong transaction (FOR UPDATE,
+            // cùng pattern KhoaBaiTuyenDungAsync của UngTuyenService) trước khi revalidate/trừ slot —
+            // hai lần confirm đồng thời lấy khóa theo cùng thứ tự nên không deadlock và không vượt slot.
+            var maCacBai = request.Assignments.Select(a => a.MaBai)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(x => x, StringComparer.Ordinal)
+                .ToList();
             var baiTheoId = new Dictionary<string, BaiTuyenDung>(StringComparer.Ordinal);
             foreach (var maBai in maCacBai)
             {
-                var bai = await _db.BaiTuyenDungs
-                    .Include(b => b.DoanhNghiep)
-                    .FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken);
+                BaiTuyenDung? bai;
+                if (_db.Database.IsRelational())
+                {
+                    bai = await _db.BaiTuyenDungs
+                        .FromSqlInterpolated<BaiTuyenDung>(
+                            $"SELECT * FROM bai_tuyen_dung WHERE ma_bai = {maBai} AND da_xoa = FALSE FOR UPDATE")
+                        .Include(b => b.DoanhNghiep)
+                        .FirstOrDefaultAsync(cancellationToken);
+                }
+                else
+                {
+                    bai = await _db.BaiTuyenDungs
+                        .Include(b => b.DoanhNghiep)
+                        .FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken);
+                }
+
                 if (bai is not null)
                 {
                     baiTheoId[maBai] = bai;
@@ -778,9 +797,11 @@ public class PhanCongService : IPhanCongService
         YeuCauQuyenGhi();
         await LayDotAsync(maDot, cancellationToken);
 
+        // Chỉ phiên CHÍNH chưa có GVHD mới vào diện random (phiên phụ không gán GVHD qua đường này).
         var cacPhien = await _db.PhienOjts.AsNoTracking()
             .Include(p => p.SinhVien).ThenInclude(s => s!.NguoiDung)
             .Where(p => p.MaDot == maDot
+                        && p.LaPhienChinh
                         && p.TrangThai == TrangThaiPhienOjt.DangThucTap
                         && p.MaGiangVien == null)
             .ToListAsync(cancellationToken);
@@ -869,6 +890,8 @@ public class PhanCongService : IPhanCongService
                 string? loi = null;
                 if (phien is null || phien.MaDot != maDot)
                     loi = "Phiên không thuộc đợt này.";
+                else if (!phien.LaPhienChinh)
+                    loi = "Chỉ gán GVHD cho phiên chính.";
                 else if (phien.TrangThai != TrangThaiPhienOjt.DangThucTap)
                     loi = "Phiên không còn ở trạng thái đang thực tập.";
                 else if (phien.MaGiangVien is not null)

@@ -62,9 +62,9 @@ public class DiemTongKetController : ControllerBase
         return Ok(ApiResponse<DashboardDiemResponse>.Ok(data, null, TraceId));
     }
 
-    /// <summary>Xuất bảng điểm của đợt ra CSV (UTF-8 BOM để mở bằng Excel).</summary>
+    /// <summary>Xuất bảng điểm của đợt ra CSV (UTF-8 BOM để mở bằng Excel) — quyền DuocXemToanBo ở service.</summary>
     [HttpGet("xuat-csv")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -88,9 +88,9 @@ public class DiemTongKetController : ControllerBase
         return Ok(ApiResponse<ThongKeDiemResponse>.Ok(data, null, TraceId));
     }
 
-    /// <summary>Xuất bảng điểm tổng hợp của đợt ra Excel (.xlsx) theo các thành phần điểm động.</summary>
+    /// <summary>Xuất bảng điểm tổng hợp của đợt ra Excel (.xlsx) theo các thành phần điểm động — quyền DuocXemToanBo ở service.</summary>
     [HttpGet("xuat-excel")]
-    [Authorize(Roles = $"{VaiTro.LanhDaoKhoa},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize]
     [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

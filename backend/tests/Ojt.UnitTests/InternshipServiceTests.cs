@@ -882,6 +882,64 @@ public class InternshipServiceTests
     // ===================================================================
 
     [Fact]
+    public async Task P34_LichCaNhan_SuaXoaCuaMinh_Ok_QuaHanMocChung_422_LichNguoiKhac_404()
+    {
+        var c = await ChuanBiAsync();
+        var mocChung = await TaoLichAsync(c, new DateTime(2026, 12, 1, 23, 59, 0, DateTimeKind.Utc));
+        var gv = TaoLichService(c, NguoiDungGiangVien(c));
+
+        var rieng = await gv.TaoCaNhanAsync(new TaoLichCaNhanRequest
+        {
+            MaDot = c.MaDot,
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Báo cáo riêng",
+            HanNop = new DateTime(2026, 11, 30, 23, 59, 0, DateTimeKind.Utc)
+        });
+
+        // Sửa của chính mình OK (trong hạn mốc chung).
+        var daSua = await gv.SuaCaNhanAsync(rieng.MaLich, new SuaLichBaoCaoRequest
+        {
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Báo cáo riêng (sửa)",
+            HanNop = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc),
+            BatBuoc = true
+        });
+        Assert.Equal("Báo cáo riêng (sửa)", daSua.TieuDe);
+
+        // Sửa muộn hơn mốc chung → 422.
+        var loi422 = await Assert.ThrowsAsync<AppException>(() => gv.SuaCaNhanAsync(rieng.MaLich,
+            new SuaLichBaoCaoRequest
+            {
+                Loai = LoaiLichBaoCao.BaoCao,
+                TieuDe = "Muộn",
+                HanNop = new DateTime(2026, 12, 5, 0, 0, 0, DateTimeKind.Utc),
+                BatBuoc = true
+            }));
+        Assert.Equal(422, loi422.StatusCode);
+
+        // GV khác (không có hồ sơ GV trùng) sửa lịch này → 404.
+        var gvKhac = TaoLichService(c, new FakeCurrentUser
+        {
+            MaNguoiDung = Guid.NewGuid().ToString(),
+            VaiTro = VaiTro.GiangVien
+        });
+        var loi404 = await Assert.ThrowsAsync<AppException>(() => gvKhac.SuaCaNhanAsync(rieng.MaLich,
+            new SuaLichBaoCaoRequest
+            {
+                Loai = LoaiLichBaoCao.BaoCao,
+                TieuDe = "Sửa lén",
+                HanNop = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc),
+                BatBuoc = true
+            }));
+        Assert.Equal(404, loi404.StatusCode);
+
+        // Xoá lịch của mình OK; mốc chung vẫn nguyên.
+        await gv.XoaCaNhanAsync(rieng.MaLich);
+        Assert.DoesNotContain(await c.Db.LichBaoCaos.AsNoTracking().ToListAsync(), l => l.Id == rieng.MaLich);
+        Assert.Contains(await c.Db.LichBaoCaos.AsNoTracking().ToListAsync(), l => l.Id == mocChung.MaLich);
+    }
+
+    [Fact]
     public async Task P34_GiaoVuTaoMocChung_Tra403()
     {
         var c = await ChuanBiAsync();

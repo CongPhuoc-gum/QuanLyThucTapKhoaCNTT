@@ -5,9 +5,9 @@ using Ojt.Application.Security;
 namespace Ojt.Infrastructure.Security;
 
 /// <summary>
-/// Bộ đếm sai mật khẩu lưu trong bộ nhớ tiến trình (MVP, chưa có Redis).
+/// Bộ đếm sai mật khẩu lưu trong bộ nhớ tiến trình — chỉ là FALLBACK khi Redis tắt/không cấu hình
+/// (RedisLoginAttemptTracker là đường chính khi hạ tầng bật Redis).
 /// Cửa sổ 15 phút; đủ 5 lần sai => khóa tạm 15 phút; 10 lần => tầng AuthService khóa tài khoản.
-/// TODO: thay bằng Redis khi hạ tầng có Redis (docker-compose).
 /// </summary>
 public class InMemoryLoginAttemptTracker : ILoginAttemptTracker
 {
