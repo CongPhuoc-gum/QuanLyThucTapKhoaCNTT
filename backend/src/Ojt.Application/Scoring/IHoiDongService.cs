@@ -7,6 +7,9 @@ public interface IHoiDongService
 {
     Task<List<HoiDongResponse>> DanhSachAsync(string? maDot, CancellationToken cancellationToken = default);
 
+    /// <summary>Danh sách giảng viên đang hoạt động cho ô chọn thành viên (chỉ Trưởng bộ môn/Admin).</summary>
+    Task<List<GiangVienChonResponse>> DanhSachGiangVienChonAsync(CancellationToken cancellationToken = default);
+
     Task<HoiDongResponse> TaoAsync(TaoHoiDongRequest request, CancellationToken cancellationToken = default);
 
     Task<HoiDongResponse> SuaAsync(string maHoiDong, SuaHoiDongRequest request, CancellationToken cancellationToken = default);

@@ -37,6 +37,16 @@ public class SuaHoiDongRequest
     public List<string> MaCacGiangVien { get; set; } = new();
 }
 
+/// <summary>Một giảng viên trong ô chọn thành viên hội đồng (chỉ tài khoản đang hoạt động).</summary>
+public class GiangVienChonResponse
+{
+    /// <summary>Mã hồ sơ giảng viên (FK giang_vien) — đúng loại mã maCacGiangVien của POST /hoi-dong.</summary>
+    public string MaGiangVien { get; set; } = string.Empty;
+    public string MaNguoiDung { get; set; } = string.Empty;
+    public string HoTen { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+}
+
 /// <summary>Gán danh sách sinh viên vào hội đồng.</summary>
 public class GanSinhVienHoiDongRequest
 {

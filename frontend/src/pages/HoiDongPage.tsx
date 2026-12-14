@@ -22,10 +22,9 @@ import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { useNguoiDungTheoVaiTro } from '../lib/lookups'
 import { R, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, HoiDong, HoiDongSinhVien, PhanCongSinhVienItem } from '../types/models'
+import type { DotOjt, GiangVienChonItem, HoiDong, HoiDongSinhVien, PhanCongSinhVienItem } from '../types/models'
 
 interface HoiDongFormValues {
   tenHoiDong: string
@@ -59,7 +58,11 @@ export function HoiDongPage() {
     () => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items),
     [],
   )
-  const giangViens = useNguoiDungTheoVaiTro('GiangVien')
+  // Ô chọn GV dùng endpoint riêng của hội đồng (TBM/Admin) — /nguoi-dung chỉ mở cho Admin/Giáo vụ.
+  const giangViens = useAsync(async () => {
+    if (!canQuanLy) return [] as GiangVienChonItem[]
+    return http.get<GiangVienChonItem[]>('/hoi-dong/giang-vien')
+  }, [canQuanLy])
 
   const list = useAsync(async () => {
     if (!maDot) return [] as HoiDong[]
@@ -403,12 +406,10 @@ export function HoiDongPage() {
               optionFilterProp="label"
               placeholder="Chọn giảng viên thành viên"
               loading={giangViens.loading}
-              options={(giangViens.data ?? [])
-                .filter((g) => g.hoSo?.maGiangVien)
-                .map((g) => ({
-                  value: g.hoSo!.maGiangVien as string,
-                  label: `${g.hoTen} (${g.hoSo?.maSoGiangVien ?? ''})`,
-                }))}
+              options={(giangViens.data ?? []).map((g) => ({
+                value: g.maGiangVien,
+                label: `${g.hoTen} (${g.email})`,
+              }))}
             />
           </Form.Item>
         </Form>

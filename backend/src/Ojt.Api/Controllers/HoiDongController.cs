@@ -37,6 +37,21 @@ public class HoiDongController : ControllerBase
         return Ok(ApiResponse<List<HoiDongResponse>>.Ok(data, null, TraceId));
     }
 
+    /// <summary>
+    /// Danh sách giảng viên đang hoạt động cho ô chọn thành viên (chỉ Trưởng bộ môn/Admin —
+    /// endpoint riêng vì /nguoi-dung chỉ mở cho Admin/Giáo vụ).
+    /// </summary>
+    [HttpGet("giang-vien")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<List<GiangVienChonResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DanhSachGiangVien(CancellationToken cancellationToken)
+    {
+        var data = await _service.DanhSachGiangVienChonAsync(cancellationToken);
+        return Ok(ApiResponse<List<GiangVienChonResponse>>.Ok(data, null, TraceId));
+    }
+
     /// <summary>Tạo hội đồng (Trưởng bộ môn/Admin tự chọn số thành viên).</summary>
     [HttpPost]
     [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]

@@ -1280,6 +1280,52 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task DanhSachGiangVienChon_TBMVaKiemNhiem_GoiDuoc_GiaoVuVaSv_403()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+
+        // GV đã khóa tài khoản không được đưa vào ô chọn.
+        var gvKhoaUser = new NguoiDung
+        {
+            HoTen = "Giảng viên bị khóa",
+            Email = "gvkhoa@gv.ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            TrangThai = TrangThaiNguoiDung.DaKhoa,
+            PhaiDoiMatKhau = false
+        };
+        c.Db.NguoiDungs.Add(gvKhoaUser);
+        await c.Db.SaveChangesAsync();
+        c.Db.GiangViens.Add(new GiangVien { MaNguoiDung = gvKhoaUser.Id, MaSoGiangVien = "GVKHOA" });
+        await c.Db.SaveChangesAsync();
+
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+        var ds = await TaoHoiDongService(c, tBM).DanhSachGiangVienChonAsync();
+
+        Assert.Contains(ds, g => g.MaGiangVien == c.GiangVien1.Id);
+        Assert.Contains(ds, g => g.MaGiangVien == c.GiangVien2.Id);
+        Assert.DoesNotContain(ds, g => g.Email == "gvkhoa@gv.ute.udn.vn");
+        Assert.DoesNotContain(ds, g => g.Email.Contains("@sv.ute.udn.vn"));
+        // Đúng loại mã FK giang_vien mà maCacGiangVien của POST /hoi-dong đang nhận (đối chiếu hồ sơ thật).
+        Assert.All(ds, g => Assert.Contains(c.Db.GiangViens, gv => gv.Id == g.MaGiangVien && gv.MaNguoiDung == g.MaNguoiDung));
+
+        var kiemNhiem = new FakeCurrentUser
+        {
+            VaiTro = VaiTro.GiangVien,
+            VaiTroPhu = VaiTro.TrungBoMon
+        };
+        var dsKiemNhiem = await TaoHoiDongService(c, kiemNhiem).DanhSachGiangVienChonAsync();
+        Assert.Equal(ds.Count, dsKiemNhiem.Count);
+
+        var exGiaoVu = await Assert.ThrowsAsync<AppException>(() =>
+            TaoHoiDongService(c, QuanLy()).DanhSachGiangVienChonAsync());
+        Assert.Equal(403, exGiaoVu.StatusCode);
+
+        var exSv = await Assert.ThrowsAsync<AppException>(() =>
+            TaoHoiDongService(c, SinhVien1(c)).DanhSachGiangVienChonAsync());
+        Assert.Equal(403, exSv.StatusCode);
+    }
+
+    [Fact]
     public async Task TaoHoiDong_GvKhongTonTaiVaRongVaTrungTen_Tra422()
     {
         await using var c = await BoiCanh.TaoAsync();

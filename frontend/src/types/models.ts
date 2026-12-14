@@ -241,6 +241,13 @@ export interface DoanhNghiepLookup {
   soFeedback: number
 }
 
+export interface GiangVienChonItem {
+  maGiangVien: string
+  maNguoiDung: string
+  hoTen: string
+  email: string
+}
+
 export interface HoiDongThanhVien {
   maGiangVien: string
   maSoGiangVien: string | null

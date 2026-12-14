@@ -144,6 +144,26 @@ public class HoiDongService : IHoiDongService
         return ketQua;
     }
 
+    public async Task<List<GiangVienChonResponse>> DanhSachGiangVienChonAsync(
+        CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenQuanLy();
+
+        var ds = await _db.GiangViens.AsNoTracking()
+            .Include(g => g.NguoiDung)
+            .Where(g => g.NguoiDung.TrangThai == TrangThaiNguoiDung.HoatDong)
+            .OrderBy(g => g.NguoiDung.HoTen)
+            .ToListAsync(cancellationToken);
+
+        return ds.Select(g => new GiangVienChonResponse
+        {
+            MaGiangVien = g.Id,
+            MaNguoiDung = g.MaNguoiDung,
+            HoTen = g.NguoiDung.HoTen,
+            Email = g.NguoiDung.Email
+        }).ToList();
+    }
+
     public async Task<HoiDongResponse> TaoAsync(TaoHoiDongRequest request, CancellationToken cancellationToken = default)
     {
         YeuCauQuyenQuanLy();
