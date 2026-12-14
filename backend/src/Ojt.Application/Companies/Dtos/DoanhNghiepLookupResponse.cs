@@ -15,4 +15,19 @@ public class DoanhNghiepLookupResponse
 
     /// <summary>Số lượt feedback đã nhận.</summary>
     public int SoFeedback { get; set; }
+
+    /// <summary>Số phiên thực tập của DN (không tính bản ghi đã xoá mềm).</summary>
+    public int SoPhienDaNhan { get; set; }
+
+    /// <summary>Số bài tuyển dụng của DN (không tính bản ghi đã xoá mềm).</summary>
+    public int SoBaiTuyenDung { get; set; }
+
+    /// <summary>Tên đợt của hoạt động gần nhất (phiên hoặc bài tuyển dụng mới nhất); null nếu DN chưa có hoạt động.</summary>
+    public string? KyHoatDongGanNhat { get; set; }
+
+    /// <summary>
+    /// Số nhân viên DN đăng nhập được (có nguoi_dung liên kết + mật khẩu hash);
+    /// hồ sơ mentor chưa đăng nhập (chưa có mật khẩu) KHÔNG tính.
+    /// </summary>
+    public int SoTaiKhoanDangNhap { get; set; }
 }

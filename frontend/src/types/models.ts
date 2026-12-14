@@ -239,6 +239,10 @@ export interface DoanhNghiepLookup {
   trangThai: string | null
   diemUyTin: number | null
   soFeedback: number
+  soPhienDaNhan: number
+  soBaiTuyenDung: number
+  kyHoatDongGanNhat: string | null
+  soTaiKhoanDangNhap: number
 }
 
 export interface GiangVienChonItem {

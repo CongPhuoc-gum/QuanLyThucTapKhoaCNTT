@@ -62,11 +62,18 @@ public class DoanhNghiepService : IDoanhNghiepService
             .OrderBy(d => d.TenDoanhNghiep)
             .ToListAsync(cancellationToken);
 
-        // Uy tín DN theo nhóm trên bảng feedback (1 truy vấn gom nhóm, không N+1 theo từng DN).
+        // Thống kê theo DN tính bằng các truy vấn gom nhóm trên bảng liên quan
+        // (1 lượt truy vấn mỗi bảng — không N+1 theo từng DN); bản ghi đã xoá mềm bị query filter loại.
         var uyTinTheoDn = new Dictionary<string, (decimal DiemTrungBinh, int SoLuong)>(StringComparer.Ordinal);
+        var soPhienTheoDn = new Dictionary<string, int>(StringComparer.Ordinal);
+        var soBaiTheoDn = new Dictionary<string, int>(StringComparer.Ordinal);
+        var soTaiKhoanTheoDn = new Dictionary<string, int>(StringComparer.Ordinal);
+        var kyGanNhatTheoDn = new Dictionary<string, string>(StringComparer.Ordinal);
+
         if (danhSach.Count > 0)
         {
             var cacMaDn = danhSach.Select(d => d.Id).ToList();
+
             var cacFeedback = await _db.FeedbackDns.AsNoTracking()
                 .Where(f => cacMaDn.Contains(f.MaDoanhNghiep))
                 .Select(f => new { f.MaDoanhNghiep, f.DiemHaiLong })
@@ -77,6 +84,57 @@ public class DoanhNghiepService : IDoanhNghiepService
                     Math.Round((decimal)nhom.Average(f => f.DiemHaiLong), 2, MidpointRounding.AwayFromZero),
                     nhom.Count());
             }
+
+            // Phiên + bài của DN (chỉ các cột cần cho đếm và kỳ gần nhất).
+            var cacPhien = await _db.PhienOjts.AsNoTracking()
+                .Where(p => cacMaDn.Contains(p.MaDoanhNghiep))
+                .Select(p => new { p.MaDoanhNghiep, p.MaDot, p.NgayTao })
+                .ToListAsync(cancellationToken);
+            var cacBai = await _db.BaiTuyenDungs.AsNoTracking()
+                .Where(b => cacMaDn.Contains(b.MaDoanhNghiep))
+                .Select(b => new { b.MaDoanhNghiep, b.MaDot, b.NgayTao })
+                .ToListAsync(cancellationToken);
+
+            foreach (var nhom in cacPhien.GroupBy(p => p.MaDoanhNghiep))
+                soPhienTheoDn[nhom.Key] = nhom.Count();
+            foreach (var nhom in cacBai.GroupBy(b => b.MaDoanhNghiep))
+                soBaiTheoDn[nhom.Key] = nhom.Count();
+
+            // Kỳ gần nhất: xét cả phiên và bài, chọn bản ghi có NgayTao lớn nhất theo DN rồi lấy TenDot tương ứng.
+            var hoatDongGanNhatTheoDn = cacPhien
+                .Select(p => (p.MaDoanhNghiep, p.MaDot, p.NgayTao))
+                .Concat(cacBai.Select(b => (b.MaDoanhNghiep, b.MaDot, b.NgayTao)))
+                .GroupBy(x => x.MaDoanhNghiep)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderByDescending(x => x.NgayTao).First().MaDot,
+                    StringComparer.Ordinal);
+
+            if (hoatDongGanNhatTheoDn.Count > 0)
+            {
+                var cacMaDotGanNhat = hoatDongGanNhatTheoDn.Values.Distinct().ToList();
+                var tenDotTheoMa = await _db.DotOjts.AsNoTracking()
+                    .Where(d => cacMaDotGanNhat.Contains(d.Id))
+                    .Select(d => new { d.Id, d.TenDot })
+                    .ToDictionaryAsync(d => d.Id, d => d.TenDot, StringComparer.Ordinal);
+                foreach (var (maDn, maDot) in hoatDongGanNhatTheoDn)
+                {
+                    if (tenDotTheoMa.TryGetValue(maDot, out var tenDot))
+                        kyGanNhatTheoDn[maDn] = tenDot;
+                }
+            }
+
+            // Tài khoản đăng nhập được: nhân viên DN có nguoi_dung liên kết VÀ có mật khẩu hash
+            // (hồ sơ mentor chưa đăng nhập — hash NULL theo pattern import phiên — không tính).
+            var cacNhanVien = await _db.NhanVienDns.AsNoTracking()
+                .Where(n => cacMaDn.Contains(n.MaDoanhNghiep)
+                            && n.MaNguoiDung != null
+                            && n.NguoiDung != null
+                            && n.NguoiDung.MatKhauHash != null)
+                .Select(n => n.MaDoanhNghiep)
+                .ToListAsync(cancellationToken);
+            foreach (var nhom in cacNhanVien.GroupBy(maDn => maDn))
+                soTaiKhoanTheoDn[nhom.Key] = nhom.Count();
         }
 
         return danhSach.Select(d =>
@@ -91,7 +149,11 @@ public class DoanhNghiepService : IDoanhNghiepService
                 LoaiDoanhNghiep = d.LoaiDoanhNghiep,
                 TrangThai = d.TrangThai,
                 DiemUyTin = uyTin.SoLuong > 0 ? uyTin.DiemTrungBinh : null,
-                SoFeedback = uyTin.SoLuong
+                SoFeedback = uyTin.SoLuong,
+                SoPhienDaNhan = soPhienTheoDn.GetValueOrDefault(d.Id),
+                SoBaiTuyenDung = soBaiTheoDn.GetValueOrDefault(d.Id),
+                KyHoatDongGanNhat = kyGanNhatTheoDn.GetValueOrDefault(d.Id),
+                SoTaiKhoanDangNhap = soTaiKhoanTheoDn.GetValueOrDefault(d.Id)
             };
         }).ToList();
     }

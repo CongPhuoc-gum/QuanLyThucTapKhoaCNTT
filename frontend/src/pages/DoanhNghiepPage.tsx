@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
-import { TRANG_THAI_DOANH_NGHIEP, VAI_TRO_NOI_BO_OPTIONS } from '../constants/labels'
+import { Link } from 'react-router-dom'
+import { CANH_BAO_TAI_KHOAN, TRANG_THAI_DOANH_NGHIEP, VAI_TRO_NOI_BO_OPTIONS, meta } from '../constants/labels'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_DUYET_TO_TRINH } from '../layout/navigation'
@@ -108,6 +109,36 @@ export function DoanhNghiepPage() {
           <Tag color="gold">{record.diemUyTin}/5 ({record.soFeedback} lượt)</Tag>
         ) : (
           <span className="ojt-muted">Chưa có đánh giá</span>
+        ),
+    },
+    {
+      title: 'Hoạt động',
+      key: 'hoatDong',
+      width: 230,
+      render: (_, record) => (
+        <div>
+          <div>
+            {record.soPhienDaNhan ?? 0} phiên · {record.soBaiTuyenDung ?? 0} tin tuyển
+          </div>
+          <div className="ojt-muted">
+            Kỳ gần nhất: {record.kyHoatDongGanNhat ?? '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: 'Tài khoản đăng nhập',
+      key: 'taiKhoan',
+      width: 200,
+      render: (_, record) =>
+        (record.soTaiKhoanDangNhap ?? 0) === 0 ? (
+          <Link to="/de-xuat-doanh-nghiep">
+            <Tag color={meta(CANH_BAO_TAI_KHOAN, 'chuaCoTaiKhoan').color}>
+              {meta(CANH_BAO_TAI_KHOAN, 'chuaCoTaiKhoan').label}
+            </Tag>
+          </Link>
+        ) : (
+          <span>{record.soTaiKhoanDangNhap} tài khoản</span>
         ),
     },
     {

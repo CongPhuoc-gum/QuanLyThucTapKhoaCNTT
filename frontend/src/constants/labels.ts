@@ -210,6 +210,10 @@ export const TRANG_THAI_DON_SV: LabelMap = {
   DaTuChoi: { label: 'Đã từ chối', color: 'red' },
 }
 
+export const CANH_BAO_TAI_KHOAN: LabelMap = {
+  chuaCoTaiKhoan: { label: 'Chưa có tài khoản đăng nhập', color: 'orange' },
+}
+
 // ---------------------------------------------------------------------------
 // Đề xuất & trạng thái doanh nghiệp (Đợt 1)
 // ---------------------------------------------------------------------------
