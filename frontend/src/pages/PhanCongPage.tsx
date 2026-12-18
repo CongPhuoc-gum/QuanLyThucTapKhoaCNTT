@@ -502,7 +502,7 @@ export function PhanCongPage() {
               dataSource={preview.assignments}
               locale={{ emptyText: 'Không có phân công nào trong bản xem trước' }}
               columns={[
-                { title: 'Sinh viên', key: 'sv', render: (_, r) => `${r.hoTen} (${r.maSinhVien})` },
+                { title: 'Sinh viên', key: 'sv', render: (_, r) => (r.maSoSinhVien ? `${r.hoTen} (${r.maSoSinhVien})` : r.hoTen) },
                 { title: 'Vị trí', dataIndex: 'tenViTri' },
                 { title: 'Doanh nghiệp', dataIndex: 'tenDn' },
               ]}

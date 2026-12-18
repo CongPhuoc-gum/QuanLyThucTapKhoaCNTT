@@ -278,6 +278,7 @@ public class PhanCongService : IPhanCongService
             assignments.Add(new RandomAssignmentItem
             {
                 MaSinhVien = dsSv[i].MaSinhVien,
+                MaSoSinhVien = dsSv[i].MaSoSinhVien,
                 HoTen = dsSv[i].HoTen,
                 MaBai = slots[i].Id,
                 TenViTri = slots[i].TenViTri,

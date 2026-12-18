@@ -456,6 +456,7 @@ export interface TinRandomList {
 
 export interface RandomAssignment {
   maSinhVien: string
+  maSoSinhVien?: string | null
   hoTen: string
   maBai: string
   tenViTri: string

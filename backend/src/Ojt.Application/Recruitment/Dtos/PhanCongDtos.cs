@@ -51,6 +51,7 @@ public class RandomPreviewRequest
 public class RandomAssignmentItem
 {
     public string MaSinhVien { get; set; } = string.Empty;
+    public string? MaSoSinhVien { get; set; }
     public string HoTen { get; set; } = string.Empty;
     public string MaBai { get; set; } = string.Empty;
     public string TenViTri { get; set; } = string.Empty;
