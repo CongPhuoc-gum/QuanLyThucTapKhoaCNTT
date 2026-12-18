@@ -47,7 +47,7 @@ import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
 import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, ImportQldtKetQua, ThanhPhanDiem } from '../types/models'
+import type { DotOjt, HocPhan, ImportQldtKetQua, ThanhPhanDiem } from '../types/models'
 
 interface ThanhPhanRow {
   tenThanhPhan: string
@@ -108,6 +108,7 @@ export function DotOjtPage() {
   const [saving, setSaving] = useState(false)
   const [buoc, setBuoc] = useState(0)
   const [tomTat, setTomTat] = useState<DotFormValues | null>(null)
+  const [tomTatHocPhan, setTomTatHocPhan] = useState<HocPhan | null>(null)
   const [statusTarget, setStatusTarget] = useState<DotOjt | null>(null)
   const [statusValue, setStatusValue] = useState<string | undefined>(undefined)
   const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
@@ -139,6 +140,7 @@ export function DotOjtPage() {
     setEditing(null)
     setBuoc(0)
     setTomTat(null)
+    setTomTatHocPhan(null)
     setThanhPhan(THANH_PHAN_MAC_DINH)
     form.resetFields()
     form.setFieldsValue({
@@ -154,6 +156,7 @@ export function DotOjtPage() {
     setEditing(record)
     setBuoc(0)
     setTomTat(null)
+    setTomTatHocPhan(null)
     form.setFieldsValue({
       tenDot: record.tenDot,
       hocKy: record.hocKy,
@@ -504,6 +507,7 @@ export function DotOjtPage() {
     }
     try {
       await form.validateFields(cacTruongTheoBuoc[buoc] ?? [])
+      if (buoc === 0) setTomTatHocPhan(hocPhanDaChon)
       if (buoc === 1) setTomTat(form.getFieldsValue(true) as DotFormValues)
       setBuoc(buoc + 1)
     } catch {
@@ -794,8 +798,8 @@ export function DotOjtPage() {
                 {
                   key: 'hocPhan',
                   label: 'Học phần liên kết',
-                  children: hocPhanDaChon
-                    ? `${hocPhanDaChon.tenHocPhan} (${meta(LOAI_HOC_PHAN, hocPhanDaChon.loaiMon).label})`
+                  children: hocPhanDaChon ?? tomTatHocPhan
+                    ? `${(hocPhanDaChon ?? tomTatHocPhan)!.tenHocPhan} (${meta(LOAI_HOC_PHAN, (hocPhanDaChon ?? tomTatHocPhan)!.loaiMon).label})`
                     : 'Không chọn',
                 },
                 {
@@ -804,6 +808,12 @@ export function DotOjtPage() {
                   children:
                     (tomTat.tenDot ?? '').trim() ||
                     tenDotTuSinh ||
+                    (tomTatHocPhan
+                      ? [tomTatHocPhan.tenHocPhan, tomTatHocPhan.khoaApDung, tomTat.hocKy, tomTat.namHoc]
+                          .filter((p) => p && String(p).trim())
+                          .join(' ')
+                          .slice(0, 100)
+                      : '') ||
                     `Đợt ${tomTat.hocKy ?? ''} ${tomTat.namHoc ?? ''}`.trim(),
                 },
                 { key: 'hocKy', label: 'Học kỳ / Năm học', children: `${tomTat.hocKy ?? '—'} · ${tomTat.namHoc ?? '—'}` },
