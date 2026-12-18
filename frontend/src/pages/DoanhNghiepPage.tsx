@@ -10,7 +10,15 @@ import { CANH_BAO_TAI_KHOAN, KENH_GUI_THU, MAU_THU_DN, TRANG_THAI_DOANH_NGHIEP, 
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_DUYET_TO_TRINH, R_GUI_THU } from '../layout/navigation'
-import type { DoanhNghiepLookup, GuiThuKetQua, LichSuThuDn, MauThuTheoDoanhNghiep } from '../types/models'
+import type { PagedResult } from '../types/api'
+import type {
+  DoanhNghiepLookup,
+  DotOjt,
+  GuiThuKetQua,
+  LichSuThuDn,
+  MauThuTheoDoanhNghiep,
+  ThongKeDnTheoDotItem,
+} from '../types/models'
 import { formatDateTime } from '../lib/format'
 
 interface ThemNhanVienFormValues {
@@ -31,6 +39,20 @@ export function DoanhNghiepPage() {
 
   const [tuKhoa, setTuKhoa] = useState('')
   const [saving, setSaving] = useState(false)
+  const canXemThongKe = hasRole(R.GiaoVu, R.Admin, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa)
+  const [maDotThongKe, setMaDotThongKe] = useState<string | undefined>(undefined)
+  const dotsThongKe = useAsync(async () => {
+    if (!canXemThongKe) return [] as DotOjt[]
+    const trang = await http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 })
+    return trang.items
+  }, [canXemThongKe])
+  const thongKeDot = useAsync(async () => {
+    if (!canXemThongKe || !maDotThongKe) return null
+    return http.get<{ tenDot: string; tongSoBaiTuyenDung: number; tongSoPhienThucTap: number; doanhNghieps: ThongKeDnTheoDotItem[] }>(
+      '/doanh-nghiep/thong-ke',
+      { maDot: maDotThongKe },
+    )
+  }, [canXemThongKe, maDotThongKe])
   const [themNvTarget, setThemNvTarget] = useState<DoanhNghiepLookup | null>(null)
   const [form] = Form.useForm<ThemNhanVienFormValues>()
   const [ketQuaThem, setKetQuaThem] = useState<string | null>(null)
@@ -345,6 +367,60 @@ export function DoanhNghiepPage() {
           />
         </Space>
       </Card>
+
+      {canXemThongKe ? (
+        <Card title="Thống kê doanh nghiệp theo đợt" style={{ marginTop: 16 }}>
+          <Row gutter={12} style={{ marginBottom: 12 }}>
+            <Col xs={24} sm={12} md={10}>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Chọn đợt để xem thống kê"
+                style={{ width: '100%' }}
+                value={maDotThongKe}
+                onChange={setMaDotThongKe}
+                loading={dotsThongKe.loading}
+                options={(dotsThongKe.data ?? []).map((d) => ({ value: d.maDot, label: d.tenDot }))}
+              />
+            </Col>
+            {thongKeDot.data ? (
+              <Col xs={24} sm={12} md={14}>
+                <span className="ojt-muted">
+                  {thongKeDot.data.tenDot}: {thongKeDot.data.tongSoBaiTuyenDung} bài tuyển dụng ·{' '}
+                  {thongKeDot.data.tongSoPhienThucTap} phiên thực tập
+                </span>
+              </Col>
+            ) : null}
+          </Row>
+          {thongKeDot.error ? (
+            <Alert type="error" showIcon message={thongKeDot.error} />
+          ) : (
+            <Table<ThongKeDnTheoDotItem>
+              rowKey="maDoanhNghiep"
+              size="small"
+              pagination={{ pageSize: 20, showSizeChanger: true }}
+              scroll={{ x: 'max-content' }}
+              loading={thongKeDot.loading}
+              dataSource={thongKeDot.data?.doanhNghieps ?? []}
+              locale={{ emptyText: maDotThongKe ? 'Đợt này chưa có hoạt động doanh nghiệp nào' : 'Chọn một đợt để xem thống kê' }}
+              columns={[
+                { title: 'Doanh nghiệp', dataIndex: 'tenDoanhNghiep' },
+                { title: 'Bài tuyển dụng', dataIndex: 'soBaiTuyenDung', width: 140 },
+                { title: 'Hồ sơ ứng tuyển', dataIndex: 'soHoSoUngTuyen', width: 150 },
+                { title: 'Phiên thực tập', dataIndex: 'soPhienThucTap', width: 130 },
+                {
+                  title: 'Điểm DN trung bình (100)',
+                  dataIndex: 'diemTrungBinhDn',
+                  width: 200,
+                  render: (v: number | null) => (v === null || v === undefined ? '—' : <Tag color="green">{v}</Tag>),
+                },
+                { title: 'Phiếu DN đã chấm', dataIndex: 'soPhieuDnDaCham', width: 160 },
+              ]}
+            />
+          )}
+        </Card>
+      ) : null}
 
       <Modal
         title={`Thêm nhân viên — ${themNvTarget?.tenDoanhNghiep ?? ''}`}

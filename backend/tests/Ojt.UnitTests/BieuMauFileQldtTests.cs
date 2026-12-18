@@ -353,6 +353,155 @@ public class BieuMauFileQldtTests
         var loiTai = await Assert.ThrowsAsync<AppException>(() => svcKhac.LayFileAsync(baiNop.Id));
         Assert.Equal(404, loiTai.StatusCode);
     }
+    [Fact]
+    public async Task NhacHanNopDiem_Nhac7NgayVaChongTrung()
+    {
+        var db = TestSupport.TaoDb();
+        var gvUser = await TestSupport.ThemNguoiDungAsync(db, "gv-han@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var gv = new GiangVien { MaNguoiDung = gvUser.Id, MaSoGiangVien = "GV-HAN" };
+        db.GiangViens.Add(gv);
+        var dot = new DotOjt
+        {
+            TenDot = "Đợt hạn điểm",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 4),
+            NgayKetThuc = new DateOnly(2027, 5, 31),
+            HanNopDiem = DateTime.UtcNow.AddDays(6)
+        };
+        db.DotOjts.Add(dot);
+        db.PhienOjts.Add(new PhienOjt
+        {
+            MaDot = dot.Id,
+            MaSinhVien = "sv-1",
+            MaDoanhNghiep = "dn-1",
+            MaGiangVien = gv.Id,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        });
+        await db.SaveChangesAsync();
+
+        var notifier = new ThongBaoNotifier(db, new FakeEmailSender(), NullLogger<ThongBaoNotifier>.Instance);
+        var job = new NhacHanNopService(db, notifier, NullLogger<NhacHanNopService>.Instance);
+
+        var lan1 = await job.ChayAsync();
+        Assert.Equal(1, lan1.SoDotSapHetHanNopDiem);
+        Assert.Equal(1, lan1.SoThongBaoHanDiemDaGui);
+
+        var lan2 = await job.ChayAsync();
+        Assert.Equal(0, lan2.SoThongBaoHanDiemDaGui);
+    }
+
+    [Fact]
+    public async Task NhacNhatKyQuaHan_VaDigest_MoiNgayMotLan()
+    {
+        var db = TestSupport.TaoDb();
+        var gvUser = await TestSupport.ThemNguoiDungAsync(db, "gv-digest@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var mentorUser = await TestSupport.ThemNguoiDungAsync(db, "mentor-digest@gmail.com", vaiTro: VaiTro.NhanVienDN);
+        var gv = new GiangVien { MaNguoiDung = gvUser.Id, MaSoGiangVien = "GV-DIG" };
+        var mentor = new NhanVienDn { MaNguoiDung = mentorUser.Id, MaDoanhNghiep = "dn-1", VaiTroNoiBo = VaiTroNoiBo.Mentor };
+        db.GiangViens.Add(gv);
+        db.NhanVienDns.Add(mentor);
+        var phien = new PhienOjt
+        {
+            MaDot = "dot-1",
+            MaSinhVien = "sv-1",
+            MaDoanhNghiep = "dn-1",
+            MaGiangVien = gv.Id,
+            MaNhanVien = mentor.Id,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        };
+        db.PhienOjts.Add(phien);
+        db.NhatKyTuans.Add(new NhatKyTuan
+        {
+            MaPhien = phien.Id,
+            Tuan = 2,
+            NgayNop = DateTime.UtcNow.AddDays(-4),
+            TrangThaiDuyet = TrangThaiDuyetNhatKy.ChoDuyet
+        });
+        await db.SaveChangesAsync();
+
+        var notifier = new ThongBaoNotifier(db, new FakeEmailSender(), NullLogger<ThongBaoNotifier>.Instance);
+        var job = new NhacHanNopService(db, notifier, NullLogger<NhacHanNopService>.Instance);
+
+        var lan1 = await job.ChayAsync();
+        Assert.Equal(1, lan1.SoMentorDuocNhacNhatKy);
+        Assert.True(lan1.SoDigestDaGui >= 1);
+
+        var lan2 = await job.ChayAsync();
+        Assert.Equal(0, lan2.SoMentorDuocNhacNhatKy);
+        Assert.Equal(0, lan2.SoDigestDaGui);
+    }
+
+    [Fact]
+    public async Task ThongKeDnTheoDot_DemDungVaChanSinhVien()
+    {
+        var db = TestSupport.TaoDb();
+        var dot = await ThemDotAsync(db);
+        var dn = new DoanhNghiep { TenDoanhNghiep = "Công ty Test", MaSoThue = "0399999997", TrangThai = TrangThaiDoanhNghiep.DangHopTac };
+        db.DoanhNghieps.Add(dn);
+        var bai = new BaiTuyenDung
+        {
+            MaDot = dot.Id,
+            MaDoanhNghiep = dn.Id,
+            TenViTri = "Dev test",
+            SoLuong = 5,
+            SoLuongConLai = 5,
+            TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.DaDuyet,
+            TrangThaiTuyen = TrangThaiTuyen.DangTuyen
+        };
+        db.BaiTuyenDungs.Add(bai);
+        db.HoSoUngTuyens.Add(new HoSoUngTuyen { MaSinhVien = "sv-1", MaBai = bai.Id });
+        db.HoSoUngTuyens.Add(new HoSoUngTuyen { MaSinhVien = "sv-2", MaBai = bai.Id });
+        var phien = new PhienOjt
+        {
+            MaDot = dot.Id,
+            MaSinhVien = "sv-1",
+            MaDoanhNghiep = dn.Id,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        };
+        db.PhienOjts.Add(phien);
+        db.DanhGiaThucTaps.Add(new DanhGiaThucTap
+        {
+            MaPhien = phien.Id,
+            MaBoRubric = "rb-1",
+            MaNhanVienCham = "nv-1",
+            DiemTong = 80m,
+            TrangThai = TrangThaiDanhGia.DaCham
+        });
+        await db.SaveChangesAsync();
+
+        var svc = new Ojt.Infrastructure.Companies.DoanhNghiepService(db, GiaoVu(), new FakeAuditLogger(),
+            new FakeEmailSender(), new FakeThongBaoNotifier(), TestSupport.TaoConfig());
+        var ketQua = await svc.ThongKeTheoDotAsync(dot.Id);
+        var dongDn = Assert.Single(ketQua.DoanhNghieps.Where(x => x.MaDoanhNghiep == dn.Id));
+        Assert.Equal(1, dongDn.SoBaiTuyenDung);
+        Assert.Equal(2, dongDn.SoHoSoUngTuyen);
+        Assert.Equal(1, dongDn.SoPhienThucTap);
+        Assert.Equal(80m, dongDn.DiemTrungBinhDn);
+
+        var svcSv = new Ojt.Infrastructure.Companies.DoanhNghiepService(db, new FakeCurrentUser { VaiTro = VaiTro.SinhVien },
+            new FakeAuditLogger(), new FakeEmailSender(), new FakeThongBaoNotifier(), TestSupport.TaoConfig());
+        var loi = await Assert.ThrowsAsync<AppException>(() => svcSv.ThongKeTheoDotAsync(dot.Id));
+        Assert.Equal(403, loi.StatusCode);
+    }
+
+    [Fact]
+    public void TachDongQldt_DocDuocBangDanhMuc()
+    {
+        var html = """
+            <table id="tableLHP">
+            <tr><th>STT</th><th>Mã HP</th><th>Tên LHP</th><th>Tên Học Phần</th><th>Số TC</th><th>Ngày hiệu lực</th></tr>
+            <tr><td>1</td><td>5505333</td><td>226HKDNCNTT01</td><td>Học kỳ doanh nghiệp CNTT</td><td>3.0</td><td>04/01/2027</td></tr>
+            <tr><td>2</td><td>KD5505327</td><td>226TTTNCNTT01</td><td>Thực tập tốt nghiệp CNTT</td><td>3</td><td>04/01/2027</td></tr>
+            </table>
+            """;
+        var cacDong = DangKyMonService.TachDongQldt(html);
+        Assert.Equal(2, cacDong.Count);
+        Assert.Equal("5505333", cacDong[0].MaQldtRaw);
+        Assert.Equal(new DateOnly(2027, 1, 4), cacDong[0].NgayHieuLuc);
+        Assert.Equal(3, cacDong[0].SoTinChi);
+        Assert.Equal("KD5505327", cacDong[1].MaQldtRaw);
+    }
 }
 
 internal static class BieuMauTestExt

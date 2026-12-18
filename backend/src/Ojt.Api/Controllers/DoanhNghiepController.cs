@@ -34,6 +34,19 @@ public class DoanhNghiepController : ControllerBase
         return Ok(ApiResponse<List<DoanhNghiepLookupResponse>>.Ok(data, null, TraceId));
     }
 
+    /// <summary>Thống kê hoạt động của từng doanh nghiệp trong một đợt (giáo vụ/lãnh đạo/trưởng bộ môn).</summary>
+    [HttpGet("thong-ke")]
+    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa}")]
+    [ProducesResponseType(typeof(ApiResponse<ThongKeDnTheoDotResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ThongKeTheoDot([FromQuery] string maDot, CancellationToken cancellationToken)
+    {
+        var data = await _service.ThongKeTheoDotAsync(maDot, cancellationToken);
+        return Ok(ApiResponse<ThongKeDnTheoDotResponse>.Ok(data, null, TraceId));
+    }
+
     /// <summary>
     /// Trưởng bộ môn/Trưởng khoa/Admin ngừng hợp tác với doanh nghiệp (chặn 409 khi còn phiên đang thực tập;
     /// khóa đăng nhập toàn bộ nhân viên DN, dữ liệu cũ giữ nguyên).

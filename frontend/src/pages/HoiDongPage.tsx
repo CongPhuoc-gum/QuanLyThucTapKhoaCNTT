@@ -72,6 +72,9 @@ export function HoiDongPage() {
   const [cacSinhVienDaChon, setCacSinhVienDaChon] = useState<string[]>([])
 
   const [nhapTarget, setNhapTarget] = useState<HoiDongSinhVien | null>(null)
+  const [luoiOpen, setLuoiOpen] = useState(false)
+  const [luoiDiem, setLuoiDiem] = useState<Record<string, number | undefined>>({})
+  const [luoiDangLuu, setLuoiDangLuu] = useState(false)
   const [nhapForm] = Form.useForm<{ diem: number; ghiChu?: string }>()
 
   // Wizard "Chia hội đồng"
@@ -408,6 +411,34 @@ export function HoiDongPage() {
     }
   }
 
+  const luuNhieuDiemLuoi = async () => {
+    if (!daChon) return
+    const cacDong = daChon.danhSachSinhVien.filter((sv) => sv.maDiem && luoiDiem[sv.maDiem] !== undefined)
+    if (cacDong.length === 0) {
+      message.warning('Chưa nhập điểm nào trong lưới.')
+      return
+    }
+    setLuoiDangLuu(true)
+    let thanhCong = 0
+    const loi: string[] = []
+    for (const dong of cacDong) {
+      try {
+        await http.put(`/diem-tong-ket/${dong.maDiem}/diem-hoi-dong`, { diem: luoiDiem[dong.maDiem!], ghiChu: null })
+        thanhCong++
+      } catch (err) {
+        loi.push(`${dong.hoTen ?? dong.maSinhVien}: ${toApiError(err).message}`)
+      }
+    }
+    setLuoiDangLuu(false)
+    if (thanhCong > 0) message.success(`Đã lưu điểm hội đồng cho ${thanhCong} sinh viên.`)
+    if (loi.length > 0) message.warning(`Có ${loi.length} dòng lưu thất bại — kiểm tra lại các dòng còn báo lỗi.`)
+    if (thanhCong > 0) {
+      setLuoiOpen(false)
+      setLuoiDiem({})
+      await reloadVaChonLai()
+    }
+  }
+
   const cotSinhVien: TableColumnsType<HoiDongSinhVien> = [
     {
       title: 'Sinh viên',
@@ -637,18 +668,31 @@ export function HoiDongPage() {
           title={`Chi tiết — ${daChon.tenHoiDong}`}
           style={{ marginTop: 16 }}
           extra={
-            canQuanLy ? (
-              <Button
-                size="small"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setCacSinhVienDaChon([])
-                  setGanOpen(true)
-                }}
-              >
-                Gán sinh viên
-              </Button>
-            ) : undefined
+            <Space wrap>
+              {laGiangVien && daChon.danhSachSinhVien.some((sv) => sv.maDiem) ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setLuoiDiem({})
+                    setLuoiOpen(true)
+                  }}
+                >
+                  Nhập điểm dạng lưới
+                </Button>
+              ) : null}
+              {canQuanLy ? (
+                <Button
+                  size="small"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setCacSinhVienDaChon([])
+                    setGanOpen(true)
+                  }}
+                >
+                  Gán sinh viên
+                </Button>
+              ) : null}
+            </Space>
           }
         >
           <Table<HoiDongSinhVien>
@@ -1005,6 +1049,79 @@ export function HoiDongPage() {
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={`Nhập điểm hội đồng dạng lưới — ${daChon?.tenHoiDong ?? ''}`}
+        open={luoiOpen}
+        width="min(860px, calc(100vw - 32px))"
+        onCancel={() => setLuoiOpen(false)}
+        destroyOnHidden
+        footer={
+          <Space>
+            <Button onClick={() => setLuoiOpen(false)}>Đóng</Button>
+            <Button type="primary" loading={luoiDangLuu} onClick={() => void luuNhieuDiemLuoi()}>
+              Lưu tất cả điểm đã nhập
+            </Button>
+          </Space>
+        }
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Nhập điểm của bạn cho từng sinh viên (thang 0–10) rồi bấm Lưu tất cả. Điểm vẫn blind: bạn chỉ thấy trạng thái của mình, điểm trung bình chỉ hiện khi đủ thành viên nhập."
+        />
+        <Table<HoiDongSinhVien>
+          size="small"
+          rowKey="maSinhVien"
+          pagination={false}
+          scroll={{ x: 'max-content', y: 420 }}
+          dataSource={(daChon?.danhSachSinhVien ?? []).filter((sv) => sv.maDiem)}
+          locale={{ emptyText: 'Hội đồng chưa có sinh viên nào có bản ghi điểm' }}
+          columns={[
+            {
+              title: 'Sinh viên',
+              key: 'sv',
+              render: (_, r) => (
+                <div>
+                  <div style={{ fontWeight: 600 }}>{r.hoTen ?? r.maSinhVien}</div>
+                  <div className="ojt-muted">{r.maSoSinhVien ?? '—'}</div>
+                </div>
+              ),
+            },
+            {
+              title: 'Của tôi',
+              dataIndex: 'daNhapCuaToi',
+              width: 120,
+              render: (v: boolean | null) =>
+                v ? <Tag color="blue">Đã nhập</Tag> : <Tag>Chưa nhập</Tag>,
+            },
+            {
+              title: 'Điểm của tôi (0–10)',
+              key: 'diem',
+              width: 180,
+              render: (_, r) => (
+                <InputNumber
+                  min={0}
+                  max={10}
+                  step={0.25}
+                  style={{ width: 140 }}
+                  value={r.maDiem ? luoiDiem[r.maDiem] : undefined}
+                  onChange={(v) =>
+                    setLuoiDiem((prev) => ({ ...prev, [r.maDiem!]: v === null ? undefined : (v as number) }))
+                  }
+                />
+              ),
+            },
+            {
+              title: 'TB hội đồng (100)',
+              dataIndex: 'diemTrungBinh100',
+              width: 170,
+              render: (v: number | null) => (v === null || v === undefined ? '—' : <Tag color="green">{v}</Tag>),
+            },
+          ]}
+        />
       </Modal>
     </div>
   )

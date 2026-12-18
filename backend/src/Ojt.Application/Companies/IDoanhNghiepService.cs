@@ -13,6 +13,9 @@ public interface IDoanhNghiepService
     /// <summary>Ngừng hợp tác: chặn khi còn phiên đang thực tập; khóa toàn bộ tài khoản nhân viên DN.</summary>
     Task NgungHopTacAsync(string maDoanhNghiep, CancellationToken cancellationToken = default);
 
+    /// <summary>Thống kê hoạt động của từng doanh nghiệp trong một đợt (bài/hồ sơ/phiên/điểm DN trung bình).</summary>
+    Task<ThongKeDnTheoDotResponse> ThongKeTheoDotAsync(string maDot, CancellationToken cancellationToken = default);
+
     /// <summary>HR/CaHai của đúng DN tự thêm nhân viên DN mới (gửi 1 mail tài khoản).</summary>
     Task<ThemNhanVienDnResponse> ThemNhanVienAsync(
         string maDoanhNghiep,

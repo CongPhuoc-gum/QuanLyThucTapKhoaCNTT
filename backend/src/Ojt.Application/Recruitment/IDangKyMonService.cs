@@ -21,4 +21,7 @@ public interface IDangKyMonService
 
     /// <summary>Import danh mục lớp học phần từ QLDT: cập nhật ngày hiệu lực/tên/tín chỉ theo mã QLDT.</summary>
     Task<ImportQldtResponse> ImportQldtAsync(ImportQldtRequest request, CancellationToken cancellationToken = default);
+
+    /// <summary>Xem trước đồng bộ trực tiếp trang QLDT (chưa ghi dữ liệu).</summary>
+    Task<DongBoQldtPreviewResponse> XemTruocDongBoQldtAsync(CancellationToken cancellationToken = default);
 }

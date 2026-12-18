@@ -47,7 +47,14 @@ import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
 import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, HocPhan, ImportQldtKetQua, ThanhPhanDiem } from '../types/models'
+import type {
+  DongBoQldtPreview,
+  DongXemTruocQldt,
+  DotOjt,
+  HocPhan,
+  ImportQldtKetQua,
+  ThanhPhanDiem,
+} from '../types/models'
 
 interface ThanhPhanRow {
   tenThanhPhan: string
@@ -130,6 +137,8 @@ export function DotOjtPage() {
   const [tepQldt, setTepQldt] = useState<{ ten: string; ketQua: KetQuaDocQldt } | null>(null)
   const [qldtDangDoc, setQldtDangDoc] = useState(false)
   const [ketQuaQldt, setKetQuaQldt] = useState<ImportQldtKetQua | null>(null)
+  const [previewQldt, setPreviewQldt] = useState<DongBoQldtPreview | null>(null)
+  const [dangDongBoQldt, setDangDongBoQldt] = useState(false)
 
   // Lấy lại bản ghi mới nhất từ danh sách để số lượng đăng ký cập nhật sau khi import.
   const dangKyDot = dangKyTarget
@@ -342,6 +351,83 @@ export function DotOjtPage() {
     }
   }
 
+  const xemTruocDongBoQldt = async () => {
+    setDangDongBoQldt(true)
+    try {
+      const data = await http.post<DongBoQldtPreview>('/hoc-phan/dong-bo-qltd/xem-truoc')
+      setPreviewQldt(data)
+      setKetQuaQldt(null)
+      message.info(
+        `QLDT có ${data.tongDongQLDT} dòng; khớp danh mục ${data.soDongKhopDanhMuc} dòng, trong đó ${data.danhSach.filter((d) => d.seThayDoi).length} dòng sẽ thay đổi.`,
+      )
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setDangDongBoQldt(false)
+    }
+  }
+
+  const apDungDongBoQldt = async () => {
+    if (!previewQldt) return
+    const cacDongGui = previewQldt.danhSach
+      .filter((d) => d.seThayDoi)
+      .map((d, i) => ({
+        dong: i + 1,
+        maQldt: d.maQldt,
+        tenHocPhan: d.tenHocPhanQLDT,
+        soTinChi: d.soTinChiQLDT,
+        ngayHieuLuc: d.ngayHieuLucQLDT,
+      }))
+    if (cacDongGui.length === 0) {
+      message.info('Không có dòng nào thay đổi so với danh mục hiện tại.')
+      return
+    }
+    setDangDongBoQldt(true)
+    try {
+      const data = await http.post<ImportQldtKetQua>('/hoc-phan/dong-bo-qltd/ap-dung', { danhSach: cacDongGui })
+      setKetQuaQldt(data)
+      message.success(`Đã đồng bộ QLDT: cập nhật ${data.daCapNhat} học phần.`)
+      hocPhans.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setDangDongBoQldt(false)
+    }
+  }
+
+  const cotXemTruocQldt: TableColumnsType<DongXemTruocQldt> = [
+    { title: 'Mã QLDT', dataIndex: 'maQldt', width: 110 },
+    {
+      title: 'Tên học phần (QLDT)',
+      dataIndex: 'tenHocPhanQLDT',
+      width: 230,
+      render: (v: string | null) => v ?? '—',
+    },
+    {
+      title: 'Ngày hiệu lực QLDT',
+      dataIndex: 'ngayHieuLucQLDT',
+      width: 150,
+      render: (v: string | null) => (v ? formatDate(v) : '—'),
+    },
+    {
+      title: 'Đang có trong hệ thống',
+      key: 'hienTai',
+      width: 230,
+      render: (_, r) => (
+        <span>
+          {r.tenHocPhanHienTai ?? '—'}
+          {r.ngayHieuLucHienTai ? ` · ${formatDate(r.ngayHieuLucHienTai)}` : ''}
+        </span>
+      ),
+    },
+    {
+      title: 'Thay đổi',
+      dataIndex: 'seThayDoi',
+      width: 110,
+      render: (v: boolean) => (v ? <Tag color="orange">Sẽ cập nhật</Tag> : <Tag>Không đổi</Tag>),
+    },
+  ]
+
   const columnsQldt: TableColumnsType<DongQldtDoc> = [
     { title: 'Dòng', dataIndex: 'dong', width: 60 },
     { title: 'Mã HP (QLDT)', dataIndex: 'maQldt', width: 120 },
@@ -532,6 +618,7 @@ export function DotOjtPage() {
                   setOpenQldt(true)
                   setTepQldt(null)
                   setKetQuaQldt(null)
+                  setPreviewQldt(null)
                 }}
               >
                 Import danh mục QLDT
@@ -955,6 +1042,41 @@ export function DotOjtPage() {
           style={{ marginBottom: 12 }}
           message="File Excel xuất từ trang Danh mục lớp học phần của QLDT (cột Mã HP, Tên Học Phần, Số TC, Ngày hiệu lực). Hệ thống cập nhật ngày hiệu lực theo mã QLDT; học phần chưa có trong danh mục sẽ bị bỏ qua (trừ khi file có cột loại môn HKDN/TTTN ở bước phát triển sau)."
         />
+        <Alert
+          type="success"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Hoặc đồng bộ trực tiếp: hệ thống tải trang danh mục QLDT, đối chiếu theo mã QLDT và chỉ ghi khi bạn bấm Áp dụng sau khi xem trước."
+          action={
+            <Button size="small" loading={dangDongBoQldt} onClick={() => void xemTruocDongBoQldt()}>
+              Xem trước đồng bộ
+            </Button>
+          }
+        />
+        {previewQldt ? (
+          <>
+            <Table<DongXemTruocQldt>
+              size="small"
+              rowKey="maQldt"
+              columns={cotXemTruocQldt}
+              dataSource={previewQldt.danhSach}
+              pagination={false}
+              scroll={{ x: 'max-content', y: 240 }}
+              locale={{ emptyText: 'Không có dòng QLDT nào khớp với danh mục hiện tại' }}
+            />
+            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+              <Button
+                type="primary"
+                size="small"
+                loading={dangDongBoQldt}
+                disabled={!previewQldt.danhSach.some((d) => d.seThayDoi)}
+                onClick={() => void apDungDongBoQldt()}
+              >
+                Áp dụng {previewQldt.danhSach.filter((d) => d.seThayDoi).length} dòng thay đổi
+              </Button>
+            </div>
+          </>
+        ) : null}
         <Upload
           accept=".xlsx,.xlsm"
           maxCount={1}

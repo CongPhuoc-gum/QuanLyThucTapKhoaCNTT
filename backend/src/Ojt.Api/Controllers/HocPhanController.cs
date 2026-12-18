@@ -33,6 +33,30 @@ public class HocPhanController : ControllerBase
         return Ok(ApiResponse<List<HocPhanResponse>>.Ok(data, null, TraceId));
     }
 
+    /// <summary>Xem trước đồng bộ trực tiếp từ trang QLDT (chưa ghi dữ liệu).</summary>
+    [HttpPost("dong-bo-qltd/xem-truoc")]
+    [ProducesResponseType(typeof(ApiResponse<DongBoQldtPreviewResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> XemTruocDongBoQldt(CancellationToken cancellationToken)
+    {
+        var data = await _service.XemTruocDongBoQldtAsync(cancellationToken);
+        return Ok(ApiResponse<DongBoQldtPreviewResponse>.Ok(data, null, TraceId));
+    }
+
+    /// <summary>Áp dụng đồng bộ QLDT đã xem trước (cập nhật theo mã QLDT như import Excel).</summary>
+    [HttpPost("dong-bo-qltd/ap-dung")]
+    [ProducesResponseType(typeof(ApiResponse<ImportQldtResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ApDungDongBoQldt([FromBody] ImportQldtRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.ImportQldtAsync(request, cancellationToken);
+        return Ok(ApiResponse<ImportQldtResponse>.Ok(data, "Đã áp dụng đồng bộ từ QLDT.", TraceId));
+    }
+
     /// <summary>Import danh mục lớp học phần xuất từ QLDT (cập nhật ngày hiệu lực theo mã QLDT).</summary>
     [HttpPost("import-qltd")]
     [ProducesResponseType(typeof(ApiResponse<ImportQldtResponse>), StatusCodes.Status200OK)]

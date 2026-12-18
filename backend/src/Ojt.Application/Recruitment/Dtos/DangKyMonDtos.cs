@@ -165,6 +165,35 @@ public class ImportQldtResponse
     public List<string> DaBoQua { get; set; } = new();
 }
 
+/// <summary>Một dòng xem trước khi đồng bộ trực tiếp từ trang danh mục lớp học phần QLDT.</summary>
+public class DongXemTruocQldt
+{
+    /// <summary>Mã QLDT trong danh mục hiện tại của hệ thống (bản chuẩn để áp dụng).</summary>
+    public string MaQldt { get; set; } = string.Empty;
+
+    /// <summary>Mã HP thô trên QLDT (có thể tiền tố KD…). </summary>
+    public string MaQldtQLDT { get; set; } = string.Empty;
+
+    public string? TenHocPhanQLDT { get; set; }
+    public int? SoTinChiQLDT { get; set; }
+    public DateOnly? NgayHieuLucQLDT { get; set; }
+
+    public string? TenHocPhanHienTai { get; set; }
+    public DateOnly? NgayHieuLucHienTai { get; set; }
+    public short? SoTinChiHienTai { get; set; }
+
+    /// <summary>QLDT khác dữ liệu hiện tại ở ngày hiệu lực/số tín chỉ/tên.</summary>
+    public bool SeThayDoi { get; set; }
+}
+
+/// <summary>Kết quả xem trước đồng bộ QLDT (chưa ghi gì — áp dụng bằng endpoint ap-dung).</summary>
+public class DongBoQldtPreviewResponse
+{
+    public int TongDongQLDT { get; set; }
+    public int SoDongKhopDanhMuc { get; set; }
+    public List<DongXemTruocQldt> DanhSach { get; set; } = new();
+}
+
 /// <summary>Đăng ký môn của chính sinh viên đang đăng nhập.</summary>
 public class DangKyCuaToiResponse
 {

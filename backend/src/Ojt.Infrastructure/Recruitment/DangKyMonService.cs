@@ -463,10 +463,15 @@ public class DangKyMonService : IDangKyMonService
             cancellationToken: cancellationToken);
     }
 
-    public async Task<ImportQldtResponse> ImportQldtAsync(ImportQldtRequest request, CancellationToken cancellationToken = default)
+    private void KiemTraQuyenImportQldt()
     {
         if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.GiaoVu or VaiTro.TrungBoMon or VaiTro.Admin))
-            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc Admin được import danh mục học phần từ QLDT.");
+            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc Admin được import/đồng bộ danh mục học phần từ QLDT.");
+    }
+
+    public async Task<ImportQldtResponse> ImportQldtAsync(ImportQldtRequest request, CancellationToken cancellationToken = default)
+    {
+        KiemTraQuyenImportQldt();
 
         var ketQua = new ImportQldtResponse { TongSoDong = request.DanhSach.Count };
         var daThayMaQldt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -567,6 +572,168 @@ public class DangKyMonService : IDangKyMonService
         }
 
         return ketQua;
+    }
+
+    // -------------------------------------------------------------------
+    // Đồng bộ trực tiếp từ trang danh mục lớp học phần QLDT (xem trước → áp dụng)
+    // -------------------------------------------------------------------
+    private const string UrlDanhMucQldt = "https://qldt1.ute.udn.vn/sinh-vien/danh-muc-lop-hoc-phan";
+
+    private static readonly HttpClient HttpQldt = TaoHttpQldt();
+
+    private static HttpClient TaoHttpQldt()
+    {
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) OJT-KhoaCNTT-DongBoQLDT");
+        return client;
+    }
+
+    /// <summary>Một dòng thô đọc từ bảng danh mục lớp học phần QLDT.</summary>
+    public sealed class DongQldtTam
+    {
+        public required string MaQldtRaw { get; init; }
+        public string? TenHocPhan { get; init; }
+        public int? SoTinChi { get; init; }
+        public DateOnly? NgayHieuLuc { get; init; }
+    }
+
+    private static string LamSachO(string html)
+    {
+        var khongTag = Regex.Replace(html, "<[^>]+>", " ");
+        var daGiaiMa = System.Net.WebUtility.HtmlDecode(khongTag);
+        return Regex.Replace(daGiaiMa, @"\s+", " ").Trim();
+    }
+
+    private static string ChuanHoaTieuDe(string s)
+    {
+        var khongDau = new string(s.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            .ToArray()).Normalize(System.Text.NormalizationForm.FormC);
+        return new string(khongDau.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+    }
+
+    /// <summary>Bóc bảng #tableLHP của trang danh mục QLDT thành các dòng thô (để xem trước/kiểm thử).</summary>
+    public static List<DongQldtTam> TachDongQldt(string html)
+    {
+        var ketQua = new List<DongQldtTam>();
+        var cacDong = Regex.Matches(html, @"<tr[^>]*>(.*?)</tr>", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+        var cot = new Dictionary<string, int>();
+        var daTimTieuDe = false;
+
+        foreach (Match dongBatDuoc in cacDong)
+        {
+            var cacO = Regex.Matches(dongBatDuoc.Groups[1].Value, @"<t[dh][^>]*>(.*?)</t[dh]>", RegexOptions.Singleline | RegexOptions.IgnoreCase)
+                .Select(o => LamSachO(o.Groups[1].Value))
+                .ToList();
+            if (!daTimTieuDe)
+            {
+                for (var i = 0; i < cacO.Count; i++)
+                {
+                    var khoa = ChuanHoaTieuDe(cacO[i]);
+                    if (khoa is "mahp" or "maqldt" or "mahocphan") cot["maQldt"] = i;
+                    else if (khoa == "tenhocphan") cot["tenHocPhan"] = i;
+                    else if (khoa is "sotc" or "sotinchi") cot["soTinChi"] = i;
+                    else if (khoa == "ngayhieuluc") cot["ngayHieuLuc"] = i;
+                }
+                if (cot.ContainsKey("maQldt")) daTimTieuDe = true;
+                continue;
+            }
+
+            string? Lay(int idx) => idx >= 0 && idx < cacO.Count ? cacO[idx] : null;
+            var maRaw = Lay(cot.GetValueOrDefault("maQldt", -1));
+            if (string.IsNullOrWhiteSpace(maRaw)) continue;
+
+            int? soTc = null;
+            var tcRaw = Lay(cot.GetValueOrDefault("soTinChi", -1));
+            if (!string.IsNullOrWhiteSpace(tcRaw)
+                && int.TryParse(tcRaw.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var tcDoubleInt))
+            {
+                soTc = tcDoubleInt;
+            }
+            else if (!string.IsNullOrWhiteSpace(tcRaw)
+                     && double.TryParse(tcRaw.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                         System.Globalization.CultureInfo.InvariantCulture, out var tcDouble))
+            {
+                soTc = (int)Math.Round(tcDouble);
+            }
+
+            DateOnly? ngay = null;
+            var ngayRaw = Lay(cot.GetValueOrDefault("ngayHieuLuc", -1));
+            if (!string.IsNullOrWhiteSpace(ngayRaw)
+                && DateOnly.TryParseExact(ngayRaw, ["dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd"],
+                    System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var ngayParse))
+            {
+                ngay = ngayParse;
+            }
+
+            ketQua.Add(new DongQldtTam
+            {
+                MaQldtRaw = maRaw.Trim(),
+                TenHocPhan = Lay(cot.GetValueOrDefault("tenHocPhan", -1)),
+                SoTinChi = soTc,
+                NgayHieuLuc = ngay
+            });
+        }
+
+        return ketQua;
+    }
+
+    public async Task<DongBoQldtPreviewResponse> XemTruocDongBoQldtAsync(CancellationToken cancellationToken = default)
+    {
+        KiemTraQuyenImportQldt();
+
+        string html;
+        try
+        {
+            html = await HttpQldt.GetStringAsync(UrlDanhMucQldt, cancellationToken);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            throw new AppException(
+                "Không tải được trang danh mục lớp học phần của QLDT (mạng/QLDT không phản hồi). Hãy dùng nút Import Excel thay thế.",
+                502,
+                new Dictionary<string, string[]> { ["dongBoQldt"] = new[] { "Đồng bộ trực tiếp thất bại — có thể import Excel từ QLDT thay thế." } });
+        }
+
+        var cacDong = TachDongQldt(html);
+        var cacHocPhan = await _db.HocPhans.AsNoTracking()
+            .Where(h => h.MaQldt != null)
+            .Select(h => new { h.Id, h.MaQldt, h.TenHocPhan, h.SoTinChi, h.NgayHieuLuc })
+            .ToListAsync(cancellationToken);
+        var theoMaSo = new Dictionary<string, (string MaQldt, string Ten, short? Tc, DateOnly? Ngay)>(StringComparer.Ordinal);
+        foreach (var hp in cacHocPhan)
+        {
+            var so = Regex.Replace(hp.MaQldt ?? string.Empty, "[^0-9]", string.Empty);
+            if (so.Length > 0 && !theoMaSo.ContainsKey(so))
+                theoMaSo[so] = (hp.MaQldt!, hp.TenHocPhan, hp.SoTinChi, hp.NgayHieuLuc);
+        }
+
+        var preview = new DongBoQldtPreviewResponse { TongDongQLDT = cacDong.Count };
+        foreach (var dong in cacDong)
+        {
+            var so = Regex.Replace(dong.MaQldtRaw, "[^0-9]", string.Empty);
+            if (so.Length == 0 || !theoMaSo.TryGetValue(so, out var hienTai)) continue;
+
+            var seThayDoi =
+                (dong.NgayHieuLuc.HasValue && dong.NgayHieuLuc.Value != hienTai.Ngay)
+                || (dong.SoTinChi.HasValue && dong.SoTinChi.Value != hienTai.Tc)
+                || (!string.IsNullOrWhiteSpace(dong.TenHocPhan) && dong.TenHocPhan.Trim() != hienTai.Ten);
+            preview.DanhSach.Add(new DongXemTruocQldt
+            {
+                MaQldt = hienTai.MaQldt,
+                MaQldtQLDT = dong.MaQldtRaw,
+                TenHocPhanQLDT = dong.TenHocPhan,
+                SoTinChiQLDT = dong.SoTinChi,
+                NgayHieuLucQLDT = dong.NgayHieuLuc,
+                TenHocPhanHienTai = hienTai.Ten,
+                NgayHieuLucHienTai = hienTai.Ngay,
+                SoTinChiHienTai = hienTai.Tc,
+                SeThayDoi = seThayDoi
+            });
+        }
+        preview.SoDongKhopDanhMuc = preview.DanhSach.Count;
+        return preview;
     }
 
     public async Task<List<DangKyCuaToiResponse>> CuaToiAsync(CancellationToken cancellationToken = default)

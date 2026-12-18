@@ -156,6 +156,24 @@ export interface DongImportQldt {
   loaiMon?: string | null
 }
 
+export interface DongXemTruocQldt {
+  maQldt: string
+  maQldtQLDT: string
+  tenHocPhanQLDT: string | null
+  soTinChiQLDT: number | null
+  ngayHieuLucQLDT: string | null
+  tenHocPhanHienTai: string | null
+  ngayHieuLucHienTai: string | null
+  soTinChiHienTai: number | null
+  seThayDoi: boolean
+}
+
+export interface DongBoQldtPreview {
+  tongDongQLDT: number
+  soDongKhopDanhMuc: number
+  danhSach: DongXemTruocQldt[]
+}
+
 export interface ImportQldtKetQua {
   tongSoDong: number
   daCapNhat: number
@@ -267,6 +285,24 @@ export interface DoanhNghiepLookup {
   soBaiTuyenDung: number
   kyHoatDongGanNhat: string | null
   soTaiKhoanDangNhap: number
+}
+
+export interface ThongKeDnTheoDotItem {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  soBaiTuyenDung: number
+  soHoSoUngTuyen: number
+  soPhienThucTap: number
+  diemTrungBinhDn: number | null
+  soPhieuDnDaCham: number
+}
+
+export interface ThongKeDnTheoDot {
+  maDot: string
+  tenDot: string
+  tongSoBaiTuyenDung: number
+  tongSoPhienThucTap: number
+  doanhNghieps: ThongKeDnTheoDotItem[]
 }
 
 export interface GiangVienChonItem {

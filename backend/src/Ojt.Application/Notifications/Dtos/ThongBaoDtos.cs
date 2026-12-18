@@ -60,10 +60,22 @@ public class SoChuaDocResponse
     public int SoChuaDoc { get; set; }
 }
 
-/// <summary>Kết quả chạy job nhắc hạn nộp báo cáo trước 3 ngày.</summary>
+/// <summary>Kết quả chạy job nhắc hạn (lịch nộp, hạn nộp điểm, nhật ký quá hạn, digest việc buổi sáng).</summary>
 public class NhacHanNopResponse
 {
     public int SoLichSapHetHan { get; set; }
     public int SoThongBaoDaGui { get; set; }
     public int SoThongBaoBoQua { get; set; }
+
+    /// <summary>Số đợt sắp đến hạn nộp điểm trong cửa sổ nhắc.</summary>
+    public int SoDotSapHetHanNopDiem { get; set; }
+
+    /// <summary>Số thông báo nhắc hạn nộp điểm đã gửi (GVHD + mentor của đợt).</summary>
+    public int SoThongBaoHanDiemDaGui { get; set; }
+
+    /// <summary>Số mentor nhận nhắc nhật ký chờ duyệt quá 3 ngày.</summary>
+    public int SoMentorDuocNhacNhatKy { get; set; }
+
+    /// <summary>Số digest “việc cần xử lý hôm nay” đã gửi (tối đa 1/người/ngày).</summary>
+    public int SoDigestDaGui { get; set; }
 }

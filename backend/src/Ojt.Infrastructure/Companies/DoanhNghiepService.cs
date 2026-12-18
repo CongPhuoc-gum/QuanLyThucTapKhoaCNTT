@@ -158,6 +158,85 @@ public class DoanhNghiepService : IDoanhNghiepService
         }).ToList();
     }
 
+    public async Task<ThongKeDnTheoDotResponse> ThongKeTheoDotAsync(string maDot, CancellationToken cancellationToken = default)
+    {
+        var coQuyen = _currentUser.CacVaiTro.Any(v =>
+            v is VaiTro.GiaoVu or VaiTro.Admin or VaiTro.TrungBoMon or VaiTro.TrungKhoa or VaiTro.LanhDaoKhoa);
+        if (!coQuyen)
+            throw AppException.Forbidden("Chỉ giáo vụ, trưởng bộ môn/khoa hoặc Admin được xem thống kê doanh nghiệp theo đợt.");
+
+        var dot = await _db.DotOjts.AsNoTracking()
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var cacDn = await _db.DoanhNghieps.AsNoTracking()
+            .OrderBy(d => d.TenDoanhNghiep)
+            .Select(d => new { d.Id, d.TenDoanhNghiep })
+            .ToListAsync(cancellationToken);
+
+        var cacBai = await _db.BaiTuyenDungs.AsNoTracking()
+            .Where(b => b.MaDot == dot.Id)
+            .Select(b => new { b.Id, b.MaDoanhNghiep })
+            .ToListAsync(cancellationToken);
+        var maCacBai = cacBai.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        var soBaiTheoDn = cacBai.GroupBy(b => b.MaDoanhNghiep).ToDictionary(g => g.Key, g => g.Count());
+
+        var soHoSoTheoDn = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (maCacBai.Count > 0)
+        {
+            var cacHoSo = await _db.HoSoUngTuyens.AsNoTracking()
+                .Where(h => maCacBai.Contains(h.MaBai))
+                .Select(h => new { h.MaBai })
+                .ToListAsync(cancellationToken);
+            var dnTheoBai = cacBai.ToDictionary(b => b.Id, b => b.MaDoanhNghiep, StringComparer.Ordinal);
+            foreach (var hoSo in cacHoSo)
+            {
+                if (dnTheoBai.TryGetValue(hoSo.MaBai, out var maDn))
+                    soHoSoTheoDn[maDn] = soHoSoTheoDn.GetValueOrDefault(maDn) + 1;
+            }
+        }
+
+        var cacPhien = await _db.PhienOjts.AsNoTracking()
+            .Where(p => p.MaDot == dot.Id)
+            .Select(p => new { p.MaDoanhNghiep })
+            .ToListAsync(cancellationToken);
+        var soPhienTheoDn = cacPhien.GroupBy(p => p.MaDoanhNghiep).ToDictionary(g => g.Key, g => g.Count());
+
+        var cacPhieuDn = await _db.DanhGiaThucTaps.AsNoTracking()
+            .Where(dg => dg.TrangThai != TrangThaiDanhGia.ChuaCham
+                         && dg.PhienOjt != null && dg.PhienOjt.MaDot == dot.Id)
+            .Select(dg => new { dg.PhienOjt!.MaDoanhNghiep, dg.DiemTong })
+            .ToListAsync(cancellationToken);
+        var phieuTheoDn = cacPhieuDn.GroupBy(d => d.MaDoanhNghiep)
+            .ToDictionary(g => g.Key, g => (SoLuong: g.Count(), TongDiem: g.Sum(x => x.DiemTong)));
+
+        var items = cacDn.Select(dn => new ThongKeDnTheoDotItem
+        {
+            MaDoanhNghiep = dn.Id,
+            TenDoanhNghiep = dn.TenDoanhNghiep,
+            SoBaiTuyenDung = soBaiTheoDn.GetValueOrDefault(dn.Id),
+            SoHoSoUngTuyen = soHoSoTheoDn.GetValueOrDefault(dn.Id),
+            SoPhienThucTap = soPhienTheoDn.GetValueOrDefault(dn.Id),
+            SoPhieuDnDaCham = phieuTheoDn.TryGetValue(dn.Id, out var phieu) ? phieu.SoLuong : 0,
+            DiemTrungBinhDn = phieuTheoDn.TryGetValue(dn.Id, out var phieuTb) && phieuTb.SoLuong > 0
+                ? Math.Round(phieuTb.TongDiem / phieuTb.SoLuong, 2, MidpointRounding.AwayFromZero)
+                : null
+        })
+        .OrderByDescending(i => i.SoPhienThucTap)
+        .ThenByDescending(i => i.SoHoSoUngTuyen)
+        .ThenBy(i => i.TenDoanhNghiep)
+        .ToList();
+
+        return new ThongKeDnTheoDotResponse
+        {
+            MaDot = dot.Id,
+            TenDot = dot.TenDot,
+            TongSoBaiTuyenDung = cacBai.Count,
+            TongSoPhienThucTap = cacPhien.Count,
+            DoanhNghieps = items
+        };
+    }
+
     public async Task NgungHopTacAsync(string maDoanhNghiep, CancellationToken cancellationToken = default)
     {
         if (VaiTroNgungHopTac is null)
