@@ -447,6 +447,7 @@ export interface TinRandom {
   maDoanhNghiep: string
   soLuongConLai: number
   canPhongVan: boolean
+  tenDot?: string | null
 }
 
 export interface TinRandomList {

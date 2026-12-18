@@ -94,7 +94,7 @@ public class PhanCongService : IPhanCongService
             .Where(s => maCacSv.Contains(s.Id))
             .ToListAsync(cancellationToken);
 
-        // Đã có việc: phiên CHÍNH chưa Rut/Ngung, HOẶC hồ sơ TiepNhan của tin thuộc đợt, HOẶC tờ trình DN ngoài đã duyệt.
+        // Đã có việc: phiên CHÍNH chưa Rut/Ngung, HOẶC hồ sơ TiepNhan (bài tuyển dùng chung mọi đợt), HOẶC tờ trình DN ngoài đã duyệt.
         var coPhienChinh = await _db.PhienOjts.AsNoTracking()
             .Where(p => p.MaDot == maDot && p.LaPhienChinh
                         && p.TrangThai != TrangThaiPhienOjt.Rut
@@ -103,8 +103,7 @@ public class PhanCongService : IPhanCongService
             .ToListAsync(cancellationToken);
 
         var coHoSoTiepNhan = await _db.HoSoUngTuyens.AsNoTracking()
-            .Where(h => h.TrangThai == TrangThaiHoSoUngTuyen.TiepNhan
-                        && _db.BaiTuyenDungs.Any(b => b.Id == h.MaBai && b.MaDot == maDot))
+            .Where(h => h.TrangThai == TrangThaiHoSoUngTuyen.TiepNhan)
             .Select(h => h.MaSinhVien)
             .ToListAsync(cancellationToken);
 
@@ -114,9 +113,8 @@ public class PhanCongService : IPhanCongService
             .ToListAsync(cancellationToken);
 
         var dangXuLySet = new HashSet<string>(await _db.HoSoUngTuyens.AsNoTracking()
-            .Where(h => (h.TrangThai == TrangThaiHoSoUngTuyen.ChoDuyet
+            .Where(h => h.TrangThai == TrangThaiHoSoUngTuyen.ChoDuyet
                          || h.TrangThai == TrangThaiHoSoUngTuyen.MoiPV)
-                        && _db.BaiTuyenDungs.Any(b => b.Id == h.MaBai && b.MaDot == maDot))
             .Select(h => h.MaSinhVien)
             .ToListAsync(cancellationToken));
 
@@ -193,7 +191,8 @@ public class PhanCongService : IPhanCongService
         TenDoanhNghiep = bai.DoanhNghiep?.TenDoanhNghiep ?? string.Empty,
         MaDoanhNghiep = bai.MaDoanhNghiep,
         SoLuongConLai = bai.SoLuongConLai,
-        CanPhongVan = bai.CanPhongVan
+        CanPhongVan = bai.CanPhongVan,
+        TenDot = bai.DotOjt?.TenDot ?? bai.MaDot
     };
 
     public async Task<TinRandomResponse> TinRandomAsync(string maDot, CancellationToken cancellationToken = default)
@@ -201,9 +200,10 @@ public class PhanCongService : IPhanCongService
         YeuCauQuyenDoc();
         await LayDotAsync(maDot, cancellationToken);
 
+        // Bài tuyển dụng dùng chung cho mọi đợt (maDot chỉ là đợt phát hành).
         var cacBai = await _db.BaiTuyenDungs.AsNoTracking()
             .Include(b => b.DoanhNghiep)
-            .Where(b => b.MaDot == maDot)
+            .Include(b => b.DotOjt)
             .ToListAsync(cancellationToken);
 
         return new TinRandomResponse
@@ -228,9 +228,10 @@ public class PhanCongService : IPhanCongService
         YeuCauQuyenGhi();
         await LayDotAsync(maDot, cancellationToken);
 
+        // Bài tuyển dụng dùng chung cho mọi đợt (maDot chỉ là đợt phát hành).
         var cacBai = await _db.BaiTuyenDungs.AsNoTracking()
             .Include(b => b.DoanhNghiep)
-            .Where(b => b.MaDot == maDot)
+            .Include(b => b.DotOjt)
             .ToListAsync(cancellationToken);
         var baiTheoId = cacBai.ToDictionary(b => b.Id, StringComparer.Ordinal);
 
@@ -244,7 +245,7 @@ public class PhanCongService : IPhanCongService
             {
                 if (!baiTheoId.TryGetValue(maBai, out var bai))
                 {
-                    boQua.Add(new RandomBoQuaItem { MaBai = maBai, LyDo = "Tin không thuộc đợt này." });
+                    boQua.Add(new RandomBoQuaItem { MaBai = maBai, LyDo = "Tin tuyển dụng không tồn tại." });
                 }
                 else if (!DuDieuKienRandom(bai))
                 {
@@ -380,8 +381,8 @@ public class PhanCongService : IPhanCongService
                 BaiTuyenDung? bai = null;
                 if (loi is null)
                 {
-                    if (!baiTheoId.TryGetValue(cap.MaBai, out bai) || bai.MaDot != maDot)
-                        loi = "Tin tuyển dụng không thuộc đợt này.";
+                    if (!baiTheoId.TryGetValue(cap.MaBai, out bai))
+                        loi = "Tin tuyển dụng không tồn tại.";
                     else if (bai.CanPhongVan)
                         loi = "Tin có phỏng vấn — không thuộc diện random.";
                     else if (bai.DoanhNghiep?.TrangThai != TrangThaiDoanhNghiep.DangHopTac)

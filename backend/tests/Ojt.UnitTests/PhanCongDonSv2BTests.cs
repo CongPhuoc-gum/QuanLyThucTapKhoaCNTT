@@ -264,6 +264,55 @@ public class PhanCongDonSv2BTests
     }
 
     [Fact]
+    public async Task Random_BaiCuaDotKhac_VanDuocChonVaXacNhan()
+    {
+        var c = await ChuanBiAsync();
+        var sv = await ThemSinhVienAsync(c, "SV007");
+
+        var dotKhac = new DotOjt
+        {
+            TenDot = "Đợt phát hành khác",
+            HocKy = "HK2",
+            NamHoc = "2027-2028",
+            NgayBatDau = new DateOnly(2027, 1, 1),
+            NgayKetThuc = new DateOnly(2027, 5, 31),
+            TrangThai = TrangThaiDotOjt.ChuanBi
+        };
+        c.Db.DotOjts.Add(dotKhac);
+        await c.Db.SaveChangesAsync();
+
+        var baiDotKhac = new BaiTuyenDung
+        {
+            MaDot = dotKhac.Id,
+            MaDoanhNghiep = c.Dn1.Id,
+            TenViTri = "Tin đợt khác",
+            SoLuong = 5,
+            SoLuongConLai = 5,
+            TrangThaiDuyet = TrangThaiDuyetBaiTuyenDung.DaDuyet,
+            TrangThaiTuyen = TrangThaiTuyen.DangTuyen,
+            CanPhongVan = false
+        };
+        c.Db.BaiTuyenDungs.Add(baiDotKhac);
+        await c.Db.SaveChangesAsync();
+
+        var tinRandom = await TaoPhanCong(c, TruongBoMon()).TinRandomAsync(c.Dot.Id);
+        var tin = Assert.Single(tinRandom.DuDieuKien);
+        Assert.Equal(dotKhac.TenDot, tin.TenDot);
+
+        var preview = await TaoPhanCong(c, TruongBoMon()).RandomPreviewAsync(c.Dot.Id, new RandomPreviewRequest());
+        var gan = Assert.Single(preview.Assignments);
+        Assert.Equal(baiDotKhac.Id, gan.MaBai);
+        Assert.Equal(sv.Id, gan.MaSinhVien);
+
+        var kq = await TaoPhanCong(c, TruongBoMon()).RandomConfirmAsync(c.Dot.Id, new RandomConfirmRequest
+        {
+            Assignments = preview.Assignments.Select(a => new RandomConfirmItem { MaSinhVien = a.MaSinhVien, MaBai = a.MaBai }).ToList()
+        });
+        Assert.Equal(1, kq.DaTao);
+        Assert.Empty(kq.ThatBai);
+    }
+
+    [Fact]
     public async Task RandomConfirm_TaoHoSoTiepNhan_TruSlot_DongTinKhiVeKhong_ThongBao()
     {
         var c = await ChuanBiAsync();

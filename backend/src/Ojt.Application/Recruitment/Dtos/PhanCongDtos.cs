@@ -31,6 +31,9 @@ public class TinRandomItem
     public string MaDoanhNghiep { get; set; } = string.Empty;
     public int SoLuongConLai { get; set; }
     public bool CanPhongVan { get; set; }
+
+    /// <summary>Đợt phát hành của bài (bài dùng chung mọi đợt — chỉ để hiển thị nguồn gốc).</summary>
+    public string? TenDot { get; set; }
 }
 
 public class TinRandomResponse

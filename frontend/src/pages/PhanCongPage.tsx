@@ -69,7 +69,7 @@ export function PhanCongPage() {
     const [nhom, tinRandom, baiTrang, yeuCau] = await Promise.all([
       http.get<PhanCongSinhVien>(`/dot/${maDot}/phan-cong/sinh-vien`),
       http.get<{ duDieuKien: TinRandom[]; daHetSlotKhongPV: TinRandom[] }>(`/dot/${maDot}/phan-cong/tin-random`),
-      http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', { page: 1, pageSize: 100, maDot }),
+      http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', { page: 1, pageSize: 100 }),
       http.get<YeuCauThemSlot[]>(`/dot/${maDot}/yeu-cau-them-slot`),
     ])
     return { nhom, tinRandom, baiCuaDot: baiTrang.items, yeuCau }
@@ -228,7 +228,7 @@ export function PhanCongPage() {
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenViTri}</div>
-          <div className="ojt-muted">{record.tenDoanhNghiep ?? record.maDoanhNghiep}</div>
+          <div className="ojt-muted">{record.tenDoanhNghiep ?? record.maDoanhNghiep} · {record.tenDot ?? record.maDot}</div>
         </div>
       ),
     },
@@ -413,7 +413,7 @@ export function PhanCongPage() {
         )}
       </Card>
 
-      <Card title="Tin tuyển dụng của đợt — xin thêm chỉ tiêu" style={{ marginTop: 16 }}>
+      <Card title="Tin tuyển dụng còn slot (mọi đợt) — xin thêm chỉ tiêu" style={{ marginTop: 16 }}>
         <Table<BaiTuyenDung>
           rowKey="maBai"
           columns={cotBai}
@@ -421,7 +421,7 @@ export function PhanCongPage() {
           loading={duLieu.loading}
           pagination={{ pageSize: 20, showSizeChanger: true }}
           scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Chưa có tin tuyển dụng nào trong đợt' }}
+          locale={{ emptyText: 'Chưa có tin tuyển dụng nào còn slot' }}
         />
         <Alert
           type="info"
@@ -467,13 +467,13 @@ export function PhanCongPage() {
           <Space direction="vertical">
             {(duLieu.data?.tinRandom?.duDieuKien ?? []).map((b) => (
               <Checkbox key={b.maBai} value={b.maBai}>
-                {b.tenViTri} — {b.tenDoanhNghiep} (còn {b.soLuongConLai} slot)
+                {b.tenViTri} — {b.tenDoanhNghiep} (còn {b.soLuongConLai} slot){b.tenDot ? ` · ${b.tenDot}` : ''}
               </Checkbox>
             ))}
           </Space>
         </Checkbox.Group>
         {(duLieu.data?.tinRandom?.duDieuKien ?? []).length === 0 ? (
-          <Alert type="warning" showIcon message="Không có tin không phỏng vấn nào còn slot của doanh nghiệp đang hợp tác trong đợt này." />
+          <Alert type="warning" showIcon message="Không có tin không phỏng vấn nào còn slot của doanh nghiệp đang hợp tác." />
         ) : null}
 
         <div style={{ marginTop: 12 }}>
