@@ -256,7 +256,7 @@ export function RubricPage() {
       <PageHeader
         title="Bộ rubric chấm điểm"
         description="Mỗi đợt có bộ tiêu chí cho doanh nghiệp (chấm quá trình) và giảng viên (chấm sản phẩm), tổng trọng số 100%."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -308,7 +308,7 @@ export function RubricPage() {
         <DataTable list={list} columns={columns} rowKey="maBoRubric" scrollX={1000} emptyText="Chưa có bộ rubric nào" />
       </Card>
 
-      <Drawer open={Boolean(detail)} title={detail?.tenBo} width={720} onClose={() => setDetail(null)}>
+      <Drawer open={Boolean(detail)} title={detail?.tenBo} width={"min(720px, calc(100vw - 32px))"} onClose={() => setDetail(null)}>
         {detail ? (
           <>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
@@ -360,7 +360,7 @@ export function RubricPage() {
         title={editing ? 'Cập nhật bộ rubric' : 'Tạo bộ rubric'}
         okText="Lưu"
         cancelText="Hủy"
-        width={820}
+        width={"min(820px, calc(100vw - 32px))"}
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}

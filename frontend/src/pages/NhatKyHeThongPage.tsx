@@ -127,7 +127,7 @@ export function NhatKyHeThongPage() {
       <PageHeader
         title="Nhật ký hệ thống"
         description="Tra cứu mọi thao tác thêm/sửa/xóa/chấm điểm/khóa điểm kèm giá trị cũ và mới để đối soát."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -222,7 +222,7 @@ export function NhatKyHeThongPage() {
         <DataTable list={list} columns={columns} rowKey="maNhatKy" scrollX={990} emptyText="Không có bản ghi phù hợp" />
       </Card>
 
-      <Drawer open={Boolean(detail)} title="Chi tiết nhật ký" width={760} onClose={() => setDetail(null)}>
+      <Drawer open={Boolean(detail)} title="Chi tiết nhật ký" width={"min(760px, calc(100vw - 32px))"} onClose={() => setDetail(null)}>
         {detail ? (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>

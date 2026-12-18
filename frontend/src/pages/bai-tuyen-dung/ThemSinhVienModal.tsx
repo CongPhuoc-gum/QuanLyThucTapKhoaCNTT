@@ -114,7 +114,7 @@ export function ThemSinhVienModal({ bai, onClose, onSaved }: Props) {
         message="Hồ sơ được thêm trực tiếp với trạng thái Tiếp nhận, không phụ thuộc hạn nộp hay số lượng còn lại. Sinh viên sẽ nhận thông báo."
       />
 
-      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+      <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <div>
           <Text strong>Sinh viên</Text>
           <Select

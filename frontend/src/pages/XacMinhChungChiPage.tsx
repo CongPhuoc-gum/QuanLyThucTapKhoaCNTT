@@ -5,7 +5,6 @@ import {
   Button,
   Card,
   Col,
-  Empty,
   Form,
   Input,
   Modal,
@@ -19,6 +18,7 @@ import {
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/EmptyState'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_XAC_MINH, optionsOf } from '../constants/labels'
 import { formatDate } from '../lib/format'
@@ -165,7 +165,7 @@ export function XacMinhChungChiPage() {
       <PageHeader
         title="Xác minh chứng chỉ ngoại ngữ"
         description="Kiểm tra file scan và xác minh chứng chỉ do sinh viên khai; chứng chỉ đã xác minh thì sinh viên không sửa được."
-        extra={
+        actions={
           <Button icon={<ReloadOutlined />} onClick={list.reload}>
             Làm mới
           </Button>
@@ -217,7 +217,7 @@ export function XacMinhChungChiPage() {
         ) : list.error ? (
           <Alert type="error" showIcon message={list.error} />
         ) : !list.data?.length ? (
-          <Empty description="Không có chứng chỉ nào" />
+          <EmptyState title="Không có chứng chỉ nào" />
         ) : (
           <Table<ChungChi>
             rowKey="maChungChi"

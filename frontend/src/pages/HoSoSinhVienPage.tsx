@@ -6,7 +6,6 @@ import {
   Card,
   Col,
   DatePicker,
-  Empty,
   Form,
   Input,
   InputNumber,
@@ -24,6 +23,7 @@ import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/EmptyState'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_XAC_MINH } from '../constants/labels'
 import { formatDate, toDateOnly } from '../lib/format'
@@ -392,7 +392,7 @@ export function HoSoSinhVienPage() {
       )
     }
     if (state.error) return <Alert type="error" showIcon message={state.error} />
-    if (!state.data?.length) return <Empty description={emptyText} />
+    if (!state.data?.length) return <EmptyState title={emptyText} />
     return (
       <Table<T>
         rowKey={rowKey}
@@ -410,7 +410,7 @@ export function HoSoSinhVienPage() {
       <PageHeader
         title="Hồ sơ cá nhân"
         description="Khai báo chứng chỉ ngoại ngữ, kỹ năng và kinh nghiệm để doanh nghiệp đối chiếu khi tuyển thực tập."
-        extra={
+        actions={
           <Button
             icon={<ReloadOutlined />}
             onClick={() => {

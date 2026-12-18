@@ -283,6 +283,7 @@ export function UngTuyenPage() {
       title: '',
       key: 'actions',
       width: 180,
+      fixed: 'right' as const,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -342,7 +343,7 @@ export function UngTuyenPage() {
               ? 'Các hồ sơ HR đã gán bạn phụ trách hướng dẫn.'
               : 'Danh sách sinh viên ứng tuyển vào bài tuyển dụng của doanh nghiệp.'
         }
-        extra={
+        actions={
           <Button icon={<ReloadOutlined />} onClick={list.reload}>
             Làm mới
           </Button>
@@ -387,7 +388,7 @@ export function UngTuyenPage() {
       <Modal
         open={Boolean(detail)}
         title="Chi tiết hồ sơ ứng tuyển"
-        width={720}
+        width="min(720px, calc(100vw - 32px))"
         styles={{ body: { maxHeight: '65vh', overflowY: 'auto' } }}
         onCancel={() => setDetail(null)}
         footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}

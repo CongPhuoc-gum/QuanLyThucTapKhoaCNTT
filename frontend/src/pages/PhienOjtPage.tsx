@@ -233,6 +233,7 @@ export function PhienOjtPage() {
             title: '',
             key: 'actions',
             width: 150,
+            fixed: 'right' as const,
             render: (_: unknown, record: PhienOjt) => (
               <Space>
                 {canManage ? (
@@ -269,7 +270,7 @@ export function PhienOjtPage() {
       <PageHeader
         title="Phiên thực tập"
         description="Mỗi sinh viên được tiếp nhận sẽ có một phiên thực tập tại doanh nghiệp, gắn giảng viên hướng dẫn và mentor."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -327,7 +328,7 @@ export function PhienOjtPage() {
         title={editing ? 'Cập nhật phiên thực tập' : 'Tạo phiên thực tập'}
         okText="Lưu"
         cancelText="Hủy"
-        width={760}
+        width="min(760px, calc(100vw - 32px))"
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}

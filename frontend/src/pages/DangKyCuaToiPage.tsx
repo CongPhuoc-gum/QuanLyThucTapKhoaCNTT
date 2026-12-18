@@ -1,7 +1,8 @@
 import { BookOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Empty, Space, Spin, Table, Tag } from 'antd'
+import { Alert, Button, Card, Space, Spin, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/EmptyState'
 import { LOAI_HOC_PHAN, TRANG_THAI_DANG_KY, meta } from '../constants/labels'
 import { formatDateTime } from '../lib/format'
 import { useAsync } from '../lib/hooks'
@@ -65,7 +66,7 @@ export function DangKyCuaToiPage() {
       <PageHeader
         title="Học phần đã đăng ký"
         description="Giáo vụ đăng ký học phần cho bạn theo danh sách của Khoa. Mỗi đợt bạn chỉ đăng ký một học phần."
-        extra={
+        actions={
           <Button icon={<ReloadOutlined />} onClick={state.reload}>
             Làm mới
           </Button>
@@ -80,9 +81,9 @@ export function DangKyCuaToiPage() {
         <Alert type="error" showIcon message="Không tải được đăng ký học phần" description={state.error} />
       ) : !danhSach.length ? (
         <Card>
-          <Empty
-            image={<BookOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
-            description="Bạn chưa được đăng ký học phần nào. Liên hệ giáo vụ khoa nếu danh sách của bạn bị thiếu."
+          <EmptyState
+            icon={<BookOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
+            title="Bạn chưa được đăng ký học phần nào. Liên hệ giáo vụ khoa nếu danh sách của bạn bị thiếu."
           />
         </Card>
       ) : (

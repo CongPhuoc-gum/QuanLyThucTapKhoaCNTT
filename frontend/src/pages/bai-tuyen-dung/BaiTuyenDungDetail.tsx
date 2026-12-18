@@ -81,7 +81,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
     <Drawer
       open={Boolean(record)}
       onClose={onClose}
-      width={720}
+      width="min(720px, calc(100vw - 32px))"
       title={record ? `${record.tenViTri} — ${record.tenDoanhNghiep ?? ''}` : ''}
       extra={
         record ? (
@@ -182,12 +182,12 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
           </Text>
           <Paragraph className="ojt-pre-wrap">{record.moTaCongViec || '—'}</Paragraph>
 
-          <Text strong style={{ display: 'block' }}>
+          <Text strong style={{ display: 'block', marginTop: 16 }}>
             Yêu cầu chung
           </Text>
           <Paragraph className="ojt-pre-wrap">{record.yeuCauChung || '—'}</Paragraph>
 
-          <Text strong style={{ display: 'block', marginTop: 8 }}>
+          <Text strong style={{ display: 'block', marginTop: 16 }}>
             Yêu cầu kỹ năng
           </Text>
           <List

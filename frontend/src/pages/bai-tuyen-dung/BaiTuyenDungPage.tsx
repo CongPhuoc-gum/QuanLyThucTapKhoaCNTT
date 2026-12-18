@@ -134,6 +134,7 @@ export function BaiTuyenDungPage() {
       title: '',
       key: 'actions',
       width: 220,
+      fixed: 'right' as const,
       render: (_, record) => {
         const isOwner = laHrDn && user?.maDoanhNghiep === record.maDoanhNghiep
         const editable = isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
@@ -198,7 +199,7 @@ export function BaiTuyenDungPage() {
       <PageHeader
         title="Bài tuyển dụng thực tập"
         description="Doanh nghiệp đăng vị trí thực tập, giáo vụ duyệt, sinh viên ứng tuyển."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới

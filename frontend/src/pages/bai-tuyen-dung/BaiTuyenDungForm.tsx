@@ -134,7 +134,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
       title={record ? 'Cập nhật bài tuyển dụng' : 'Đăng bài tuyển dụng'}
       okText="Lưu"
       cancelText="Hủy"
-      width={860}
+      width="min(860px, calc(100vw - 32px))"
       confirmLoading={saving}
       onCancel={onClose}
       onOk={() => form.submit()}

@@ -259,7 +259,7 @@ export function ToTrinhPage() {
       <PageHeader
         title="Tờ trình doanh nghiệp ngoài"
         description="Sinh viên xin thực tập tại doanh nghiệp chưa liên kết; giáo vụ kiểm tra, duyệt và hệ thống tự tạo doanh nghiệp."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -386,7 +386,7 @@ export function ToTrinhPage() {
         title={editing ? 'Cập nhật tờ trình' : 'Nộp tờ trình doanh nghiệp ngoài'}
         okText={editing ? 'Lưu' : 'Nộp tờ trình'}
         cancelText="Hủy"
-        width={760}
+        width={"min(760px, calc(100vw - 32px))"}
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}

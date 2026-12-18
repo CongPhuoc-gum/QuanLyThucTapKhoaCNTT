@@ -12,7 +12,6 @@ import {
   Button,
   Card,
   Col,
-  Empty,
   Form,
   Input,
   Modal,
@@ -27,6 +26,7 @@ import {
 import { useEffect, useState } from 'react'
 import { CvMucModal, type LoaiMucCv, type MucCv } from '../components/CvMucModal'
 import { PageHeader } from '../components/PageHeader'
+import { EmptyState } from '../components/EmptyState'
 import { taiFileApi } from '../lib/download'
 import { formatBytes, formatDate, formatDateTime } from '../lib/format'
 import { http, toApiError } from '../lib/http'
@@ -249,7 +249,7 @@ export function HoSoCaNhanPage() {
       <PageHeader
         title="CV ứng tuyển"
         description="Tạo nhiều hồ sơ với nội dung khác nhau, đính kèm PDF hoặc nhập trực tiếp kỹ năng, kinh nghiệm, chứng chỉ."
-        extra={
+        actions={
           <Space wrap>
             <Button
               icon={<ReloadOutlined />}
@@ -270,11 +270,14 @@ export function HoSoCaNhanPage() {
 
       {danhSach.length === 0 && !loading ? (
         <Card>
-          <Empty description="Bạn chưa có hồ sơ ứng tuyển nào">
-            <Button type="primary" icon={<PlusOutlined />} onClick={moTaoMoi}>
-              Tạo hồ sơ đầu tiên
-            </Button>
-          </Empty>
+          <EmptyState
+            title="Bạn chưa có hồ sơ ứng tuyển nào"
+            action={
+              <Button type="primary" icon={<PlusOutlined />} onClick={moTaoMoi}>
+                Tạo hồ sơ đầu tiên
+              </Button>
+            }
+          />
         </Card>
       ) : (
         <Row gutter={[16, 16]}>
@@ -413,7 +416,7 @@ export function HoSoCaNhanPage() {
         confirmLoading={saving}
         onCancel={() => setMoForm(false)}
         onOk={() => form.submit()}
-        width={760}
+        width={"min(760px, calc(100vw - 32px))"}
         forceRender
       >
         <Form<FormValues> form={form} layout="vertical" onFinish={luu}>

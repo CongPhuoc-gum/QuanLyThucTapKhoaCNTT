@@ -224,7 +224,7 @@ export function ThongBaoPage() {
       <PageHeader
         title="Thông báo"
         description="Thông báo của bạn từ hệ thống (kết quả phỏng vấn, duyệt bài, nhật ký, điểm, nhắc hạn nộp…)."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<CheckOutlined />} onClick={() => void markAllRead()}>
               Đánh dấu tất cả đã đọc

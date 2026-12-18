@@ -274,7 +274,7 @@ export function DeXuatDoanhNghiepPage() {
       <PageHeader
         title="Đề xuất doanh nghiệp"
         description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Giáo vụ tạo hồ sơ và cấp tài khoản HR/Mentor."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -330,7 +330,7 @@ export function DeXuatDoanhNghiepPage() {
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}
         confirmLoading={saving}
-        width={760}
+        width={"min(760px, calc(100vw - 32px))"}
         destroyOnHidden
       >
         <Form form={form} layout="vertical" onFinish={submitCreate}>

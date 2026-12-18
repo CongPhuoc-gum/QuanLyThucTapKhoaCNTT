@@ -9,10 +9,11 @@ import {
   TeamOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
-import { Alert, App as AntdApp, Avatar, Button, Card, Divider, Empty, Input, Skeleton, Space, Tag, Typography } from 'antd'
+import { Alert, App as AntdApp, Avatar, Button, Card, Divider, Input, Skeleton, Space, Tag, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { StatusTag } from '../../components/StatusTag'
+import { EmptyState } from '../../components/EmptyState'
 import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { TRANG_THAI_UNG_TUYEN } from '../../constants/labels'
 import { daysUntil, formatDate, formatTimeAgo, isPast } from '../../lib/format'
@@ -45,7 +46,7 @@ function initials(name: string): string {
 }
 
 /** Màu avatar ổn định theo tên doanh nghiệp. */
-const MAU_AVATAR = ['#1d4ed8', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1']
+const MAU_AVATAR = ['#0f5aa8', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1']
 function colorOf(name: string): string {
   let hash = 0
   for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) % 997
@@ -179,7 +180,7 @@ export function BangTinPage() {
       <Card
         style={{
           marginBottom: 16,
-          background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 55%, #0ea5e9 100%)',
+          background: 'linear-gradient(135deg, #0f5aa8 0%, #1a74c9 55%, #38a3d1 100%)',
           border: 'none',
         }}
         styles={{ body: { padding: 20 } }}
@@ -246,8 +247,8 @@ export function BangTinPage() {
         </Space>
       ) : hienThi.length === 0 ? (
         <Card>
-          <Empty
-            description={
+          <EmptyState
+            title={
               feed.data?.bai.length
                 ? 'Không có bài tuyển dụng nào khớp bộ lọc. Thử đổi bộ lọc hoặc từ khoá khác.'
                 : 'Hiện chưa có bài tuyển dụng nào được duyệt.'

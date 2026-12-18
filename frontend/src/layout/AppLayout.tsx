@@ -246,7 +246,7 @@ export function AppLayout() {
             placement="bottomRight"
           >
             <button type="button" className="ojt-user-button" aria-label="Mở menu tài khoản">
-              <Avatar icon={<UserOutlined />} style={{ background: '#e0e7ff', color: '#1d4ed8', flexShrink: 0 }} />
+              <Avatar icon={<UserOutlined />} style={{ background: '#e8f1fa', color: '#0f5aa8', flexShrink: 0 }} />
               {isMobile ? null : (
                 <span className="ojt-user-meta">
                   <span className="ojt-user-name">{user?.hoTen}</span>

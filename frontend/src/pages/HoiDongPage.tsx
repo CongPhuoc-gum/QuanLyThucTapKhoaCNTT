@@ -258,7 +258,7 @@ export function HoiDongPage() {
       <PageHeader
         title="Hội đồng chấm điểm"
         description="Trưởng bộ môn/Admin lập hội đồng và gán sinh viên; giảng viên thành viên nhập điểm blind thang 0–10, đủ người mới tính trung bình."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={() => void reloadVaChonLai()}>
               Làm mới
@@ -373,7 +373,7 @@ export function HoiDongPage() {
         open={formOpen}
         okText="Lưu"
         cancelText="Hủy"
-        width={720}
+        width={"min(720px, calc(100vw - 32px))"}
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}

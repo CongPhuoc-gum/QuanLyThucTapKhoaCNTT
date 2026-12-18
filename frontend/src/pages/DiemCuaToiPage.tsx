@@ -1,5 +1,6 @@
 import { ReloadOutlined, TrophyOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Col, Descriptions, Empty, Row, Space, Spin, Statistic, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Descriptions, Row, Space, Spin, Statistic, Tag, Typography } from 'antd'
+import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { XEP_LOAI } from '../constants/labels'
@@ -26,7 +27,7 @@ export function DiemCuaToiPage() {
       <PageHeader
         title="Điểm của tôi"
         description="Điểm tổng kết chỉ hiển thị sau khi giáo vụ khóa và công bố."
-        extra={
+        actions={
           <Button icon={<ReloadOutlined />} onClick={state.reload}>
             Làm mới
           </Button>
@@ -41,9 +42,9 @@ export function DiemCuaToiPage() {
         <Alert type="error" showIcon message="Không tải được điểm" description={state.error} />
       ) : !data ? (
         <Card>
-          <Empty
-            image={<TrophyOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
-            description="Điểm chưa được công bố. Vui lòng quay lại sau khi giáo vụ khóa điểm."
+          <EmptyState
+            icon={<TrophyOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
+            title="Điểm chưa được công bố. Vui lòng quay lại sau khi giáo vụ khóa điểm."
           />
         </Card>
       ) : (

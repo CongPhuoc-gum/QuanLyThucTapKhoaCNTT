@@ -14,7 +14,8 @@ import {
   TeamOutlined,
   TrophyOutlined,
 } from '@ant-design/icons'
-import { Alert, Button, Empty, Skeleton, Tag } from 'antd'
+import { Alert, Button, Skeleton, Tag } from 'antd'
+import { EmptyState } from '../components/EmptyState'
 import dayjs from 'dayjs'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -339,10 +340,7 @@ export function HomePage() {
                       background: '#fff',
                     }}
                   >
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="Hiện chưa có bài tuyển dụng nào đang mở."
-                    />
+                    <EmptyState title="Hiện chưa có bài tuyển dụng nào đang mở." />
                   </div>
                 )}
               </div>
@@ -377,7 +375,7 @@ export function HomePage() {
                     )
                   })
                 ) : (
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có đợt đang mở." />
+                  <EmptyState title="Chưa có đợt đang mở." />
                 )}
               </aside>
             </div>

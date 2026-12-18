@@ -205,7 +205,7 @@ export function DanhGiaPage({ loai }: Props) {
       <PageHeader
         title={cauHinh.tieuDe}
         description={cauHinh.moTa}
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới

@@ -182,6 +182,7 @@ export function BaiNopPage() {
             title: '',
             key: 'actions',
             width: 100,
+            fixed: 'right' as const,
             render: (_: unknown, record: BaiNop) => (
               <Button
                 size="small"
@@ -203,7 +204,7 @@ export function BaiNopPage() {
       <PageHeader
         title="Bài nộp"
         description="Sinh viên nộp báo cáo theo lịch; mỗi lần nộp tạo một phiên bản mới. Giảng viên/mentor xem và chấm điểm từng bài."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới

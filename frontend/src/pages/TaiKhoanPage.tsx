@@ -39,7 +39,7 @@ export function TaiKhoanPage() {
       <PageHeader
         title="Tài khoản của tôi"
         description="Thông tin tài khoản đang đăng nhập trong hệ thống."
-        extra={
+        actions={
           <Space>
             <Button icon={<ReloadOutlined />} onClick={handleReload}>
               Làm mới

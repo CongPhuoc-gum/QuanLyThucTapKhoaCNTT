@@ -1,5 +1,6 @@
 import { DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, App as AntdApp, Button, Card, Col, Empty, Progress, Row, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Progress, Row, Select, Space, Spin, Statistic, Table, Tag, Typography } from 'antd'
+import { EmptyState } from '../components/EmptyState'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
@@ -60,7 +61,7 @@ export function ThongKeDiemPage() {
       <PageHeader
         title="Thống kê điểm"
         description="Tiến độ chốt/công bố điểm, điểm trung bình, tỉ lệ đạt và phân bố xếp loại theo đợt."
-        extra={
+        actions={
           <Space wrap>
             <Select
               style={{ width: '100%', maxWidth: 320, minWidth: 220 }}
@@ -87,7 +88,7 @@ export function ThongKeDiemPage() {
 
       {!dots.loading && !dots.data?.length ? (
         <Card>
-          <Empty description="Chưa có đợt thực tập nào" />
+          <EmptyState title="Chưa có đợt thực tập nào" />
         </Card>
       ) : dashboard.loading && !data ? (
         <div style={{ padding: 48, textAlign: 'center' }}>
@@ -97,7 +98,7 @@ export function ThongKeDiemPage() {
         <Alert type="error" showIcon message="Không tải được thống kê" description={dashboard.error} />
       ) : !data ? (
         <Card>
-          <Empty description="Chọn đợt thực tập để xem thống kê" />
+          <EmptyState title="Chọn đợt thực tập để xem thống kê" />
         </Card>
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -135,7 +136,7 @@ export function ThongKeDiemPage() {
             <Col xs={24} lg={10}>
               <Card title="Phân bố xếp loại">
                 {data.danhSachXepLoai.length === 0 ? (
-                  <Empty description="Chưa có dữ liệu" />
+                  <EmptyState title="Chưa có dữ liệu" />
                 ) : (
                   <Space direction="vertical" size={10} style={{ width: '100%' }}>
                     {data.danhSachXepLoai.map((item) => {

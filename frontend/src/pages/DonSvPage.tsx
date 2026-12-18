@@ -223,7 +223,7 @@ export function DonSvPage() {
       <PageHeader
         title="Đơn của sinh viên"
         description="Sinh viên nộp đơn đổi chỗ thực tập hoặc làm thêm doanh nghiệp thứ 2; Trưởng bộ môn/Trưởng khoa duyệt."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới

@@ -304,7 +304,7 @@ export function DoanhNghiepPage() {
       <PageHeader
         title="Doanh nghiệp"
         description="Danh sách đối tác doanh nghiệp trong hệ thống. Trưởng bộ môn/Trưởng khoa/Admin có thể ngừng hợp tác (bị chặn khi còn phiên đang thực tập)."
-        extra={
+        actions={
           <Button icon={<ReloadOutlined />} onClick={list.reload}>
             Làm mới
           </Button>
@@ -378,7 +378,7 @@ export function DoanhNghiepPage() {
       <Modal
         title={`Gửi thư — ${thuTarget?.tenDoanhNghiep ?? ''}`}
         open={Boolean(thuTarget)}
-        width={760}
+        width={"min(760px, calc(100vw - 32px))"}
         confirmLoading={saving}
         onCancel={() => setThuTarget(null)}
         destroyOnHidden

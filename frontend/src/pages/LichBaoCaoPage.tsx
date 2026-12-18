@@ -224,6 +224,7 @@ export function LichBaoCaoPage() {
             title: '',
             key: 'actions',
             width: 150,
+            fixed: 'right' as const,
             render: (_: unknown, record: LichBaoCao) => {
               const lichRiengCuaToi = laLichRiengCuaToi(record) && !canManage
               return (
@@ -261,7 +262,7 @@ export function LichBaoCaoPage() {
       <PageHeader
         title="Lịch nộp báo cáo"
         description="Trưởng bộ môn/Admin tạo mốc chung; giảng viên hướng dẫn tạo lịch riêng cho nhóm mình (không muộn hơn mốc chung)."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -326,7 +327,7 @@ export function LichBaoCaoPage() {
         title={editing ? 'Cập nhật lịch nộp' : caNhanMode ? 'Tạo lịch cho nhóm của tôi' : 'Tạo lịch nộp báo cáo'}
         okText="Lưu"
         cancelText="Hủy"
-        width={720}
+        width="min(720px, calc(100vw - 32px))"
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}

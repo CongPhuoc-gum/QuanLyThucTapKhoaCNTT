@@ -558,7 +558,7 @@ export function NguoiDungPage() {
       <PageHeader
         title="Tài khoản người dùng"
         description="Cấp lẻ cho từng người hoặc import hàng loạt từ Excel (cả lớp, cả khoa); mật khẩu ban đầu giống nhau cho mọi tài khoản."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -633,7 +633,7 @@ export function NguoiDungPage() {
         title={editing ? 'Cập nhật người dùng' : 'Cấp tài khoản mới'}
         okText="Lưu"
         cancelText="Hủy"
-        width={860}
+        width={"min(860px, calc(100vw - 32px))"}
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}
@@ -917,7 +917,7 @@ export function NguoiDungPage() {
         open={importOpen}
         title="Cấp tài khoản hàng loạt từ Excel"
         onCancel={() => setImportOpen(false)}
-        width={900}
+        width={"min(900px, calc(100vw - 32px))"}
         forceRender
         footer={[
           <Button key="close" onClick={() => setImportOpen(false)}>

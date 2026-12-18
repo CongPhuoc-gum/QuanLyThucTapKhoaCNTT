@@ -28,6 +28,7 @@ import {
   Tag,
   Tooltip,
   Upload,
+  theme,
 } from 'antd'
 import type { TableColumnsType, UploadProps } from 'antd'
 import dayjs from 'dayjs'
@@ -86,6 +87,7 @@ interface DotFormValues {
 
 /** Quản lý đợt thực tập (P2.1): mọi vai trò xem, Trưởng bộ môn/admin tạo – sửa – đổi trạng thái; giáo vụ/admin nạp đăng ký học phần. */
 export function DotOjtPage() {
+  const { token } = theme.useToken()
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
@@ -465,6 +467,7 @@ export function DotOjtPage() {
             title: '',
             key: 'actions',
             width: 165,
+            fixed: 'right' as const,
             render: (_: unknown, record: DotOjt) => (
               <Space>
                 {canDangKyHocPhan ? (
@@ -510,7 +513,7 @@ export function DotOjtPage() {
       <PageHeader
         title="Đợt thực tập"
         description="Quản lý các đợt thực tập tốt nghiệp, thời gian đăng ký và trọng số điểm."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -552,7 +555,7 @@ export function DotOjtPage() {
         title={editing ? 'Cập nhật đợt thực tập' : 'Tạo đợt thực tập'}
         okText="Lưu"
         cancelText="Hủy"
-        width={900}
+        width="min(900px, calc(100vw - 32px))"
         confirmLoading={saving}
         onCancel={() => {
           setOpenForm(false)
@@ -720,11 +723,11 @@ export function DotOjtPage() {
             size="small"
             title="Thành phần điểm của đợt"
             extra={
-              <span style={{ color: tongTrongSo === 100 ? undefined : '#cf1322', fontWeight: 600 }}>
+              <span style={{ color: tongTrongSo === 100 ? undefined : token.colorError, fontWeight: 600 }}>
                 Tổng trọng số: {tongTrongSo}%
               </span>
             }
-            style={{ marginBottom: 12 }}
+            style={{ marginBottom: 12, boxShadow: 'none' }}
           >
             {thanhPhan.map((row, index) => (
               <Row key={index} gutter={8} align="middle" style={{ marginBottom: 8 }}>
@@ -783,7 +786,7 @@ export function DotOjtPage() {
               Thêm thành phần
             </Button>
             {tongTrongSo !== 100 ? (
-              <div style={{ color: '#cf1322', marginTop: 8 }}>
+              <div style={{ color: token.colorError, marginTop: 8 }}>
                 Tổng trọng số phải bằng 100% mới lưu được đợt.
               </div>
             ) : null}
@@ -794,7 +797,7 @@ export function DotOjtPage() {
               size="small"
               title="Danh sách sinh viên đăng ký học phần"
               extra={<span className="ojt-muted">Tùy chọn — import ngay khi tạo đợt</span>}
-              style={{ marginTop: 4 }}
+              style={{ marginTop: 4, boxShadow: 'none' }}
             >
               <Row gutter={12}>
                 <Col xs={24} md={12}>
@@ -927,7 +930,7 @@ export function DotOjtPage() {
                 <strong>Chi tiết lỗi</strong>
                 <ul style={{ maxHeight: 220, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
                   {ketQuaDangKy.loi.map((loi) => (
-                    <li key={loi} style={{ color: '#b91c1c' }}>
+                    <li key={loi} style={{ color: token.colorError }}>
                       {loi}
                     </li>
                   ))}
@@ -940,7 +943,7 @@ export function DotOjtPage() {
                 <strong>Dòng bỏ qua</strong>
                 <ul style={{ maxHeight: 180, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
                   {ketQuaDangKy.daBoQua.map((loi) => (
-                    <li key={loi} style={{ color: '#b45309' }}>
+                    <li key={loi} style={{ color: token.colorWarning }}>
                       {loi}
                     </li>
                   ))}

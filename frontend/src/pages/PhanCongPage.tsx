@@ -356,7 +356,7 @@ export function PhanCongPage() {
       <PageHeader
         title="Phân công đợt thực tập"
         description="Theo dõi sinh viên đã có việc/chưa có việc, chốt danh sách bằng random bắt buộc vào tin không phỏng vấn còn slot, phân công GVHD và xin DN mở thêm chỉ tiêu."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={reloadSauThaoTac}>
               Làm mới

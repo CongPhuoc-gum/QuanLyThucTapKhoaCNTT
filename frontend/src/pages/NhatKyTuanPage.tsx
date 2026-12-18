@@ -232,6 +232,7 @@ export function NhatKyTuanPage() {
       title: '',
       key: 'actions',
       width: 220,
+      fixed: 'right' as const,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -294,7 +295,7 @@ export function NhatKyTuanPage() {
       <PageHeader
         title="Nhật ký tuần"
         description="Sinh viên nộp nhật ký từng tuần; mentor doanh nghiệp duyệt trong 7 ngày, quá hạn giảng viên duyệt thay."
-        extra={
+        actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
@@ -351,7 +352,7 @@ export function NhatKyTuanPage() {
         title={editing ? `Sửa nhật ký tuần ${editing.tuan}` : 'Nộp nhật ký tuần'}
         okText="Lưu"
         cancelText="Hủy"
-        width={720}
+        width="min(720px, calc(100vw - 32px))"
         confirmLoading={saving}
         onCancel={() => setFormOpen(false)}
         onOk={() => form.submit()}
