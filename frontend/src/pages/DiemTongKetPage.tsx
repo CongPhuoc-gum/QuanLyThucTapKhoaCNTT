@@ -201,6 +201,7 @@ export function DiemTongKetPage() {
     {
       title: 'Sinh viên',
       key: 'sv',
+      width: 220,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.hoTenSinhVien ?? record.maSinhVien}</div>
@@ -210,12 +211,12 @@ export function DiemTongKetPage() {
         </div>
       ),
     },
-    { title: 'Giảng viên', dataIndex: 'tenGiangVien', width: 150, render: (v: string | null) => v ?? '—' },
+    { title: 'Giảng viên', dataIndex: 'tenGiangVien', width: 125, render: (v: string | null) => v ?? '—' },
     ...(cacThanhPhan.length > 0
       ? cacThanhPhan.map((tp) => ({
           title: `${tp.tenThanhPhan} (${tp.trongSo}%)`,
           key: `tp-${tp.maThanhPhanDiem}`,
-          width: 165,
+          width: 135,
           render: (_: unknown, record: DiemTongKet) => {
             const diem = record.diemThanhPhan?.find((t) => t.maThanhPhan === tp.maThanhPhanDiem)?.diem ?? null
             return (
@@ -240,7 +241,7 @@ export function DiemTongKetPage() {
           {
             title: 'Điểm thành phần',
             key: 'thanhPhan',
-            width: 150,
+            width: 140,
             render: (_: unknown, record: DiemTongKet) => (
               <div style={{ fontSize: 12 }}>
                 <div>
@@ -256,7 +257,7 @@ export function DiemTongKetPage() {
     {
       title: 'Tổng',
       key: 'tong',
-      width: 150,
+      width: 140,
       render: (_, record) => (
         <div>
           <Tag color="blue">Tự động: {formatScore(record.diemTongTuDong)}</Tag>
@@ -284,7 +285,8 @@ export function DiemTongKetPage() {
     {
       title: '',
       key: 'actions',
-      width: 150,
+      width: 165,
+      fixed: 'right',
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
@@ -426,12 +428,12 @@ export function DiemTongKetPage() {
           </div>
         ) : null}
 
-        <DataTable list={list} columns={columns} rowKey="maDiem" scrollX={1000} emptyText="Chưa có bảng điểm" />
+        <DataTable list={list} columns={columns} rowKey="maDiem" emptyText="Chưa có bảng điểm" />
       </Card>
 
-      <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width={680} onClose={() => setDetail(null)}>
+      <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width="min(720px, calc(100vw - 32px))" onClose={() => setDetail(null)}>
         {detail ? (
-          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
+          <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label="Sinh viên">
               {detail.hoTenSinhVien} ({detail.maSoSinhVien ?? '—'})
             </Descriptions.Item>

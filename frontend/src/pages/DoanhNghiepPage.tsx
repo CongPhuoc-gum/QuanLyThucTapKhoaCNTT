@@ -194,6 +194,7 @@ export function DoanhNghiepPage() {
     {
       title: 'Doanh nghiệp',
       key: 'dn',
+      width: 240,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenDoanhNghiep}</div>
@@ -204,18 +205,20 @@ export function DoanhNghiepPage() {
     {
       title: 'Địa chỉ',
       dataIndex: 'diaChiTruSo',
+      width: 190,
+      responsive: ['lg'],
       render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 170,
+      width: 140,
       render: (value: string | null) => <StatusTag map={TRANG_THAI_DOANH_NGHIEP} value={value} />,
     },
     {
       title: 'Uy tín DN',
       key: 'uyTin',
-      width: 170,
+      width: 140,
       render: (_, record) =>
         record.diemUyTin !== null && record.diemUyTin !== undefined ? (
           <Tag color="gold">{record.diemUyTin}/5 ({record.soFeedback} lượt)</Tag>
@@ -226,7 +229,7 @@ export function DoanhNghiepPage() {
     {
       title: 'Hoạt động',
       key: 'hoatDong',
-      width: 230,
+      width: 190,
       render: (_, record) => (
         <div>
           <div>
@@ -241,7 +244,7 @@ export function DoanhNghiepPage() {
     {
       title: 'Tài khoản đăng nhập',
       key: 'taiKhoan',
-      width: 200,
+      width: 160,
       render: (_, record) =>
         (record.soTaiKhoanDangNhap ?? 0) === 0 ? (
           <Link to="/de-xuat-doanh-nghiep">
@@ -256,7 +259,8 @@ export function DoanhNghiepPage() {
     {
       title: '',
       key: 'actions',
-      width: 260,
+      width: 240,
+      fixed: 'right',
       render: (_, record) => (
         <Space wrap>
           {laHrCuaDn && user?.maDoanhNghiep === record.maDoanhNghiep ? (

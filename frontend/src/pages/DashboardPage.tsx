@@ -46,7 +46,7 @@ interface QuickLink {
   icon: ReactNode
 }
 
-function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
+function buildStatsForRole(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
   if (vaiTro === R.SinhVien) {
     return [
       {
@@ -192,6 +192,56 @@ function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
     ]
   }
 
+  if (vaiTro === R.TrungBoMon || vaiTro === R.LanhDaoKhoa || vaiTro === R.TrungKhoa) {
+    const laTrungBoMon = vaiTro === R.TrungBoMon
+    const laLanhDaoKhoa = vaiTro === R.LanhDaoKhoa
+    return [
+      ...(laTrungBoMon
+        ? [
+            {
+              key: 'bai-cho-duyet',
+              title: 'Bài tuyển dụng chờ duyệt',
+              icon: <BankOutlined />,
+              link: '/bai-tuyen-dung',
+              load: () => countOf('/bai-tuyen-dung', { trangThaiDuyet: 'ChoDuyet' }),
+            } satisfies StatItem,
+          ]
+        : []),
+      {
+        key: 'de-xuat-cho-duyet',
+        title: 'Đề xuất DN chờ duyệt',
+        icon: <BankOutlined />,
+        link: '/de-xuat-doanh-nghiep',
+        load: () => countOf('/de-xuat-doanh-nghiep', { trangThai: 'ChoDuyet' }),
+      } satisfies StatItem,
+      ...(laTrungBoMon || laLanhDaoKhoa
+        ? [
+            {
+              key: 'don-cho-duyet',
+              title: 'Đơn SV chờ duyệt',
+              icon: <SolutionOutlined />,
+              link: '/don-sv',
+              load: () => countOf('/don-sv', { trangThai: 'ChoDuyet' }),
+            } satisfies StatItem,
+          ]
+        : []),
+      {
+        key: 'to-trinh',
+        title: 'Tờ trình chờ duyệt',
+        icon: <SolutionOutlined />,
+        link: '/to-trinh',
+        load: () => countOf('/to-trinh-dn-ngoai', { trangThaiDuyet: 'ChoDuyet' }),
+      } satisfies StatItem,
+      {
+        key: 'dot',
+        title: 'Đợt thực tập',
+        icon: <CalendarOutlined />,
+        link: '/dot-ojt',
+        load: () => countOf('/dot-ojt'),
+      } satisfies StatItem,
+    ]
+  }
+
   if (R_XEM_TOAN_BO.includes(vaiTro)) {
     return [
       {
@@ -221,6 +271,24 @@ function buildStats(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
   return []
 }
 
+/**
+ * Gộp thẻ số liệu của MỌI vai trò trong tài khoản (chính + kiêm nhiệm phụ),
+ * khử trùng theo key — tài khoản kiêm nhiệm thấy cả việc của vai trò chính lẫn phụ.
+ */
+function buildStats(cacVaiTro: string[], vaiTroNoiBo?: string): StatItem[] {
+  const ketQua: StatItem[] = []
+  const seen = new Set<string>()
+  for (const vaiTro of cacVaiTro) {
+    for (const item of buildStatsForRole(vaiTro, vaiTroNoiBo)) {
+      if (!seen.has(item.key)) {
+        seen.add(item.key)
+        ketQua.push(item)
+      }
+    }
+  }
+  return ketQua.slice(0, 8)
+}
+
 /** Tổng quan sau đăng nhập: lời chào, số liệu theo vai trò và lối tắt công việc. */
 export function DashboardPage() {
   const { user, hasRole } = useAuth()
@@ -229,12 +297,13 @@ export function DashboardPage() {
   const vaiTroNoiBo = user?.vaiTroNoiBo
   const laHrNoiBo = !vaiTroNoiBo || vaiTroNoiBo === 'HR' || vaiTroNoiBo === 'CaHai'
   const laMentorNoiBo = !vaiTroNoiBo || vaiTroNoiBo === 'Mentor' || vaiTroNoiBo === 'CaHai'
-  const stats = buildStats(vaiTro, vaiTroNoiBo ?? undefined)
+  const cacVaiTro = [vaiTro, ...(user?.vaiTroPhu ?? '').split(',').map((s) => s.trim()).filter(Boolean)]
+  const stats = buildStats(cacVaiTro, vaiTroNoiBo ?? undefined)
 
   const { data: values, error } = useAsync(async () => {
     const results = await Promise.all(stats.map((item) => item.load().catch(() => 0)))
     return results
-  }, [vaiTro, vaiTroNoiBo])
+  }, [vaiTro, vaiTroNoiBo, user?.vaiTroPhu])
 
   const role = meta(VAI_TRO, vaiTro)
   const noiBoRole = vaiTroNoiBo ? meta(VAI_TRO_NOI_BO, vaiTroNoiBo) : null
@@ -271,9 +340,13 @@ export function DashboardPage() {
       label: 'Chấm điểm quá trình',
       icon: <CheckSquareOutlined />,
     },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng', icon: <FileTextOutlined /> },
+    { show: hasRole(R.TrungBoMon, R.Admin), to: '/bai-tuyen-dung', label: 'Duyệt bài tuyển dụng', icon: <FileTextOutlined /> },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/nguoi-dung', label: 'Cấp tài khoản / Import Excel', icon: <TeamOutlined /> },
-    { show: hasRole(R.GiaoVu, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập', icon: <CalendarOutlined /> },
+    { show: hasRole(R.TrungBoMon, R.Admin), to: '/dot-ojt', label: 'Quản lý đợt thực tập', icon: <CalendarOutlined /> },
+    { show: hasRole(R.TrungBoMon), to: '/phan-cong', label: 'Phân công đợt', icon: <IdcardOutlined /> },
+    { show: hasRole(R.TrungBoMon, R.LanhDaoKhoa), to: '/de-xuat-doanh-nghiep', label: 'Duyệt đề xuất doanh nghiệp', icon: <BankOutlined /> },
+    { show: hasRole(R.TrungBoMon, R.LanhDaoKhoa), to: '/don-sv', label: 'Duyệt đơn của sinh viên', icon: <SolutionOutlined /> },
+    { show: hasRole(R.LanhDaoKhoa, R.Admin), to: '/diem-tong-ket', label: 'Khóa công bố điểm', icon: <TrophyOutlined /> },
     { show: hasRole(R.GiaoVu, R.Admin), to: '/thong-ke-diem', label: 'Xem thống kê điểm', icon: <BarChartOutlined /> },
     {
       show: hasRole(R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon),

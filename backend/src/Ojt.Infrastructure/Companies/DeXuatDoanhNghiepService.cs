@@ -156,6 +156,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
         var total = await q.CountAsync(cancellationToken);
 
         var entities = await q
+            .Include(d => d.NguoiDeXuat)
             .OrderByDescending(d => d.NgayTao)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)

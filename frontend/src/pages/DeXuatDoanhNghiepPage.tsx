@@ -209,7 +209,7 @@ export function DeXuatDoanhNghiepPage() {
     {
       title: 'Doanh nghiệp',
       key: 'dn',
-      width: 260,
+      width: 235,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenDoanhNghiep}</div>
@@ -223,7 +223,7 @@ export function DeXuatDoanhNghiepPage() {
     {
       title: 'HR / Mentor',
       key: 'hr',
-      width: 240,
+      width: 215,
       render: (_, record) => (
         <div>
           <div>HR: {record.hoTenHr} ({record.emailHr})</div>
@@ -236,31 +236,32 @@ export function DeXuatDoanhNghiepPage() {
     {
       title: 'Người đề xuất',
       dataIndex: 'hoTenNguoiDeXuat',
-      width: 160,
+      width: 135,
       render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 130,
+      width: 115,
       render: (value: string) => <StatusTag map={TRANG_THAI_DE_XUAT} value={value} />,
     },
     {
       title: 'Doanh nghiệp đã tạo',
       key: 'daTao',
-      width: 180,
+      width: 145,
       render: (_, record) => record.tenDoanhNghiepDaTao ?? (record.maDoanhNghiep ? 'Đã gắn' : 'Chưa tạo'),
     },
     {
       title: 'Ngày gửi',
       dataIndex: 'ngayTao',
-      width: 150,
+      width: 135,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '',
       key: 'actions',
       width: 90,
+      fixed: 'right',
       render: (_, record) => (
         <Button size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>
           Xem

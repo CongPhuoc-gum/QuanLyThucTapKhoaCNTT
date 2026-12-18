@@ -169,6 +169,7 @@ public class DeXuatDoanhNghiepServiceTests
 
         var ds = await TaoService(c, NguoiDeXuat(c)).DanhSachAsync(new DeXuatDoanhNghiepQuery());
         Assert.Single(ds.Items);
+        Assert.False(string.IsNullOrWhiteSpace(ds.Items[0].HoTenNguoiDeXuat));
 
         // Giảng viên khác xem chi tiết đề xuất của người khác → 404.
         var gvKhac = new FakeCurrentUser { VaiTro = VaiTro.GiangVien, MaNguoiDung = Guid.NewGuid().ToString() };
