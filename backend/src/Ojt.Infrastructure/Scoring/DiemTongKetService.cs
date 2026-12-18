@@ -627,7 +627,7 @@ public class DiemTongKetService : IDiemTongKetService
             await LayBanVaHoiDongChoNhapDiemAsync(ban, ban.MaDot, cancellationToken, trackedBan: false);
 
         var laDieuPhoi = _currentUser.CacVaiTro.Any(v =>
-            v is VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa or VaiTro.Admin);
+            v is VaiTro.TrungBoMon or VaiTro.TrungKhoa or VaiTro.LanhDaoKhoa or VaiTro.Admin);
         if (laDieuPhoi)
         {
             var maGvHint = _currentUser.IsInRole(VaiTro.GiangVien)

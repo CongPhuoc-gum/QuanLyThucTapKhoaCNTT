@@ -292,7 +292,7 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
     private async Task<IQueryable<DanhGiaSanPham>> ApDungDataScopeAsync(
         IQueryable<DanhGiaSanPham> q, CancellationToken cancellationToken)
     {
-        if (VaiTro.DuocXemToanBo(_currentUser.CacVaiTro)) return q;
+        if (DanhGiaHelper.LaXemToanBoPhieu(_currentUser)) return q;
 
         if (_currentUser.IsInRole(VaiTro.SinhVien))
         {
@@ -317,7 +317,7 @@ public class DanhGiaSanPhamService : IDanhGiaSanPhamService
 
     private async Task KiemTraQuyenXemAsync(DanhGiaSanPham dg, CancellationToken cancellationToken)
     {
-        if (VaiTro.DuocXemToanBo(_currentUser.CacVaiTro)) return;
+        if (DanhGiaHelper.LaXemToanBoPhieu(_currentUser)) return;
 
         var phien = dg.PhienOjt ?? throw AppException.NotFound("Không tìm thấy phiếu đánh giá sản phẩm.");
 

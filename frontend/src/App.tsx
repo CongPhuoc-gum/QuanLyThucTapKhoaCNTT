@@ -157,7 +157,7 @@ export default function App() {
               <Route
                 path="/hoi-dong"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa]}>
                     <HoiDongPage />
                   </RequireRole>
                 }
@@ -177,7 +177,7 @@ export default function App() {
               <Route
                 path="/lich-bao-cao"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}>
                     <LichBaoCaoPage />
                   </RequireRole>
                 }

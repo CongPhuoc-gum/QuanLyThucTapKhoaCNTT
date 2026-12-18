@@ -121,7 +121,7 @@ public class DiemTongKetController : ControllerBase
 
     /// <summary>Xem trạng thái nhập điểm hội đồng (GV thành viên xem blind; điều phối xem chi tiết).</summary>
     [HttpGet("{maDiem}/diem-hoi-dong")]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DiemHoiDongTrangThaiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

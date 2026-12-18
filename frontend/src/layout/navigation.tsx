@@ -147,7 +147,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/hoi-dong',
         label: 'Hội đồng chấm điểm',
         icon: <SafetyCertificateOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa],
       },
       {
         path: '/ho-so-ca-nhan',
@@ -167,7 +167,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/lich-bao-cao',
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
       },
       {
         path: '/bai-nop',

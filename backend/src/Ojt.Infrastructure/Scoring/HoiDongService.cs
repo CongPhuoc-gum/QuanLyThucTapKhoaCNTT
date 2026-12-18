@@ -29,8 +29,9 @@ public class HoiDongService : IHoiDongService
     private string? VaiTroQuanLy => _currentUser.CacVaiTro
         .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
 
+    // Đọc danh sách hội đồng: gồm cả Trưởng khoa (TrungKhoa) — chỉ ĐỌC, quản trị vẫn qua VaiTroQuanLy.
     private bool LaDocTatCa => _currentUser.CacVaiTro.Any(v =>
-        v is VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa or VaiTro.Admin or VaiTro.GiaoVu);
+        v is VaiTro.TrungBoMon or VaiTro.TrungKhoa or VaiTro.LanhDaoKhoa or VaiTro.Admin or VaiTro.GiaoVu);
 
     private void YeuCauQuyenQuanLy()
     {

@@ -20,6 +20,15 @@ internal static class DanhGiaHelper
         PropertyNameCaseInsensitive = true
     };
 
+    /// <summary>
+    /// Quyền XEM phiếu chấm toàn bộ: chỉ Admin/Giáo vụ (kể cả kiêm nhiệm lãnh đạo).
+    /// Lãnh đạo THUẦN (chỉ TrungBoMon/TrungKhoa/LanhDaoKhoa) KHÔNG xem phiếu qua API theo chốt
+    /// "lãnh đạo không xem phiếu chấm" — rơi xuống các nhánh DataScope còn lại (GVHD chỉ phiên mình...).
+    /// Hàm chấm/sửa/xác nhận giữ nguyên quyền riêng, không dùng helper này.
+    /// </summary>
+    public static bool LaXemToanBoPhieu(ICurrentUser currentUser)
+        => currentUser.CacVaiTro.Any(v => v is VaiTro.Admin or VaiTro.GiaoVu);
+
     public static string GhiDiemJson(IReadOnlyCollection<DiemTieuChiRubric> ds)
         => JsonSerializer.Serialize(ds, JsonOptions);
 

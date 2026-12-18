@@ -1364,6 +1364,73 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task HoiDong_TrungKhoa_DocDuocNhungKhongQuanTriDuoc()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var (_, hd, ban) = await ChuanBiHoiDongAsync(c, c.GiangVien1, c.GiangVien2);
+        await TaoDiemTongKetService(c, GiangVien1(c)).NhapDiemHoiDongAsync(ban.MaDiem,
+            new NhapDiemHoiDongRequest { Diem = 8m });
+
+        var trungKhoa = new FakeCurrentUser { VaiTro = VaiTro.TrungKhoa };
+
+        // Đọc danh sách hội đồng được (điều phối) và xem chi tiết điểm từng GV.
+        var ds = await TaoHoiDongService(c, trungKhoa).DanhSachAsync(BoiCanh.MaDot);
+        Assert.Contains(ds, h => h.MaHoiDong == hd.MaHoiDong);
+
+        var chiTiet = await TaoDiemTongKetService(c, trungKhoa).XemDiemHoiDongAsync(ban.MaDiem);
+        Assert.NotNull(chiTiet.DanhSachChiTiet);
+        Assert.Contains(chiTiet.DanhSachChiTiet, d => d.Diem == 8m);
+
+        // Quản trị vẫn bị chặn.
+        var exTao = await Assert.ThrowsAsync<AppException>(() =>
+            TaoHoiDongService(c, trungKhoa).TaoAsync(new TaoHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                TenHoiDong = "HĐ Trưởng khoa tạo",
+                MaCacGiangVien = new List<string> { c.GiangVien1.Id }
+            }));
+        Assert.Equal(403, exTao.StatusCode);
+    }
+
+    [Fact]
+    public async Task XemPhieu_LanhDaoThuan_BiChan_GvKiemNhiemXemDuocPhieuCuaMinh()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var chamDn = await TaoDanhGiaThucTapService(c, Mentor1(c))
+            .ChamAsync(ChamRequest(c, c.Phien1, c.RubricDn, 8m, 8m, 8m, 8m));
+
+        // Lãnh đạo thuần: chi tiết bị chặn 404 ẩn tồn tại (đúng pattern truy cập chéo hiện hành),
+        // danh sách rỗng.
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+        var ex404 = await Assert.ThrowsAsync<AppException>(() =>
+            TaoDanhGiaThucTapService(c, tBM).ChiTietAsync(chamDn.MaDanhGia));
+        Assert.Equal(404, ex404.StatusCode);
+
+        var dsLanhDao = await TaoDanhGiaThucTapService(c, tBM).DanhSachAsync(new DanhGiaQuery());
+        Assert.Empty(dsLanhDao.Items);
+
+        // GV kiêm nhiệm TBM vẫn xem phiếu của phiên mình phụ trách như GVHD bình thường.
+        var gvKiemNhiem = new FakeCurrentUser
+        {
+            MaNguoiDung = c.NguoiDungGv1.Id,
+            VaiTro = VaiTro.GiangVien,
+            VaiTroPhu = VaiTro.TrungBoMon
+        };
+        var xem = await TaoDanhGiaThucTapService(c, gvKiemNhiem).ChiTietAsync(chamDn.MaDanhGia);
+        Assert.Equal(chamDn.MaDanhGia, xem.MaDanhGia);
+        var dsGv = await TaoDanhGiaThucTapService(c, gvKiemNhiem).DanhSachAsync(new DanhGiaQuery());
+        Assert.Contains(dsGv.Items, x => x.MaDanhGia == chamDn.MaDanhGia);
+
+        // GV khác vẫn 404 như cũ; mentor được gán vẫn xem được.
+        var exGvKhac = await Assert.ThrowsAsync<AppException>(() =>
+            TaoDanhGiaThucTapService(c, GiangVien2(c)).ChiTietAsync(chamDn.MaDanhGia));
+        Assert.Equal(404, exGvKhac.StatusCode);
+
+        var xemMentor = await TaoDanhGiaThucTapService(c, Mentor1(c)).ChiTietAsync(chamDn.MaDanhGia);
+        Assert.Equal(chamDn.MaDanhGia, xemMentor.MaDanhGia);
+    }
+
+    [Fact]
     public async Task GanSinhVienHoiDong_ChuaDangKy_422_DaOThuOctKhac_422()
     {
         await using var c = await BoiCanh.TaoAsync();
