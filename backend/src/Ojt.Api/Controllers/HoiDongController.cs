@@ -67,6 +67,24 @@ public class HoiDongController : ControllerBase
             ApiResponse<HoiDongResponse>.Ok(data, "Đã tạo hội đồng chấm điểm.", TraceId));
     }
 
+    /// <summary>Tạo hàng loạt nhiều hội đồng kèm sinh viên trong 1 transaction (wizard Chia hội đồng).</summary>
+    [HttpPost("them-hang-loat")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<List<HoiDongResponse>>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ThemHangLoat(
+        [FromBody] TaoHangLoatHoiDongRequest request,
+        CancellationToken cancellationToken)
+    {
+        var data = await _service.ThemHangLoatAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<List<HoiDongResponse>>.Ok(data, "Đã tạo các hội đồng chấm điểm.", TraceId));
+    }
+
     /// <summary>Cập nhật hội đồng + đồng bộ thành viên (gỡ GV đã nhập điểm → 409).</summary>
     [HttpPut("{maHoiDong}")]
     [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]

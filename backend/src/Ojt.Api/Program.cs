@@ -283,6 +283,7 @@ builder.Services.AddScoped<IValidator<GuiThuDoanhNghiepRequest>, GuiThuDoanhNghi
 builder.Services.AddScoped<IHoiDongService, HoiDongService>();
 builder.Services.AddScoped<IFeedbackDnService, FeedbackDnService>();
 builder.Services.AddScoped<IValidator<TaoHoiDongRequest>, TaoHoiDongRequestValidator>();
+builder.Services.AddScoped<IValidator<TaoHangLoatHoiDongRequest>, TaoHangLoatHoiDongRequestValidator>();
 builder.Services.AddScoped<IValidator<SuaHoiDongRequest>, SuaHoiDongRequestValidator>();
 builder.Services.AddScoped<IValidator<GanSinhVienHoiDongRequest>, GanSinhVienHoiDongRequestValidator>();
 builder.Services.AddScoped<IValidator<NhapDiemHoiDongRequest>, NhapDiemHoiDongRequestValidator>();

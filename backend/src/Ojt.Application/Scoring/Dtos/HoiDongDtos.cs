@@ -21,6 +21,29 @@ public class TaoHoiDongRequest
     public List<string> MaCacGiangVien { get; set; } = new();
 }
 
+/// <summary>Tạo nhiều hội đồng trong một đợt (wizard "Chia hội đồng") — validate toàn bộ trước khi tạo bất kỳ bản ghi nào.</summary>
+public class TaoHangLoatHoiDongRequest
+{
+    [Required(ErrorMessage = "Đợt thực tập không được để trống.")]
+    public string MaDot { get; set; } = string.Empty;
+
+    public List<HangMucTaoHoiDong> CacHoiDong { get; set; } = new();
+}
+
+/// <summary>Một hội đồng trong yêu cầu tạo hàng loạt (sinh viên có thể trống — tạo trước, gán sau).</summary>
+public class HangMucTaoHoiDong
+{
+    [Required(ErrorMessage = "Tên hội đồng không được để trống.")]
+    [MaxLength(150, ErrorMessage = "Tên hội đồng tối đa 150 ký tự.")]
+    public string TenHoiDong { get; set; } = string.Empty;
+
+    [MaxLength(100, ErrorMessage = "Phòng tối đa 100 ký tự.")]
+    public string? Phong { get; set; }
+
+    public List<string> MaCacGiangVien { get; set; } = new();
+    public List<string> MaCacSinhVien { get; set; } = new();
+}
+
 /// <summary>Sửa hội đồng + đồng bộ danh sách giảng viên thành viên.</summary>
 public class SuaHoiDongRequest
 {

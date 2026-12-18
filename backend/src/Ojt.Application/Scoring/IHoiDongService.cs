@@ -12,6 +12,9 @@ public interface IHoiDongService
 
     Task<HoiDongResponse> TaoAsync(TaoHoiDongRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Tạo hàng loạt nhiều hội đồng kèm sinh viên trong 1 transaction (wizard Chia hội đồng).</summary>
+    Task<List<HoiDongResponse>> ThemHangLoatAsync(TaoHangLoatHoiDongRequest request, CancellationToken cancellationToken = default);
+
     Task<HoiDongResponse> SuaAsync(string maHoiDong, SuaHoiDongRequest request, CancellationToken cancellationToken = default);
 
     Task XoaAsync(string maHoiDong, CancellationToken cancellationToken = default);

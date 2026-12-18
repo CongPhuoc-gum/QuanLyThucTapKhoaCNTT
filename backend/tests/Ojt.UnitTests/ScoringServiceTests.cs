@@ -1214,8 +1214,8 @@ public class ScoringServiceTests
     // -------------------------------------------------------------------
     // Đợt 3B — hội đồng, feedback, xuất Excel, thống kê
     // -------------------------------------------------------------------
-    private static HoiDongService TaoHoiDongService(BoiCanh c, FakeCurrentUser user)
-        => new(c.Db, user, c.Audit);
+    private static HoiDongService TaoHoiDongService(BoiCanh c, FakeCurrentUser user, FakeThongBaoNotifier? notifier = null)
+        => new(c.Db, user, c.Audit, notifier ?? new FakeThongBaoNotifier());
 
     private static async Task<GiangVien> ThemGiangVienThu3Async(BoiCanh c)
     {
@@ -1361,6 +1361,154 @@ public class ScoringServiceTests
             MaCacGiangVien = new List<string> { c.GiangVien2.Id }
         }));
         Assert.Equal(422, exTrung.StatusCode);
+    }
+
+    [Fact]
+    public async Task ThemHangLoatHoiDong_Tao2HoiDongKemSv_ThongBaoGvThanhVien()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        await DangKyDotAsync(c, c.SinhVien1);
+        var sv2 = await c.Db.SinhViens.FirstAsync(s => s.MaSoSinhVien == "SV0002");
+        await DangKyDotAsync(c, sv2);
+
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+        var notifier = new FakeThongBaoNotifier();
+        var kq = await TaoHoiDongService(c, tBM, notifier).ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+        {
+            MaDot = BoiCanh.MaDot,
+            CacHoiDong = new List<HangMucTaoHoiDong>
+            {
+                new()
+                {
+                    TenHoiDong = "Hội đồng A",
+                    Phong = "P101",
+                    MaCacGiangVien = new List<string> { c.GiangVien1.Id },
+                    MaCacSinhVien = new List<string> { c.SinhVien1.Id }
+                },
+                new()
+                {
+                    TenHoiDong = "Hội đồng B",
+                    MaCacGiangVien = new List<string> { c.GiangVien2.Id },
+                    MaCacSinhVien = new List<string> { sv2.Id }
+                }
+            }
+        });
+
+        Assert.Equal(2, kq.Count);
+        Assert.Contains(kq, h => h.TenHoiDong == "Hội đồng A" && h.TongSinhVien == 1 && h.TongThanhVien == 1);
+        Assert.Contains(kq, h => h.TenHoiDong == "Hội đồng B" && h.TongSinhVien == 1);
+        Assert.Equal(2, await c.Db.HoiDongs.CountAsync());
+        Assert.Contains(notifier.DaGui, x => x.MaNguoiDung == c.GiangVien1.MaNguoiDung);
+        Assert.Contains(notifier.DaGui, x => x.MaNguoiDung == c.GiangVien2.MaNguoiDung);
+        Assert.Equal(2, c.Audit.DaGhi.Count(x => x.HanhDong == HanhDong.Them && x.TenBang == TenBang.HoiDong));
+    }
+
+    [Fact]
+    public async Task ThemHangLoatHoiDong_GvTrungGiuaHaiHoiDong_422VaKhongTaoGi()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        await DangKyDotAsync(c, c.SinhVien1);
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoHoiDongService(c, tBM).ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                CacHoiDong = new List<HangMucTaoHoiDong>
+                {
+                    new() { TenHoiDong = "Hội đồng A", MaCacGiangVien = new List<string> { c.GiangVien1.Id } },
+                    new() { TenHoiDong = "Hội đồng B", MaCacGiangVien = new List<string> { c.GiangVien1.Id } }
+                }
+            }));
+
+        Assert.Equal(422, ex.StatusCode);
+        Assert.Contains("Giảng viên 1", ex.Message);
+        Assert.Equal(0, await c.Db.HoiDongs.CountAsync());
+    }
+
+    [Fact]
+    public async Task ThemHangLoatHoiDong_SvChuaDangKyVaSvDaThuocHdKhacVaTenTrung_422()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        await DangKyDotAsync(c, c.SinhVien1);
+        var sv2 = await c.Db.SinhViens.FirstAsync(s => s.MaSoSinhVien == "SV0002");
+        var tBM = new FakeCurrentUser { VaiTro = VaiTro.TrungBoMon };
+        var service = TaoHoiDongService(c, tBM);
+
+        // Hội đồng sẵn có để SV1 thuộc sẵn + tên "Hội đồng có sẵn".
+        var hdCu = await service.TaoAsync(new TaoHoiDongRequest
+        {
+            MaDot = BoiCanh.MaDot,
+            TenHoiDong = "Hội đồng có sẵn",
+            MaCacGiangVien = new List<string> { c.GiangVien1.Id }
+        });
+        await service.GanSinhVienAsync(hdCu.MaHoiDong,
+            new GanSinhVienHoiDongRequest { MaCacSinhVien = new List<string> { c.SinhVien1.Id } });
+
+        // SV2 chưa đăng ký đợt + SV1 đã thuộc hội đồng khác → 422 gộp, không tạo thêm.
+        var exSv = await Assert.ThrowsAsync<AppException>(() =>
+            service.ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                CacHoiDong = new List<HangMucTaoHoiDong>
+                {
+                    new()
+                    {
+                        TenHoiDong = "Hội đồng mới",
+                        MaCacGiangVien = new List<string> { c.GiangVien2.Id },
+                        MaCacSinhVien = new List<string> { sv2.Id, c.SinhVien1.Id }
+                    }
+                }
+            }));
+        Assert.Equal(422, exSv.StatusCode);
+        Assert.Contains("SV0002", exSv.Message);
+        Assert.Contains("SV0001", exSv.Message);
+        Assert.Equal(1, await c.Db.HoiDongs.CountAsync());
+
+        // Tên trùng hội đồng sẵn có của đợt → 422.
+        var exTen = await Assert.ThrowsAsync<AppException>(() =>
+            service.ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                CacHoiDong = new List<HangMucTaoHoiDong>
+                {
+                    new() { TenHoiDong = "Hội đồng có sẵn", MaCacGiangVien = new List<string> { c.GiangVien2.Id } }
+                }
+            }));
+        Assert.Equal(422, exTen.StatusCode);
+        Assert.Equal(1, await c.Db.HoiDongs.CountAsync());
+
+        // Tên trùng trong cùng request → 422.
+        var gv3 = await ThemGiangVienThu3Async(c);
+        var exTrungRequest = await Assert.ThrowsAsync<AppException>(() =>
+            service.ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                CacHoiDong = new List<HangMucTaoHoiDong>
+                {
+                    new() { TenHoiDong = "Hội đồng trùng nhau", MaCacGiangVien = new List<string> { c.GiangVien2.Id } },
+                    new() { TenHoiDong = "Hội đồng trùng nhau", MaCacGiangVien = new List<string> { gv3.Id } }
+                }
+            }));
+        Assert.Equal(422, exTrungRequest.StatusCode);
+        Assert.Equal(1, await c.Db.HoiDongs.CountAsync());
+    }
+
+    [Fact]
+    public async Task ThemHangLoatHoiDong_GvThuongTao_403()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoHoiDongService(c, GiangVien1(c)).ThemHangLoatAsync(new TaoHangLoatHoiDongRequest
+            {
+                MaDot = BoiCanh.MaDot,
+                CacHoiDong = new List<HangMucTaoHoiDong>
+                {
+                    new() { TenHoiDong = "Hội đồng A", MaCacGiangVien = new List<string> { c.GiangVien1.Id } }
+                }
+            }));
+        Assert.Equal(403, ex.StatusCode);
+        Assert.Equal(0, await c.Db.HoiDongs.CountAsync());
     }
 
     [Fact]

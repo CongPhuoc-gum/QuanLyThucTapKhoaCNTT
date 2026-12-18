@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Notifications;
 using Ojt.Application.Scoring;
 using Ojt.Application.Scoring.Dtos;
 using Ojt.Domain.Constants;
@@ -18,12 +19,14 @@ public class HoiDongService : IHoiDongService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IThongBaoNotifier _notifier;
 
-    public HoiDongService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public HoiDongService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IThongBaoNotifier notifier)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _notifier = notifier;
     }
 
     private string? VaiTroQuanLy => _currentUser.CacVaiTro
@@ -204,6 +207,270 @@ public class HoiDongService : IHoiDongService
         await GhiAuditAsync(HanhDong.Them, hoiDong, "Tạo hội đồng chấm điểm", AuditMoi(hoiDong), cancellationToken);
 
         return await MapAsync(await LayHoiDongAsync(hoiDong.Id, cancellationToken), null, cancellationToken);
+    }
+
+    private static List<string> ChuanHoaIds(List<string>? ids)
+        => (ids ?? new List<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+
+    /// <summary>
+    /// Tạo hàng loạt nhiều hội đồng kèm sinh viên (wizard Chia hội đồng).
+    /// Validate TOÀN BỘ trước khi tạo bất kỳ bản ghi nào (lỗi dồn thành danh sách 422);
+    /// tạo tất cả trong 1 transaction, DbUpdateException → rollback 409.
+    /// </summary>
+    public async Task<List<HoiDongResponse>> ThemHangLoatAsync(
+        TaoHangLoatHoiDongRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenQuanLy();
+
+        var coDot = await _db.DotOjts.AnyAsync(d => d.Id == request.MaDot, cancellationToken);
+        if (!coDot)
+            throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var cacMuc = request.CacHoiDong ?? new List<HangMucTaoHoiDong>();
+        var loi = new List<string>();
+        if (cacMuc.Count == 0)
+            loi.Add("Danh sách hội đồng không được để trống.");
+
+        // Chuẩn hoá từng mục.
+        var cacTen = new List<string>();
+        var cacGvTheoMuc = new List<List<string>>();
+        var cacSvTheoMuc = new List<List<string>>();
+        for (var i = 0; i < cacMuc.Count; i++)
+        {
+            var muc = cacMuc[i];
+            var ten = (muc.TenHoiDong ?? string.Empty).Trim();
+            cacTen.Add(ten);
+            if (ten.Length == 0)
+                loi.Add($"Hội đồng thứ {i + 1}: tên hội đồng không được để trống.");
+            else if (ten.Length > 150)
+                loi.Add($"Hội đồng \"{ten}\": tên tối đa 150 ký tự.");
+            if (!string.IsNullOrWhiteSpace(muc.Phong) && muc.Phong.Trim().Length > 100)
+                loi.Add($"Hội đồng \"{ten}\": phòng tối đa 100 ký tự.");
+
+            var dsGv = ChuanHoaIds(muc.MaCacGiangVien);
+            cacGvTheoMuc.Add(dsGv);
+            if (dsGv.Count == 0)
+                loi.Add($"Hội đồng \"{ten}\": cần ít nhất 1 giảng viên thành viên.");
+
+            cacSvTheoMuc.Add(ChuanHoaIds(muc.MaCacSinhVien));
+        }
+
+        // Tên trùng trong request + trùng tên hội đồng sẵn có của đợt (chưa xoá mềm).
+        var tenTrungTrongRequest = cacTen
+            .Where(t => t.Length > 0)
+            .GroupBy(t => t, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+        foreach (var ten in tenTrungTrongRequest)
+            loi.Add($"Tên hội đồng \"{ten}\" bị trùng trong danh sách tạo.");
+
+        var cacTenDaCo = cacTen.Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (cacTenDaCo.Count > 0)
+        {
+            var tenDaCoTrongDot = await _db.HoiDongs.AsNoTracking()
+                .Where(h => h.MaDot == request.MaDot && cacTenDaCo.Contains(h.TenHoiDong))
+                .Select(h => h.TenHoiDong)
+                .ToListAsync(cancellationToken);
+            // So sánh không phân biệt hoa thường ở tầng bộ nhớ (bắt cả khác hoa thường so với dữ liệu có sẵn).
+            var tenDaCoKhongPhanBiet = await _db.HoiDongs.AsNoTracking()
+                .Where(h => h.MaDot == request.MaDot)
+                .Select(h => h.TenHoiDong)
+                .ToListAsync(cancellationToken);
+            var tenDaTonTai = tenDaCoTrongDot
+                .Concat(tenDaCoKhongPhanBiet.Where(t => cacTenDaCo.Any(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase))))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            foreach (var ten in tenDaTonTai)
+                loi.Add($"Đợt đã có hội đồng tên \"{ten}\".");
+        }
+
+        // GV: tồn tại + không trùng giữa các hội đồng trong cùng request.
+        var tatCaGv = cacGvTheoMuc.SelectMany(x => x).Distinct(StringComparer.Ordinal).ToList();
+        var thongTinGv = await _db.GiangViens.AsNoTracking()
+            .Include(g => g.NguoiDung)
+            .Where(g => tatCaGv.Contains(g.Id))
+            .ToListAsync(cancellationToken);
+        var theoIdGv = thongTinGv.ToDictionary(g => g.Id, StringComparer.Ordinal);
+        foreach (var maGv in tatCaGv.Except(theoIdGv.Keys))
+            loi.Add($"Giảng viên không tồn tại: {maGv}.");
+
+        string TenGv(string maGv) => theoIdGv.TryGetValue(maGv, out var g) ? g.NguoiDung.HoTen : maGv;
+        var gvBiTrung = cacGvTheoMuc
+            .SelectMany(x => x)
+            .GroupBy(x => x, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+        foreach (var maGv in gvBiTrung)
+            loi.Add($"Giảng viên \"{TenGv(maGv)}\" được chọn ở nhiều hội đồng trong cùng yêu cầu.");
+
+        // SV: không trùng giữa các hội đồng; đã đăng ký DaDangKy trong đợt; chưa thuộc hội đồng nào đang hoạt động.
+        var tatCaSv = cacSvTheoMuc.SelectMany(x => x).Distinct(StringComparer.Ordinal).ToList();
+        var svBiTrung = cacSvTheoMuc
+            .SelectMany(x => x)
+            .GroupBy(x => x, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToList();
+        foreach (var maSv in svBiTrung)
+            loi.Add($"Sinh viên {maSv} được gán ở nhiều hội đồng trong cùng yêu cầu.");
+
+        if (tatCaSv.Count > 0)
+        {
+            var daDangKy = await _db.DangKyMons.AsNoTracking()
+                .Where(d => d.MaDot == request.MaDot
+                            && d.TrangThai == TrangThaiDangKyMon.DaDangKy
+                            && tatCaSv.Contains(d.MaSinhVien))
+                .Select(d => d.MaSinhVien)
+                .ToListAsync(cancellationToken);
+            var chuaDangKy = tatCaSv.Except(daDangKy).ToList();
+
+            var mssvTheoId = await _db.SinhViens.AsNoTracking()
+                .Where(s => tatCaSv.Contains(s.Id))
+                .Select(s => new { s.Id, s.MaSoSinhVien })
+                .ToListAsync(cancellationToken);
+            string TenSv(string maSv)
+                => mssvTheoId.FirstOrDefault(s => s.Id == maSv)?.MaSoSinhVien ?? maSv;
+            if (chuaDangKy.Count > 0)
+                loi.Add($"Sinh viên chưa đăng ký học phần trong đợt: {string.Join(", ", chuaDangKy.Select(TenSv))}.");
+
+            var daThuocHd = await _db.HoiDongSinhViens.AsNoTracking()
+                .Where(s => s.MaDot == request.MaDot && tatCaSv.Contains(s.MaSinhVien))
+                .Select(s => s.MaSinhVien)
+                .ToListAsync(cancellationToken);
+            var daThuocHopLe = daThuocHd.Except(chuaDangKy).Distinct().ToList();
+            if (daThuocHopLe.Count > 0)
+                loi.Add($"Sinh viên đã thuộc hội đồng khác cùng đợt: {string.Join(", ", daThuocHopLe.Select(TenSv))}.");
+        }
+
+        if (loi.Count > 0)
+        {
+            throw new AppException(
+                string.Join(" ", loi),
+                422,
+                new Dictionary<string, string[]> { ["cacHoiDong"] = loi.ToArray() });
+        }
+
+        // Tạo trong 1 transaction; hồi sinh dòng tư cách SV đã xoá mềm (UNIQUE toàn phần) như đường gán lẻ.
+        var cacDongSvCu = tatCaSv.Count == 0
+            ? new List<HoiDongSinhVien>()
+            : await _db.HoiDongSinhViens.IgnoreQueryFilters()
+                .Where(s => s.MaDot == request.MaDot && tatCaSv.Contains(s.MaSinhVien))
+                .ToListAsync(cancellationToken);
+        var dongCuTheoSv = cacDongSvCu.ToDictionary(s => s.MaSinhVien, StringComparer.Ordinal);
+
+        var cacHoiDongMoi = new List<HoiDong>();
+        IDbContextTransaction? tx = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        try
+        {
+            for (var i = 0; i < cacMuc.Count; i++)
+            {
+                var muc = cacMuc[i];
+                var hoiDong = new HoiDong
+                {
+                    MaDot = request.MaDot,
+                    TenHoiDong = cacTen[i],
+                    Phong = string.IsNullOrWhiteSpace(muc.Phong) ? null : muc.Phong.Trim()
+                };
+                _db.HoiDongs.Add(hoiDong);
+                cacHoiDongMoi.Add(hoiDong);
+
+                foreach (var maGv in cacGvTheoMuc[i])
+                {
+                    _db.HoiDongThanhViens.Add(new HoiDongThanhVien
+                    {
+                        MaHoiDong = hoiDong.Id,
+                        MaGiangVien = maGv
+                    });
+                }
+
+                foreach (var maSv in cacSvTheoMuc[i])
+                {
+                    if (dongCuTheoSv.TryGetValue(maSv, out var dongCu))
+                    {
+                        dongCu.MaHoiDong = hoiDong.Id;
+                        dongCu.DaXoa = false;
+                        dongCu.NgaySua = DateTime.UtcNow;
+                    }
+                    else
+                    {
+                        _db.HoiDongSinhViens.Add(new HoiDongSinhVien
+                        {
+                            MaHoiDong = hoiDong.Id,
+                            MaSinhVien = maSv,
+                            MaDot = request.MaDot
+                        });
+                    }
+                }
+            }
+
+            await _db.SaveChangesAsync(cancellationToken);
+
+            foreach (var hoiDong in cacHoiDongMoi)
+            {
+                await GhiAuditAsync(HanhDong.Them, hoiDong, "Tạo hội đồng chấm điểm (tạo hàng loạt)",
+                    AuditMoi(hoiDong), cancellationToken);
+            }
+
+            // Thông báo cho GV thành viên từng hội đồng (lỗi thông báo không được làm hỏng nghiệp vụ tạo).
+            for (var i = 0; i < cacHoiDongMoi.Count; i++)
+            {
+                var hoiDong = cacHoiDongMoi[i];
+                var cacNguoiDung = cacGvTheoMuc[i]
+                    .Where(theoIdGv.ContainsKey)
+                    .Select(maGv => theoIdGv[maGv].MaNguoiDung)
+                    .Where(x => !string.IsNullOrWhiteSpace(x))
+                    .Distinct(StringComparer.Ordinal)
+                    .ToList();
+                if (cacNguoiDung.Count > 0)
+                {
+                    try
+                    {
+                        await _notifier.GuiNhieuAsync(
+                            cacNguoiDung,
+                            LoaiSuKienThongBao.HeThong,
+                            $"Phân công hội đồng chấm điểm: {hoiDong.TenHoiDong}",
+                            $"Bạn được phân công vào hội đồng \"{hoiDong.TenHoiDong}\" gồm {cacSvTheoMuc[i].Count} sinh viên. Vui lòng vào mục Hội đồng chấm điểm để nhập điểm khi được yêu cầu.",
+                            "/hoi-dong",
+                            cancellationToken: cancellationToken);
+                    }
+                    catch
+                    {
+                        // Pattern hiện hành: lỗi gửi thông báo không phá nghiệp vụ chính.
+                    }
+                }
+            }
+
+            if (tx is not null) await tx.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            if (tx is not null) await tx.RollbackAsync(cancellationToken);
+            throw AppException.Conflict(
+                "Dữ liệu hội đồng vừa thay đổi (trùng tên hội đồng hoặc sinh viên đã thuộc hội đồng khác), vui lòng tải lại danh sách.");
+        }
+        catch
+        {
+            if (tx is not null) await tx.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (tx is not null) await tx.DisposeAsync();
+        }
+
+        var ketQua = new List<HoiDongResponse>();
+        foreach (var hoiDong in cacHoiDongMoi)
+            ketQua.Add(await MapAsync(await LayHoiDongAsync(hoiDong.Id, cancellationToken), null, cancellationToken));
+        return ketQua;
     }
 
     public async Task<HoiDongResponse> SuaAsync(
