@@ -194,7 +194,7 @@ export function DoanhNghiepPage() {
     {
       title: 'Doanh nghiệp',
       key: 'dn',
-      width: 240,
+      width: 225,
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenDoanhNghiep}</div>
@@ -259,7 +259,7 @@ export function DoanhNghiepPage() {
     {
       title: '',
       key: 'actions',
-      width: 240,
+      width: 215,
       fixed: 'right',
       render: (_, record) => (
         <Space wrap>
