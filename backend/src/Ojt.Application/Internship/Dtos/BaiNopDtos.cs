@@ -27,10 +27,17 @@ public class TaoBaiNopRequest
     [MaxLength(150, ErrorMessage = "Tên file tối đa 150 ký tự.")]
     public string TenGocFile { get; set; } = string.Empty;
 
-    /// <summary>Đường dẫn file đã tải lên kho file của hệ thống.</summary>
-    [Required(ErrorMessage = "Đường dẫn file không được để trống.")]
+    /// <summary>Đường dẫn file ngoài (tùy chọn khi đã tải file lên qua endpoint file của bài nộp).</summary>
     [MaxLength(255, ErrorMessage = "Đường dẫn file tối đa 255 ký tự.")]
-    public string UrlFile { get; set; } = string.Empty;
+    public string? UrlFile { get; set; }
+}
+
+/// <summary>Nội dung file bài nộp để controller trả tải xuống.</summary>
+public class FileBaiNopResult
+{
+    public required byte[] DuLieu { get; init; }
+    public required string TenFile { get; init; }
+    public required string ContentType { get; init; }
 }
 
 /// <summary>Giảng viên/mentor chấm điểm bài nộp (0–10) và nhận xét — không còn bước duyệt.</summary>
@@ -55,6 +62,9 @@ public class BaiNopResponse
     public bool LaPhienBanHienTai { get; set; }
     public string? TenGocFile { get; set; }
     public string? UrlFile { get; set; }
+
+    /// <summary>Có file tải lên trong hệ thống (tải qua endpoint file của bài nộp).</summary>
+    public bool CoFile { get; set; }
     public DateTime NgayNop { get; set; }
 
     public string TrangThaiNop { get; set; } = string.Empty;

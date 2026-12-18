@@ -1,5 +1,6 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { DownloadOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import {
+  Alert,
   App as AntdApp,
   Button,
   Card,
@@ -12,7 +13,9 @@ import {
   Select,
   Space,
   Tag,
+  Upload,
 } from 'antd'
+import type { UploadProps } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
@@ -20,18 +23,19 @@ import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_NOP, LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
+import { taiFileApi } from '../lib/download'
 import { formatDateTime } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { BaiNop, LichBaoCao, PhienOjt } from '../types/models'
+import type { BaiNop, BieuMau, LichBaoCao, PhienOjt } from '../types/models'
 
 interface NopFormValues {
   maPhien: string
   maLich: string
   tenGocFile: string
-  urlFile: string
+  urlFile?: string
 }
 
 /** Bài nộp theo lịch (P3.5): mỗi lần nộp là một phiên bản, GV/mentor xem và chấm điểm. */
@@ -59,18 +63,100 @@ export function BaiNopPage() {
     [maPhien, maLich, trangThaiNop],
   )
 
+  const laSinhVien = hasRole(R.SinhVien)
+  const phienCuaToi = laSinhVien
+    ? ((phiens.data ?? []).find((p) => p.laPhienChinh) ?? (phiens.data ?? [])[0] ?? null)
+    : null
+  const ownBaiNops = useAsync(async () => {
+    if (!laSinhVien || !phienCuaToi) return [] as BaiNop[]
+    const trang = await http.get<PagedResult<BaiNop>>('/bai-nop', {
+      page: 1,
+      pageSize: 200,
+      maPhien: phienCuaToi.maPhien,
+      laPhienBanHienTai: true,
+    })
+    return trang.items
+  }, [laSinhVien, phienCuaToi?.maPhien])
+  const bieuMausCuaDot = useAsync(async () => {
+    if (!laSinhVien || !phienCuaToi?.maDot) return [] as BieuMau[]
+    return http.get<BieuMau[]>('/bieu-mau', { maDot: phienCuaToi.maDot })
+  }, [laSinhVien, phienCuaToi?.maDot])
+  const lichCuaToi = phienCuaToi
+    ? (lichs.data ?? [])
+        .filter((l) => l.maDot === phienCuaToi.maDot)
+        .sort((a, b) => a.hanNop.localeCompare(b.hanNop))
+    : []
+
+  const taiFileBaiNop = async (record: BaiNop) => {
+    try {
+      await taiFileApi(`/bai-nop/${record.maBaiNop}/file`, undefined, record.tenGocFile ?? 'bai-nop')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const taiBieuMau = async (bm: BieuMau) => {
+    try {
+      await taiFileApi(`/bieu-mau/${bm.maBieuMau}/file`, undefined, bm.tenFile ?? 'bieu-mau')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const moNopChoLich = (lich: LichBaoCao) => {
+    if (!phienCuaToi) return
+    form.resetFields()
+    setFileDangChon(null)
+    form.setFieldsValue({ maPhien: phienCuaToi.maPhien, maLich: lich.maLich })
+    setFormOpen(true)
+  }
+
+  const [fileDangChon, setFileDangChon] = useState<File | null>(null)
+
+  const chonFileNop: UploadProps['beforeUpload'] = (file) => {
+    if (!/\.(pdf|doc|docx|png|jpe?g|zip)$/i.test(file.name)) {
+      message.error('Chỉ chấp nhận file .pdf/.doc/.docx/.png/.jpg/.jpeg/.zip.')
+      return Upload.LIST_IGNORE
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      message.error('File bài nộp tối đa 5 MB.')
+      return Upload.LIST_IGNORE
+    }
+    setFileDangChon(file)
+    form.setFieldValue('tenGocFile', file.name)
+    return Upload.LIST_IGNORE
+  }
+
   const submit = async (values: NopFormValues) => {
     setSaving(true)
     try {
-      await http.post('/bai-nop', {
+      const daTao = await http.post<BaiNop>('/bai-nop', {
         maPhien: values.maPhien,
         maLich: values.maLich,
         tenGocFile: values.tenGocFile.trim(),
-        urlFile: values.urlFile.trim(),
+        urlFile: values.urlFile?.trim() || null,
       })
+      if (fileDangChon) {
+        try {
+          const fd = new FormData()
+          fd.append('file', fileDangChon)
+          await http.post(`/bai-nop/${daTao.maBaiNop}/file`, fd)
+        } catch (err) {
+          message.warning(
+            `Bài nộp đã ghi nhận nhưng tải file lên lỗi: ${toApiError(err).message}. Hãy nộp lại và chọn file đính kèm.`,
+          )
+          setFormOpen(false)
+          setFileDangChon(null)
+          list.reload()
+          ownBaiNops.reload()
+          return
+        }
+      }
       message.success('Đã nộp bài. Hệ thống tự ghi nhận đúng hạn / muộn.')
       setFormOpen(false)
+      setFileDangChon(null)
       list.reload()
+      ownBaiNops.reload()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -107,7 +193,17 @@ export function BaiNopPage() {
       dataIndex: 'tenGocFile',
       render: (_, record) => (
         <div>
-          {record.urlFile ? (
+          {record.coFile ? (
+            <Button
+              type="link"
+              size="small"
+              icon={<DownloadOutlined />}
+              style={{ paddingLeft: 0, height: 'auto' }}
+              onClick={() => void taiFileBaiNop(record)}
+            >
+              {record.tenGocFile}
+            </Button>
+          ) : record.urlFile ? (
             <a href={record.urlFile} target="_blank" rel="noreferrer">
               {record.tenGocFile}
             </a>
@@ -216,6 +312,7 @@ export function BaiNopPage() {
                 disabled={!phiens.data?.length || !lichs.data?.length}
                 onClick={() => {
                   form.resetFields()
+                  setFileDangChon(null)
                   form.setFieldsValue({ maPhien: phiens.data?.[0]?.maPhien, maLich: lichs.data?.[0]?.maLich })
                   setFormOpen(true)
                 }}
@@ -226,6 +323,77 @@ export function BaiNopPage() {
           </Space>
         }
       />
+
+      {laSinhVien ? (
+        <Card title="Việc nộp bài của tôi theo lịch" style={{ marginBottom: 16 }}>
+          {!phienCuaToi ? (
+            <Alert type="info" showIcon message="Bạn chưa được phân phiên thực tập — khi có phiên, các mốc nộp của đợt sẽ hiện tại đây." />
+          ) : lichCuaToi.length === 0 ? (
+            <div className="ojt-muted">Đợt hiện tại chưa có lịch nộp nào.</div>
+          ) : (
+            <Space direction="vertical" size={8} style={{ width: '100%' }}>
+              {lichCuaToi.map((lich) => {
+                const daNop = (ownBaiNops.data ?? []).find((b) => b.maLich === lich.maLich)
+                const bm = lich.maBieuMau
+                  ? (bieuMausCuaDot.data ?? []).find((b) => b.maBieuMau === lich.maBieuMau)
+                  : undefined
+                const quaHan = lich.hanNop < new Date().toISOString()
+                return (
+                  <div
+                    key={lich.maLich}
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      border: '1px solid #e6ebf3',
+                      borderRadius: 8,
+                      padding: '8px 12px',
+                    }}
+                  >
+                    <div>
+                      <div>
+                        <b>{lich.tieuDe}</b>{' '}
+                        <Tag>{LOAI_LICH_BAO_CAO[lich.loai]?.label ?? lich.loai}</Tag>
+                        {lich.daKhoa ? <Tag color="red">Đã khóa</Tag> : null}
+                        {daNop ? <Tag color="green">Đã nộp v{daNop.phienBan}</Tag> : null}
+                      </div>
+                      <div className="ojt-muted">
+                        Hạn: {formatDateTime(lich.hanNop)}
+                        {daNop
+                          ? ` · Nộp ${formatDateTime(daNop.ngayNop)}${daNop.diem !== null && daNop.diem !== undefined ? ` · Điểm ${daNop.diem}/10` : ''}`
+                          : quaHan
+                            ? ' · Đã quá hạn, chưa nộp'
+                            : ' · Chưa nộp'}
+                      </div>
+                    </div>
+                    <Space wrap>
+                      {bm?.coFile ? (
+                        <Button size="small" icon={<DownloadOutlined />} onClick={() => void taiBieuMau(bm)}>
+                          Tải biểu mẫu
+                        </Button>
+                      ) : lich.fileMauUrl ? (
+                        <a href={lich.fileMauUrl} target="_blank" rel="noreferrer">
+                          File mẫu
+                        </a>
+                      ) : null}
+                      <Button
+                        size="small"
+                        type="primary"
+                        disabled={lich.daKhoa}
+                        onClick={() => moNopChoLich(lich)}
+                      >
+                        {daNop ? 'Nộp lại' : 'Nộp bài'}
+                      </Button>
+                    </Space>
+                  </div>
+                )
+              })}
+            </Space>
+          )}
+        </Card>
+      ) : null}
 
       <Card>
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
@@ -279,7 +447,10 @@ export function BaiNopPage() {
         okText="Nộp bài"
         cancelText="Hủy"
         confirmLoading={saving}
-        onCancel={() => setFormOpen(false)}
+        onCancel={() => {
+          setFormOpen(false)
+          setFileDangChon(null)
+        }}
         onOk={() => form.submit()}
         forceRender
       >
@@ -304,15 +475,38 @@ export function BaiNopPage() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="tenGocFile" label="Tên file" rules={[{ required: true, message: 'Nhập tên file.' }, { max: 150 }]}>
+          <Form.Item
+            label="File bài nộp"
+            extra="Chọn file để tải thẳng lên hệ thống (tối đa 5 MB) — tên file sẽ tự điền bên dưới."
+          >
+            <Space wrap>
+              <Upload accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip" maxCount={1} showUploadList={false} beforeUpload={chonFileNop}>
+                <Button icon={<UploadOutlined />}>Chọn file đính kèm</Button>
+              </Upload>
+              {fileDangChon ? <Tag color="blue">{fileDangChon.name}</Tag> : null}
+              {fileDangChon ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setFileDangChon(null)
+                    form.setFieldValue('tenGocFile', undefined)
+                  }}
+                >
+                  Bỏ chọn
+                </Button>
+              ) : null}
+            </Space>
+          </Form.Item>
+          <Form.Item name="tenGocFile" label="Tên file" rules={[{ required: true, message: 'Nhập tên file hoặc chọn file đính kèm.' }, { max: 150 }]}>
             <Input placeholder="BaoCaoThucTap_NguyenVanA.pdf" maxLength={150} />
           </Form.Item>
           <Form.Item
             name="urlFile"
-            label="Đường dẫn file đã tải lên kho"
-            rules={[{ required: true, message: 'Nhập đường dẫn file.' }, { max: 255 }]}
+            label="Đường dẫn file ngoài (nếu không tải file lên)"
+            extra="Chỉ điền khi bài nộp nằm ở kho ngoài (Google Drive…); để trống nếu đã chọn file đính kèm ở trên."
+            rules={[{ max: 255 }]}
           >
-            <Input placeholder="/files/abc123.pdf hoặc https://…" maxLength={255} />
+            <Input placeholder="https://…" maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>

@@ -14,6 +14,12 @@ public class BaiNop : BaseEntity, IDeleteAuditable
 
     public string? TenGocFile { get; set; }
     public string? UrlFile { get; set; }
+
+    /// <summary>Content-Type của file tải lên kèm bài nộp.</summary>
+    public string? ContentType { get; set; }
+
+    /// <summary>Nội dung file tải lên (bytea, tối đa 5 MB); null khi SV chỉ ghi đường dẫn ngoài.</summary>
+    public byte[]? DuLieu { get; set; }
     public DateTime NgayNop { get; set; } = DateTime.UtcNow;
 
     /// <summary>DungHan / Muon / Khoa (CHECK constraint).</summary>

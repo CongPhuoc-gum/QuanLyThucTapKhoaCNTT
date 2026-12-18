@@ -11,6 +11,7 @@ import {
   Input,
   Modal,
   Row,
+  Segmented,
   Select,
   Space,
   Spin,
@@ -29,7 +30,7 @@ import { StatusTag } from '../components/StatusTag'
 import { HINH_THUC_PHONG_VAN, TRANG_THAI_UNG_TUYEN, optionsOf } from '../constants/labels'
 import { taiFileApi } from '../lib/download'
 import { formatDate, formatDateTime, toIso } from '../lib/format'
-import { usePagedList } from '../lib/hooks'
+import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
@@ -148,6 +149,19 @@ export function UngTuyenPage() {
     [maBai, trangThai, tuKhoa],
   )
 
+  // Chế độ pipeline (chỉ HR/CaHai và giáo vụ quản lý): kéo theo cột trạng thái thay vì bảng dài.
+  const [cheDoXem, setCheDoXem] = useState<'bang' | 'pipeline'>('bang')
+  const pipeline = useAsync(async () => {
+    if (cheDoXem !== 'pipeline' || !laHr) return [] as HoSoUngTuyen[]
+    const trang = await http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', {
+      page: 1,
+      pageSize: 200,
+      maBai,
+      tuKhoa: tuKhoa || undefined,
+    })
+    return trang.items
+  }, [cheDoXem, laHr, maBai, tuKhoa])
+
   const loadMentors = async () => {
     if (mentors.length > 0) return
     try {
@@ -170,6 +184,7 @@ export function UngTuyenPage() {
       message.success('Đã gửi lời mời phỏng vấn cho sinh viên')
       setPvTarget(null)
       list.reload()
+      pipeline.reload()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -197,6 +212,7 @@ export function UngTuyenPage() {
       )
       setResultTarget(null)
       list.reload()
+      pipeline.reload()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -212,6 +228,7 @@ export function UngTuyenPage() {
       message.success('Đã gán mentor phụ trách hồ sơ')
       setMentorTarget(null)
       list.reload()
+      pipeline.reload()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -365,6 +382,19 @@ export function UngTuyenPage() {
               options={optionsOf(TRANG_THAI_UNG_TUYEN)}
             />
           </Col>
+          {laHr ? (
+            <Col xs={24} sm={12} md={4}>
+              <Segmented
+                block
+                value={cheDoXem}
+                onChange={(v) => setCheDoXem(v as 'bang' | 'pipeline')}
+                options={[
+                  { label: 'Bảng', value: 'bang' },
+                  { label: 'Pipeline', value: 'pipeline' },
+                ]}
+              />
+            </Col>
+          ) : null}
           <Col xs={24} sm={12} md={5}>
             <Button
               disabled={!maBai}
@@ -382,7 +412,87 @@ export function UngTuyenPage() {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maHoSo" scrollX={1000} emptyText="Chưa có hồ sơ ứng tuyển" />
+        {cheDoXem === 'pipeline' && laHr ? (
+          <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>
+            {(['ChoDuyet', 'MoiPV', 'TiepNhan', 'TuChoi'] as const).map((tt) => {
+              const cacHoSo = (pipeline.data ?? []).filter((h) => h.trangThai === tt)
+              return (
+                <div key={tt} style={{ minWidth: 262, flex: 1 }}>
+                  <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <StatusTag map={TRANG_THAI_UNG_TUYEN} value={tt} />
+                    <Tag>{cacHoSo.length}</Tag>
+                  </div>
+                  <Space direction="vertical" size={8} style={{ width: '100%' }}>
+                    {cacHoSo.map((record) => (
+                      <Card key={record.maHoSo} size="small">
+                        <div style={{ fontWeight: 600 }}>{record.hoTenSinhVien ?? record.maSinhVien}</div>
+                        <div className="ojt-muted">
+                          {record.maSoSinhVien ?? '—'} · {record.lop ?? '—'}
+                        </div>
+                        <div style={{ marginTop: 4 }}>{record.tenViTri ?? '—'}</div>
+                        <div className="ojt-muted">
+                          {record.tenDoanhNghiep ?? '—'} · Nộp {formatDateTime(record.ngayNop)}
+                        </div>
+                        {record.tenMentor ? (
+                          <div className="ojt-muted">Mentor: {record.tenMentor}</div>
+                        ) : null}
+                        <Space wrap style={{ marginTop: 8 }}>
+                          <Button size="small" onClick={() => setDetail(record)}>
+                            Chi tiết
+                          </Button>
+                          {tt === 'ChoDuyet' ? (
+                            <Button
+                              size="small"
+                              type="primary"
+                              icon={<CalendarOutlined />}
+                              onClick={() => {
+                                pvForm.setFieldsValue({
+                                  ngayPhongVan: dayjs().add(3, 'day').hour(9).minute(0),
+                                  hinhThuc: 'ONLINE',
+                                })
+                                setPvTarget(record)
+                              }}
+                            >
+                              Mời PV
+                            </Button>
+                          ) : null}
+                          {tt === 'MoiPV' ? (
+                            <Button
+                              size="small"
+                              type="primary"
+                              onClick={() => {
+                                void loadMentors()
+                                resultForm.setFieldsValue({ tiepNhan: true })
+                                setResultTarget(record)
+                              }}
+                            >
+                              Kết quả
+                            </Button>
+                          ) : null}
+                          {tt !== 'TuChoi' ? (
+                            <Button
+                              size="small"
+                              onClick={() => {
+                                void loadMentors()
+                                mentorForm.setFieldsValue({ maMentor: record.maMentor ?? undefined })
+                                setMentorTarget(record)
+                              }}
+                            >
+                              Gán mentor
+                            </Button>
+                          ) : null}
+                        </Space>
+                      </Card>
+                    ))}
+                    {cacHoSo.length === 0 ? <div className="ojt-muted">Trống</div> : null}
+                  </Space>
+                </div>
+              )
+            })}
+          </div>
+        ) : (
+          <DataTable list={list} columns={columns} rowKey="maHoSo" scrollX={1000} emptyText="Chưa có hồ sơ ứng tuyển" />
+        )}
       </Card>
 
       <Modal

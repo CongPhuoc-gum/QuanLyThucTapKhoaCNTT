@@ -725,6 +725,8 @@ export interface BaiNop {
   laPhienBanHienTai: boolean
   tenGocFile: string | null
   urlFile: string | null
+  /** Có file tải lên trong hệ thống (tải qua endpoint file của bài nộp). */
+  coFile: boolean
   ngayNop: string
   trangThaiNop: string
   trangThaiDuyet: string

@@ -69,6 +69,7 @@ public class BaiNopService : IBaiNopService
                 LaPhienBanHienTai = b.LaPhienBanHienTai,
                 TenGocFile = b.TenGocFile,
                 UrlFile = b.UrlFile,
+                CoFile = b.DuLieu != null,
                 NgayNop = b.NgayNop,
                 TrangThaiNop = b.TrangThaiNop,
                 TrangThaiDuyet = b.TrangThaiDuyet,
@@ -169,7 +170,7 @@ public class BaiNopService : IBaiNopService
             PhienBan = phienBan,
             LaPhienBanHienTai = true,
             TenGocFile = request.TenGocFile.Trim(),
-            UrlFile = request.UrlFile.Trim(),
+            UrlFile = string.IsNullOrWhiteSpace(request.UrlFile) ? null : request.UrlFile.Trim(),
             NgayNop = now,
             TrangThaiNop = now > lich.HanNop ? TrangThaiNopBai.Muon : TrangThaiNopBai.DungHan,
             // Không còn bước duyệt: bài nộp được ghi nhận ngay khi SV nộp
@@ -269,6 +270,87 @@ public class BaiNopService : IBaiNopService
             cancellationToken: cancellationToken);
 
         return await ChiTietAsync(baiNop.Id, cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // File tải lên kèm bài nộp
+    // -------------------------------------------------------------------
+    private const int KichThuocFileToiDa = 5 * 1024 * 1024;
+
+    private static AppException Loi422File(string noiDung)
+        => new(noiDung, 422, new Dictionary<string, string[]> { ["file"] = new[] { noiDung } });
+
+    private static void KiemTraMaSoFile(string tenFile, byte[] duLieu)
+    {
+        var duoi = Path.GetExtension(tenFile).ToLowerInvariant();
+        if (duoi is not (".pdf" or ".doc" or ".docx" or ".png" or ".jpg" or ".jpeg" or ".zip"))
+            throw Loi422File("Chỉ chấp nhận file .pdf/.doc/.docx/.png/.jpg/.jpeg/.zip.");
+        if (duLieu.Length == 0)
+            throw Loi422File("File tải lên đang trống.");
+        if (duLieu.Length > KichThuocFileToiDa)
+            throw Loi422File("File bài nộp tối đa 5 MB.");
+
+        var hopLe = duoi switch
+        {
+            ".pdf" => duLieu.Length >= 5 && System.Text.Encoding.ASCII.GetString(duLieu, 0, 5) == "%PDF-",
+            ".docx" or ".zip" => duLieu.Length >= 4 && duLieu[0] == 0x50 && duLieu[1] == 0x4B && duLieu[2] == 0x03 && duLieu[3] == 0x04,
+            ".png" => duLieu.Length >= 8 && duLieu[0] == 0x89 && duLieu[1] == 0x50 && duLieu[2] == 0x4E && duLieu[3] == 0x47,
+            ".jpg" or ".jpeg" => duLieu.Length >= 3 && duLieu[0] == 0xFF && duLieu[1] == 0xD8 && duLieu[2] == 0xFF,
+            _ => duLieu.Length >= 8 && duLieu[0] == 0xD0 && duLieu[1] == 0xCF && duLieu[2] == 0x11 && duLieu[3] == 0xE0
+        };
+        if (!hopLe)
+            throw Loi422File("Nội dung file không khớp với đuôi file (kiểm tra magic bytes).");
+    }
+
+    public async Task<BaiNopResponse> UploadFileAsync(string maBaiNop, string tenFile, string? contentType, byte[] duLieu, CancellationToken cancellationToken = default)
+    {
+        var baiNop = await _db.BaiNops
+            .Include(b => b.PhienOjt)
+            .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(baiNop.PhienOjt!, cancellationToken);
+
+        var tenChuan = Path.GetFileName((tenFile ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(tenChuan) || tenChuan.Length > 150)
+            throw Loi422File("Tên file không hợp lệ.");
+        KiemTraMaSoFile(tenChuan, duLieu);
+
+        baiNop.TenGocFile = tenChuan;
+        baiNop.ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(100, contentType.Trim().Length)];
+        baiNop.DuLieu = duLieu;
+        baiNop.NgaySua = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.BaiNop, baiNop.Id,
+            moTa: $"Tải lên file bài nộp {tenChuan}",
+            giaTriMoi: new { baiNop.TenGocFile, KichThuoc = duLieu.LongLength },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(baiNop.Id, cancellationToken);
+    }
+
+    public async Task<FileBaiNopResult> LayFileAsync(string maBaiNop, CancellationToken cancellationToken = default)
+    {
+        var baiNop = await _db.BaiNops.AsNoTracking()
+            .Include(b => b.PhienOjt)
+            .FirstOrDefaultAsync(b => b.Id == maBaiNop, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bài nộp.");
+
+        await KiemTraQuyenXemAsync(baiNop, cancellationToken);
+
+        if (baiNop.DuLieu is null || baiNop.DuLieu.Length == 0)
+            throw AppException.NotFound("Bài nộp chưa có file tải lên.");
+
+        return new FileBaiNopResult
+        {
+            DuLieu = baiNop.DuLieu,
+            TenFile = string.IsNullOrWhiteSpace(baiNop.TenGocFile) ? "bai-nop" : baiNop.TenGocFile,
+            ContentType = string.IsNullOrWhiteSpace(baiNop.ContentType) ? "application/octet-stream" : baiNop.ContentType
+        };
     }
 
     // -------------------------------------------------------------------
@@ -410,6 +492,7 @@ public class BaiNopService : IBaiNopService
         LaPhienBanHienTai = b.LaPhienBanHienTai,
         TenGocFile = b.TenGocFile,
         UrlFile = b.UrlFile,
+        CoFile = b.DuLieu is { Length: > 0 },
         NgayNop = b.NgayNop,
         TrangThaiNop = b.TrangThaiNop,
         TrangThaiDuyet = b.TrangThaiDuyet,

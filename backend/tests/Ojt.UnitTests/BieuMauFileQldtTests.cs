@@ -282,6 +282,77 @@ public class BieuMauFileQldtTests
         var urls = await db.ThongBaos.Select(t => t.UrlDiDen).ToListAsync();
         Assert.Equal(2, urls.Distinct().Count());
     }
+
+    [Fact]
+    public async Task BaiNop_UploadVaTaiFile_DungDataScope()
+    {
+        var db = TestSupport.TaoDb();
+        var chuBai = await TestSupport.ThemNguoiDungAsync(db, "chu@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var svKhac = await TestSupport.ThemNguoiDungAsync(db, "khac@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var sinhVien = new SinhVien { MaNguoiDung = chuBai.Id, MaSoSinhVien = "SV001" };
+        db.SinhViens.Add(sinhVien);
+        var phien = new PhienOjt
+        {
+            MaDot = "dot-1",
+            MaSinhVien = sinhVien.Id,
+            MaDoanhNghiep = "dn-1",
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        };
+        db.PhienOjts.Add(phien);
+        var lich = new LichBaoCao
+        {
+            MaDot = "dot-1",
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Nộp báo cáo",
+            HanNop = DateTime.UtcNow.AddDays(7)
+        };
+        db.LichBaoCaos.Add(lich);
+        var baiNop = new BaiNop
+        {
+            MaPhien = phien.Id,
+            MaLich = lich.Id,
+            PhienBan = 1,
+            LaPhienBanHienTai = true,
+            TenGocFile = "cu.pdf",
+            NgayNop = DateTime.UtcNow,
+            TrangThaiNop = TrangThaiNopBai.DungHan,
+            TrangThaiDuyet = TrangThaiDuyetBaiNop.DaDuyet
+        };
+        db.BaiNops.Add(baiNop);
+        await db.SaveChangesAsync();
+
+        var bytes = new byte[]
+        {
+            (byte)'%', (byte)'P', (byte)'D', (byte)'F', (byte)'-', 1, 2, 3
+        };
+        var svcChu = new BaiNopService(db, new FakeCurrentUser
+        {
+            MaNguoiDung = chuBai.Id,
+            VaiTro = VaiTro.SinhVien
+        }, new FakeAuditLogger());
+
+        var loiChuaCoFile = await Assert.ThrowsAsync<AppException>(() => svcChu.LayFileAsync(baiNop.Id));
+        Assert.Equal(404, loiChuaCoFile.StatusCode);
+
+        var daUpload = await svcChu.UploadFileAsync(baiNop.Id, "BaoCao.pdf", "application/pdf", bytes);
+        Assert.True(daUpload.CoFile);
+        Assert.Equal("BaoCao.pdf", daUpload.TenGocFile);
+
+        var taiXuong = await svcChu.LayFileAsync(baiNop.Id);
+        Assert.Equal(bytes, taiXuong.DuLieu);
+
+        // Sinh viên khác không tải lên/không tải xuống được bài nộp của người khác (404 ẩn tồn tại).
+        var svcKhac = new BaiNopService(db, new FakeCurrentUser
+        {
+            MaNguoiDung = svKhac.Id,
+            VaiTro = VaiTro.SinhVien
+        }, new FakeAuditLogger());
+        var loiUpload = await Assert.ThrowsAsync<AppException>(() =>
+            svcKhac.UploadFileAsync(baiNop.Id, "x.pdf", "application/pdf", bytes));
+        Assert.Equal(404, loiUpload.StatusCode);
+        var loiTai = await Assert.ThrowsAsync<AppException>(() => svcKhac.LayFileAsync(baiNop.Id));
+        Assert.Equal(404, loiTai.StatusCode);
+    }
 }
 
 internal static class BieuMauTestExt

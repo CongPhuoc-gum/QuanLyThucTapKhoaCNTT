@@ -116,6 +116,8 @@ export const NAV_GROUPS: NavGroup[] = [
           R.TrungKhoa,
           R.TrungBoMon,
         ],
+        // Mentor thuần không đăng bài tuyển dụng — ẩn menu này với Mentor, HR/CaHai vẫn thấy.
+        noiBo: ['HR', 'CaHai'],
       },
       {
         path: '/ung-tuyen',
@@ -168,6 +170,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/phien-ojt', label: 'Phiên thực tập', icon: <IdcardOutlined />, roles: [] },
       { path: '/nhat-ky', label: 'Nhật ký tuần', icon: <BookOutlined />, roles: [] },
       {
+        path: '/can-xu-ly',
+        label: 'Việc cần xử lý',
+        icon: <CheckSquareOutlined />,
+        roles: [R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+      },
+      {
         path: '/lich-bao-cao',
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
@@ -197,6 +205,12 @@ export const NAV_GROUPS: NavGroup[] = [
     key: 'diem',
     label: 'Đánh giá & điểm',
     items: [
+      {
+        path: '/trung-tam-cham',
+        label: 'Trung tâm chấm điểm',
+        icon: <StarOutlined />,
+        roles: [R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+      },
       {
         path: '/rubric',
         label: 'Bộ rubric',

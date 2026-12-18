@@ -5,7 +5,7 @@ namespace Ojt.Application.Internship.Validators;
 
 public class TaoBaiNopRequestValidator : AbstractValidator<TaoBaiNopRequest>
 {
-    private static readonly string[] DuoiChoPhep = { ".pdf", ".png", ".jpg", ".jpeg" };
+    private static readonly string[] DuoiChoPhep = { ".pdf", ".doc", ".docx", ".png", ".jpg", ".jpeg", ".zip" };
 
     public TaoBaiNopRequestValidator()
     {
@@ -16,10 +16,9 @@ public class TaoBaiNopRequestValidator : AbstractValidator<TaoBaiNopRequest>
             .NotEmpty().WithMessage("Tên file không được để trống.")
             .MaximumLength(150).WithMessage("Tên file tối đa 150 ký tự.")
             .Must(f => DuoiChoPhep.Contains(Path.GetExtension(f ?? string.Empty).ToLowerInvariant()))
-            .WithMessage("Chỉ chấp nhận file .pdf/.png/.jpg/.jpeg.");
+            .WithMessage("Chỉ chấp nhận file .pdf/.doc/.docx/.png/.jpg/.jpeg/.zip.");
 
         RuleFor(x => x.UrlFile)
-            .NotEmpty().WithMessage("Đường dẫn file không được để trống.")
             .MaximumLength(255).WithMessage("Đường dẫn file tối đa 255 ký tự.");
     }
 }

@@ -775,6 +775,8 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.LaPhienBanHienTai).HasColumnName("la_phien_ban_hien_tai");
             e.Property(x => x.TenGocFile).HasColumnName("ten_goc_file").HasMaxLength(150);
             e.Property(x => x.UrlFile).HasColumnName("url_file").HasMaxLength(255);
+            e.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(100);
+            e.Property(x => x.DuLieu).HasColumnName("du_lieu").HasColumnType("bytea");
             e.Property(x => x.NgayNop).HasColumnName("ngay_nop").IsRequired();
             e.Property(x => x.TrangThaiNop).HasColumnName("trang_thai_nop").HasMaxLength(20).IsRequired();
             e.Property(x => x.TrangThaiDuyet).HasColumnName("trang_thai_duyet").HasMaxLength(20).IsRequired();

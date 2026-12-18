@@ -486,6 +486,8 @@ CREATE TABLE bai_nop (
     la_phien_ban_hien_tai BOOLEAN NOT NULL DEFAULT TRUE,
     ten_goc_file VARCHAR(150),
     url_file VARCHAR(255),
+    content_type VARCHAR(100),
+    du_lieu BYTEA,
     ngay_nop TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     trang_thai_nop VARCHAR(20) NOT NULL DEFAULT 'DungHan' CHECK (trang_thai_nop IN ('DungHan','Muon','Khoa')),
     trang_thai_duyet VARCHAR(20) NOT NULL DEFAULT 'ChoDuyet' CHECK (trang_thai_duyet IN ('ChoDuyet','DaDuyet','KhongDuyet')),

@@ -14,6 +14,7 @@ import {
   Select,
   Space,
   Statistic,
+  Steps,
   Table,
   Tabs,
   Tag,
@@ -47,6 +48,8 @@ interface DuLieuDot {
   tinRandom: { duDieuKien: TinRandom[]; daHetSlotKhongPV: TinRandom[] } | null
   baiCuaDot: BaiTuyenDung[]
   yeuCau: YeuCauThemSlot[]
+  /** Số phiên chưa có GVHD (null = chưa tải được). */
+  soPhienChuaCoGvhd: number | null
 }
 
 /** Phân công đợt (Đợt 2B): nhóm SV, random chốt danh sách, random GVHD, xin thêm chỉ tiêu. */
@@ -66,13 +69,22 @@ export function PhanCongPage() {
 
   const duLieu = useAsync<DuLieuDot | null>(async () => {
     if (!maDot) return null
-    const [nhom, tinRandom, baiTrang, yeuCau] = await Promise.all([
+    const [nhom, tinRandom, baiTrang, yeuCau, phienTrang] = await Promise.all([
       http.get<PhanCongSinhVien>(`/dot/${maDot}/phan-cong/sinh-vien`),
       http.get<{ duDieuKien: TinRandom[]; daHetSlotKhongPV: TinRandom[] }>(`/dot/${maDot}/phan-cong/tin-random`),
       http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', { page: 1, pageSize: 100 }),
       http.get<YeuCauThemSlot[]>(`/dot/${maDot}/yeu-cau-them-slot`),
+      http
+        .get<PagedResult<{ maGiangVien?: string | null }>>('/phien-ojt', { page: 1, pageSize: 200, maDot })
+        .catch(() => null),
     ])
-    return { nhom, tinRandom, baiCuaDot: baiTrang.items, yeuCau }
+    return {
+      nhom,
+      tinRandom,
+      baiCuaDot: baiTrang.items,
+      yeuCau,
+      soPhienChuaCoGvhd: phienTrang ? phienTrang.items.filter((p) => !p.maGiangVien).length : null,
+    }
   }, [maDot])
 
   const locTheoTuKhoa = (ds: PhanCongSinhVienItem[]) => {
@@ -306,6 +318,54 @@ export function PhanCongPage() {
   ]
 
   const nhom = duLieu.data?.nhom
+  const tongSv = (nhom?.daCoViec.length ?? 0) + (nhom?.dangXuLy.length ?? 0) + (nhom?.chuaCoViec.length ?? 0)
+  const tongSlotConLai = (duLieu.data?.tinRandom?.duDieuKien ?? []).reduce((s, b) => s + b.soLuongConLai, 0)
+  const soSlotThieu = Math.max(0, (nhom?.chuaCoViec.length ?? 0) - tongSlotConLai)
+  const soYeuCauDangCho = (duLieu.data?.yeuCau ?? []).filter((y) => y.trangThai === 'ChoPhanHoi').length
+  const cacBuocChotDot = [
+    {
+      title: 'Sinh viên đã có việc',
+      description: `${nhom?.daCoViec.length ?? 0}/${tongSv} SV · đang xử lý ${nhom?.dangXuLy.length ?? 0}`,
+      status: tongSv > 0 && (nhom?.chuaCoViec.length ?? 0) === 0 ? ('finish' as const) : ('process' as const),
+    },
+    {
+      title: 'Random chốt danh sách',
+      description:
+        tongSv === 0
+          ? 'Chọn đợt để bắt đầu'
+          : (nhom?.chuaCoViec.length ?? 0) > 0
+            ? `${nhom!.chuaCoViec.length} SV chưa có việc — bấm “Random chốt danh sách” ở trên`
+            : 'Không còn SV chưa có việc',
+      status: tongSv > 0 && (nhom?.chuaCoViec.length ?? 0) === 0 ? ('finish' as const) : ('process' as const),
+    },
+    {
+      title: 'Gán GVHD cho phiên',
+      description:
+        duLieu.data?.soPhienChuaCoGvhd == null
+          ? 'Chưa tải được danh sách phiên'
+          : duLieu.data.soPhienChuaCoGvhd === 0
+            ? 'Mọi phiên đã có GVHD'
+            : `${duLieu.data.soPhienChuaCoGvhd} phiên chưa có GVHD — bấm “Random GVHD” ở trên`,
+      status:
+        duLieu.data?.soPhienChuaCoGvhd === 0
+          ? ('finish' as const)
+          : (nhom?.chuaCoViec.length ?? 0) === 0 && tongSv > 0
+            ? ('process' as const)
+            : ('wait' as const),
+    },
+    {
+      title: 'Xin thêm chỉ tiêu khi thiếu slot',
+      description:
+        soSlotThieu > 0
+          ? `Thiếu khoảng ${soSlotThieu} slot không phỏng vấn (đang chờ ${soYeuCauDangCho} yêu cầu DN phản hồi)`
+          : 'Slot đủ cho số SV chưa có việc',
+      status: soSlotThieu > 0 ? (soYeuCauDangCho > 0 ? ('process' as const) : ('error' as const)) : ('finish' as const),
+    },
+  ]
+  const buocHienTai = Math.max(
+    0,
+    cacBuocChotDot.findIndex((b) => b.status === 'process' || b.status === 'error'),
+  )
   const cacTab = [
       {
         key: 'daCoViec',
@@ -407,6 +467,20 @@ export function PhanCongPage() {
                 <Statistic title="Chưa có việc" value={nhom?.chuaCoViec.length ?? 0} />
               </Col>
             </Row>
+
+            {maDot ? (
+              <div style={{ marginBottom: 16 }}>
+                <Steps current={buocHienTai} items={cacBuocChotDot} />
+                {soSlotThieu > 0 && soYeuCauDangCho === 0 ? (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    style={{ marginTop: 12 }}
+                    message={`Còn thiếu khoảng ${soSlotThieu} slot không phỏng vấn cho SV chưa có việc — hãy gửi yêu cầu mở thêm chỉ tiêu ở bảng “Tin tuyển dụng còn slot” bên dưới trước khi random.`}
+                  />
+                ) : null}
+              </div>
+            ) : null}
 
             <Tabs items={cacTab} />
           </>

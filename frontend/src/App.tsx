@@ -34,6 +34,8 @@ const HoSoCaNhanPage = page(() => import('./pages/HoSoCaNhanPage'), 'HoSoCaNhanP
 const HomePage = page(() => import('./pages/HomePage'), 'HomePage')
 const LichBaoCaoPage = page(() => import('./pages/LichBaoCaoPage'), 'LichBaoCaoPage')
 const BieuMauPage = page(() => import('./pages/BieuMauPage'), 'BieuMauPage')
+const CanXuLyPage = page(() => import('./pages/CanXuLyPage'), 'CanXuLyPage')
+const TrungTamChamPage = page(() => import('./pages/TrungTamChamPage'), 'TrungTamChamPage')
 const LoginPage = page(() => import('./pages/LoginPage'), 'LoginPage')
 const NguoiDungPage = page(() => import('./pages/NguoiDungPage'), 'NguoiDungPage')
 const NhatKyHeThongPage = page(() => import('./pages/NhatKyHeThongPage'), 'NhatKyHeThongPage')
@@ -184,6 +186,26 @@ export default function App() {
                 }
               />
               <Route path="/bieu-mau" element={<BieuMauPage />} />
+              <Route
+                path="/can-xu-ly"
+                element={
+                  <RequireRole
+                    roles={[R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
+                  >
+                    <CanXuLyPage />
+                  </RequireRole>
+                }
+              />
+              <Route
+                path="/trung-tam-cham"
+                element={
+                  <RequireRole
+                    roles={[R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
+                  >
+                    <TrungTamChamPage />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/bai-nop"
                 element={

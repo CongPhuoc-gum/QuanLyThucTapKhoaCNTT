@@ -18,11 +18,14 @@ import {
   Drawer,
   Dropdown,
   Grid,
+  Input,
+  type InputRef,
   Layout,
   Menu,
+  Switch,
   Tag,
 } from 'antd'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { LOGO_URL, SCHOOL_NAME, SCHOOL_NAME_FULL, SYSTEM_NAME, SYSTEM_SHORT_NAME } from '../constants/brand'
@@ -47,6 +50,22 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [timKiemMenu, setTimKiemMenu] = useState('')
+  const [anVaiTroPhu, setAnVaiTroPhu] = useState(false)
+  const oTimKiemRef = useRef<InputRef>(null)
+
+  // Ctrl+K / Cmd+K: nhảy tới ô tìm chức năng trên menu trái.
+  useEffect(() => {
+    const xuLyPhim = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setCollapsed(false)
+        oTimKiemRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', xuLyPhim)
+    return () => window.removeEventListener('keydown', xuLyPhim)
+  }, [])
 
   // `screens.lg === undefined` ở lần render đầu (chưa đo được màn hình) -> coi như desktop
   // để tránh nháy layout; chỉ chuyển sang menu Drawer khi biết chắc màn hình nhỏ.
@@ -62,22 +81,43 @@ export function AppLayout() {
     document.title = currentNav ? `${currentNav.label} – ${SYSTEM_NAME}` : SYSTEM_NAME
   }, [currentNav])
 
+  // Một mục menu hiện hay không: theo vai trò đang hiển thị (có thể tắt vai trò phụ trên giao diện)
+  // và giới hạn nội bộ HR/Mentor với tài khoản doanh nghiệp.
+  const hienThiMuc = (item: (typeof NAV_GROUPS)[number]['items'][number]) => {
+    if (item.noiBo && laNhanVienDn && !item.noiBo.includes(user?.vaiTroNoiBo ?? '')) return false
+    if (anVaiTroPhu && user?.vaiTro) {
+      return item.roles.length === 0 || item.roles.includes(user.vaiTro)
+    }
+    return item.roles.length === 0 || hasRole(...item.roles)
+  }
+
+  const cacVaiTroPhu = (user?.vaiTroPhu ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+
   const menuItems = useMemo(
     () =>
       NAV_GROUPS.map((group) => ({
         key: group.key,
-        type: 'group' as const,
         label: group.label,
         children: group.items
-          .filter((item) => item.roles.length === 0 || hasRole(...item.roles))
-          .filter((item) => {
-            if (!item.noiBo || !laNhanVienDn) return true
-            return item.noiBo.includes(user?.vaiTroNoiBo ?? '')
-          })
+          .filter(hienThiMuc)
           .map((item) => ({ key: item.path, icon: item.icon, label: <Link to={item.path}>{item.label}</Link> })),
       })).filter((group) => group.children.length > 0),
-    [hasRole, laNhanVienDn, user?.vaiTroNoiBo],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hasRole, laNhanVienDn, user?.vaiTroNoiBo, anVaiTroPhu, user?.vaiTro],
   )
+
+  const ketQuaTimKiem = useMemo(() => {
+    const kw = timKiemMenu.trim().toLowerCase()
+    if (!kw) return []
+    return NAV_GROUPS.flatMap((group) => group.items)
+      .filter(hienThiMuc)
+      .filter((item) => item.label.toLowerCase().includes(kw))
+      .slice(0, 8)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timKiemMenu, hasRole, laNhanVienDn, user?.vaiTroNoiBo, anVaiTroPhu, user?.vaiTro])
 
   const selectedKey = useMemo(() => {
     const flat = NAV_GROUPS.flatMap((group) => group.items.map((item) => item.path))
@@ -157,13 +197,91 @@ export function AppLayout() {
   )
 
   const menu = (
-    <Menu
-      mode="inline"
-      selectedKeys={[selectedKey]}
-      items={menuItems}
-      style={{ borderInlineEnd: 'none' }}
-      onClick={() => setDrawerOpen(false)}
-    />
+    <>
+      {!collapsed || isMobile ? (
+      <div style={{ padding: '10px 12px 4px' }}>
+        <Input
+          ref={oTimKiemRef}
+          allowClear
+          placeholder="Tìm chức năng… (Ctrl+K)"
+          value={timKiemMenu}
+          onChange={(e) => setTimKiemMenu(e.target.value)}
+          onPressEnter={() => {
+            const first = ketQuaTimKiem[0]
+            if (first) {
+              navigate(first.path)
+              setTimKiemMenu('')
+              setDrawerOpen(false)
+            }
+          }}
+        />
+        {timKiemMenu.trim() ? (
+          <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {ketQuaTimKiem.length === 0 ? (
+              <span className="ojt-muted" style={{ fontSize: 12 }}>
+                Không có chức năng phù hợp với quyền hiện tại.
+              </span>
+            ) : (
+              ketQuaTimKiem.map((item) => (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => {
+                    navigate(item.path)
+                    setTimKiemMenu('')
+                    setDrawerOpen(false)
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    border: '1px solid #e6ebf3',
+                    background: '#fff',
+                    borderRadius: 6,
+                    padding: '5px 8px',
+                    cursor: 'pointer',
+                    fontSize: 13,
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))
+            )}
+          </div>
+        ) : null}
+        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+            <span className="ojt-muted" style={{ fontSize: 12 }}>
+              Quyền đang dùng:
+            </span>
+            <Tag color={roleMeta.color}>{roleMeta.label}</Tag>
+            {cacVaiTroPhu.map((vt) => (
+              <Tag key={vt} color="geekblue">
+                + {meta(VAI_TRO, vt).label}
+              </Tag>
+            ))}
+          </div>
+          {cacVaiTroPhu.length > 0 ? (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, cursor: 'pointer' }}>
+              <Switch size="small" checked={!anVaiTroPhu} onChange={(v) => setAnVaiTroPhu(!v)} />
+              Hiện menu của vai trò phụ
+            </label>
+          ) : null}
+          {anVaiTroPhu ? (
+            <span className="ojt-muted" style={{ fontSize: 11 }}>
+              Chỉ ẩn menu trên giao diện — quyền xử lý ở backend không thay đổi.
+            </span>
+          ) : null}
+        </div>
+      </div>
+      ) : null}
+      <Menu
+        mode="inline"
+        selectedKeys={[selectedKey]}
+        defaultOpenKeys={NAV_GROUPS.map((g) => g.key)}
+        items={menuItems}
+        style={{ borderInlineEnd: 'none' }}
+        onClick={() => setDrawerOpen(false)}
+      />
+    </>
   )
 
   return (
