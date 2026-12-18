@@ -33,6 +33,7 @@ public interface IAppDbContext
     DbSet<DotOjt> DotOjts { get; }
     DbSet<DotThanhPhanDiem> DotThanhPhanDiems { get; }
     DbSet<BieuMau> BieuMaus { get; }
+    DbSet<MucBieuMau> MucBieuMaus { get; }
     DbSet<DanhMucKyNang> DanhMucKyNangs { get; }
     DbSet<BaiTuyenDung> BaiTuyenDungs { get; }
     DbSet<YeuCauKyNang> YeuCauKyNangs { get; }

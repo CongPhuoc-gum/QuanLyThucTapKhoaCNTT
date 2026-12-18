@@ -139,7 +139,31 @@ export interface HocPhan {
   khoaApDung: string | null
   soTinChi: number | null
   moTa: string | null
+  /** Ngày hiệu lực lớp học phần trên QLDT (Phòng Đào tạo công bố), dạng yyyy-MM-dd. */
+  ngayHieuLuc: string | null
   soSinhVienDangKy: number
+}
+
+/** Một dòng danh mục lớp học phần xuất từ QLDT (import cập nhật ngày hiệu lực). */
+export interface DongImportQldt {
+  dong: number
+  maQldt: string
+  tenHocPhan?: string | null
+  soTinChi?: number | null
+  ngayHieuLuc?: string | null
+  hocKy?: string | null
+  namHoc?: string | null
+  loaiMon?: string | null
+}
+
+export interface ImportQldtKetQua {
+  tongSoDong: number
+  daCapNhat: number
+  daTaoMoi: number
+  boQua: number
+  thatBai: number
+  loi: string[]
+  daBoQua: string[]
 }
 
 export interface DangKyMon {
@@ -639,6 +663,16 @@ export interface ThanhPhanDiem {
   thuTu: number
 }
 
+export interface MucBieuMau {
+  maMuc: string
+  tenMuc: string
+  /** Loại học phần tương ứng (HocKyDoanhNghiep / ThucTapTotNghiep / TTCM…); null = không gắn. */
+  loaiMon: string | null
+  moTa: string | null
+  thuTu: number
+  ngayTao: string
+}
+
 export interface BieuMau {
   maBieuMau: string
   tenBieuMau: string
@@ -646,6 +680,16 @@ export interface BieuMau {
   fileUrl: string | null
   ghiChu: string | null
   thuTu: number
+  /** Đợt sở hữu; null = mẫu chuẩn dùng chung. */
+  maDot: string | null
+  /** Mục biểu mẫu (HKDN/TTTN/TTCM…); null = dùng cho mọi mục. */
+  maMuc: string | null
+  tenMuc: string | null
+  tenFile: string | null
+  contentType: string | null
+  kichThuoc: number | null
+  /** Có file tải lên trong hệ thống (tải qua API thay vì mở link ngoài). */
+  coFile: boolean
   ngayTao: string
 }
 

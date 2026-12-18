@@ -12,6 +12,7 @@ import {
   FileProtectOutlined,
   FileTextOutlined,
   FormOutlined,
+  FolderOpenOutlined,
   IdcardOutlined,
   ProfileOutlined,
   ReadOutlined,
@@ -171,6 +172,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
         roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+      },
+      {
+        path: '/bieu-mau',
+        label: 'Biểu mẫu',
+        icon: <FolderOpenOutlined />,
+        roles: [],
       },
       {
         path: '/bai-nop',

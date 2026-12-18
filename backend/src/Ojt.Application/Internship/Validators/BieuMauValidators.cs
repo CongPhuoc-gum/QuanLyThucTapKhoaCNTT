@@ -16,7 +16,20 @@ public class TaoBieuMauRequestValidator : AbstractValidator<TaoBieuMauRequest>
             .WithMessage("Loại biểu mẫu phải là KeHoach, NhatKy, BaoCao, DanhGiaDn hoặc GiayGioiThieu.");
 
         RuleFor(x => x.FileUrl).MaximumLength(255).WithMessage("Link biểu mẫu tối đa 255 ký tự.");
+        RuleFor(x => x.MaMuc).MaximumLength(36).WithMessage("Mã mục tối đa 36 ký tự.");
         RuleFor(x => x.GhiChu).MaximumLength(500).WithMessage("Ghi chú tối đa 500 ký tự.");
+        RuleFor(x => x.ThuTu).GreaterThanOrEqualTo(0).WithMessage("Thứ tự không được âm.");
+    }
+}
+
+public class MucBieuMauRequestValidator : AbstractValidator<MucBieuMauRequest>
+{
+    public MucBieuMauRequestValidator()
+    {
+        RuleFor(x => x.TenMuc).NotEmpty().WithMessage("Tên mục không được để trống.")
+            .MaximumLength(150).WithMessage("Tên mục tối đa 150 ký tự.");
+        RuleFor(x => x.LoaiMon).MaximumLength(30).WithMessage("Loại môn tối đa 30 ký tự.");
+        RuleFor(x => x.MoTa).MaximumLength(500).WithMessage("Mô tả tối đa 500 ký tự.");
         RuleFor(x => x.ThuTu).GreaterThanOrEqualTo(0).WithMessage("Thứ tự không được âm.");
     }
 }

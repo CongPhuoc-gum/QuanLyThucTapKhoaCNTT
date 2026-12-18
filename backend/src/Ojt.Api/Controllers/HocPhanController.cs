@@ -32,4 +32,16 @@ public class HocPhanController : ControllerBase
         var data = await _service.DanhSachHocPhanAsync(loaiMon, cancellationToken);
         return Ok(ApiResponse<List<HocPhanResponse>>.Ok(data, null, TraceId));
     }
+
+    /// <summary>Import danh mục lớp học phần xuất từ QLDT (cập nhật ngày hiệu lực theo mã QLDT).</summary>
+    [HttpPost("import-qltd")]
+    [ProducesResponseType(typeof(ApiResponse<ImportQldtResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> ImportQldt([FromBody] ImportQldtRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.ImportQldtAsync(request, cancellationToken);
+        return Ok(ApiResponse<ImportQldtResponse>.Ok(data, "Đã import danh mục học phần từ QLDT.", TraceId));
+    }
 }

@@ -1,8 +1,7 @@
 import {
   DeleteOutlined,
-  DownloadOutlined,
   EditOutlined,
-  InboxOutlined,
+  FileExcelOutlined,
   PlusOutlined,
   ReloadOutlined,
   SwapOutlined,
@@ -22,8 +21,10 @@ import {
   Modal,
   Popconfirm,
   Row,
+  Descriptions,
   Select,
   Space,
+  Steps,
   Table,
   Tag,
   Tooltip,
@@ -39,20 +40,14 @@ import { PageHeader } from '../components/PageHeader'
 import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
-import {
-  docFileDangKyMon,
-  xuatKetQuaImportDangKyMon,
-  type DongDangKyMonImport,
-  type ImportDangKyMonKetQua,
-  type KetQuaDocDangKyMonExcel,
-} from '../lib/excelImportDangKyDot'
-import { toDateOnly, toIso } from '../lib/format'
+import { docFileDanhMucQldt, type DongQldtDoc, type KetQuaDocQldt } from '../lib/excelImportQldt'
+import { formatDate, toDateOnly, toIso } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
 import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, ThanhPhanDiem } from '../types/models'
+import type { DotOjt, ImportQldtKetQua, ThanhPhanDiem } from '../types/models'
 
 interface ThanhPhanRow {
   tenThanhPhan: string
@@ -75,14 +70,11 @@ interface DotFormValues {
   thoiGianThucTap?: [dayjs.Dayjs, dayjs.Dayjs] | null
   ngayCongBoDiem?: dayjs.Dayjs | null
   hanNopDiem?: dayjs.Dayjs | null
-  trongSoDiemDoanhNghiep: number
-  trongSoGiangVien: number
   ghiChu?: string
-  /** Học phần của file đăng ký import kèm lúc tạo đợt (chỉ khi tạo mới). */
-  maHocPhanDangKy?: string
-  /** Học phần liên kết để tự sinh tên đợt khi TenDot trống (chỉ khi tạo mới). */
+  /** Học phần liên kết: lấy học kỳ/năm học/ngày hiệu lực QLDT + tự sinh tên đợt (chỉ khi tạo mới). */
   maHocPhanLienKet?: string
-  taoTaiKhoanDangKy: boolean
+  /** Nhân bản bộ biểu mẫu chuẩn thành bản riêng của đợt khi tạo mới. */
+  kemBieuMauChuan?: boolean
 }
 
 /** Quản lý đợt thực tập (P2.1): mọi vai trò xem, Trưởng bộ môn/admin tạo – sửa – đổi trạng thái; giáo vụ/admin nạp đăng ký học phần. */
@@ -114,53 +106,54 @@ export function DotOjtPage() {
   const [editing, setEditing] = useState<DotOjt | null>(null)
   const [openForm, setOpenForm] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [buoc, setBuoc] = useState(0)
+  const [tomTat, setTomTat] = useState<DotFormValues | null>(null)
   const [statusTarget, setStatusTarget] = useState<DotOjt | null>(null)
   const [statusValue, setStatusValue] = useState<string | undefined>(undefined)
   const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
   const [form] = Form.useForm<DotFormValues>()
 
-  // File Excel đăng ký học phần tải kèm khi tạo đợt (tùy chọn).
-  const hocPhans = useHocPhanOptions(openForm)
-  const [tepDangKy, setTepDangKy] = useState<{ ten: string; ketQua: KetQuaDocDangKyMonExcel } | null>(null)
-  const [tepDangDoc, setTepDangDoc] = useState(false)
-  const [dangKyDaGui, setDangKyDaGui] = useState<DongDangKyMonImport[]>([])
-  const [ketQuaDangKy, setKetQuaDangKy] = useState<ImportDangKyMonKetQua | null>(null)
-  const [dotVuaTao, setDotVuaTao] = useState<DotOjt | null>(null)
+  const hocPhans = useHocPhanOptions()
+  const maHocPhanWatch = Form.useWatch('maHocPhanLienKet', form)
+  const tenDotWatch = Form.useWatch('tenDot', form)
+  const hocPhanDaChon = (hocPhans.data ?? []).find((hp) => hp.maHocPhan === maHocPhanWatch) ?? null
+  const tenDotTuSinh = hocPhanDaChon
+    ? [hocPhanDaChon.tenHocPhan, hocPhanDaChon.khoaApDung, hocPhanDaChon.hocKy ?? form.getFieldValue('hocKy'), hocPhanDaChon.namHoc ?? form.getFieldValue('namHoc')]
+        .filter((p) => p && String(p).trim())
+        .join(' ')
+        .slice(0, 100)
+    : ''
 
-  const dongDangKyLoi = tepDangKy?.ketQua.dong.filter((dong) => dong.loi.length).length ?? 0
-  const dongDangKyHopLe = (tepDangKy?.ketQua.dong.length ?? 0) - dongDangKyLoi
+  // Import danh mục lớp học phần từ QLDT (ngày hiệu lực theo mã QLDT).
+  const [openQldt, setOpenQldt] = useState(false)
+  const [tepQldt, setTepQldt] = useState<{ ten: string; ketQua: KetQuaDocQldt } | null>(null)
+  const [qldtDangDoc, setQldtDangDoc] = useState(false)
+  const [ketQuaQldt, setKetQuaQldt] = useState<ImportQldtKetQua | null>(null)
 
   // Lấy lại bản ghi mới nhất từ danh sách để số lượng đăng ký cập nhật sau khi import.
   const dangKyDot = dangKyTarget
     ? (list.items.find((dot) => dot.maDot === dangKyTarget.maDot) ?? dangKyTarget)
     : null
 
-  const resetDangKyFile = () => {
-    setTepDangKy(null)
-    setDangKyDaGui([])
-    setKetQuaDangKy(null)
-    setDotVuaTao(null)
-  }
-
   const openCreate = () => {
     setEditing(null)
-    resetDangKyFile()
+    setBuoc(0)
+    setTomTat(null)
     setThanhPhan(THANH_PHAN_MAC_DINH)
     form.resetFields()
     form.setFieldsValue({
-      trongSoDiemDoanhNghiep: 30,
-      trongSoGiangVien: 70,
       thoiGian: [dayjs(), dayjs().add(5, 'month')],
       hanUngTuyen: dayjs().add(1, 'month'),
       ngayChotDanhSach: dayjs().add(1, 'month'),
-      taoTaiKhoanDangKy: true,
+      kemBieuMauChuan: true,
     })
     setOpenForm(true)
   }
 
   const openEdit = (record: DotOjt) => {
     setEditing(record)
-    resetDangKyFile()
+    setBuoc(0)
+    setTomTat(null)
     form.setFieldsValue({
       tenDot: record.tenDot,
       hocKy: record.hocKy,
@@ -174,8 +167,6 @@ export function DotOjtPage() {
           : undefined,
       ngayCongBoDiem: record.ngayCongBoDiem ? dayjs(record.ngayCongBoDiem) : null,
       hanNopDiem: record.hanNopDiem ? dayjs(record.hanNopDiem) : null,
-      trongSoDiemDoanhNghiep: record.trongSoDiemDoanhNghiep,
-      trongSoGiangVien: record.trongSoGiangVien,
       ghiChu: record.ghiChu ?? undefined,
     })
     setThanhPhan(THANH_PHAN_MAC_DINH)
@@ -202,6 +193,21 @@ export function DotOjtPage() {
    * Chỉ tự điền khi người dùng chưa chọn hoặc hạn cũ nằm ngoài khoảng hợp lệ.
    */
   const khiDoiGiaTri = (changed: Partial<DotFormValues>) => {
+    // Chọn học phần liên kết: tự điền học kỳ/năm học + ngày bắt đầu theo ngày hiệu lực QLDT.
+    if (changed.maHocPhanLienKet) {
+      const hp = (hocPhans.data ?? []).find((h) => h.maHocPhan === changed.maHocPhanLienKet)
+      if (hp) {
+        if (hp.hocKy) form.setFieldValue('hocKy', hp.hocKy)
+        if (hp.namHoc) form.setFieldValue('namHoc', hp.namHoc)
+        const batDau = hp.ngayHieuLuc ? dayjs(hp.ngayHieuLuc) : dayjs()
+        form.setFieldsValue({
+          thoiGian: [batDau, batDau.add(5, 'month')],
+          hanUngTuyen: batDau.add(1, 'month'),
+          ngayChotDanhSach: batDau.add(1, 'month'),
+        })
+        return
+      }
+    }
     if (!changed.thoiGian) return
     const [batDau, ketThuc] = changed.thoiGian
     if (!batDau || !ketThuc) return
@@ -247,32 +253,18 @@ export function DotOjtPage() {
       ngayKetThucThucTap: toDateOnly(values.thoiGianThucTap?.[1] ?? null),
       ngayCongBoDiem: toDateOnly(values.ngayCongBoDiem ?? null),
       hanNopDiem: values.hanNopDiem ? toIso(values.hanNopDiem) : null,
-      trongSoDiemDoanhNghiep: values.trongSoDiemDoanhNghiep,
-      trongSoGiangVien: values.trongSoGiangVien,
+      // Trọng số snapshot DN/GV suy từ khối thành phần động như cũ (DN = tổng các thành phần DoanhNghiep).
+      trongSoDiemDoanhNghiep: danhSachThanhPhan
+        .filter((t) => t.loaiNguoiCham === 'DoanhNghiep')
+        .reduce((s, t) => s + t.trongSo, 0),
+      trongSoGiangVien: 100 - danhSachThanhPhan.filter((t) => t.loaiNguoiCham === 'DoanhNghiep').reduce((s, t) => s + t.trongSo, 0),
       ghiChu: values.ghiChu?.trim() || null,
       thanhPhanDiem: editing ? undefined : danhSachThanhPhan,
-    }
-
-    // Kiểm tra file đăng ký trước khi tạo đợt để không tạo đợt xong mới phát hiện lỗi.
-    const coFileDangKy = !editing && tepDangKy !== null
-    if (coFileDangKy) {
-      if (tepDangKy!.ketQua.loiFile.length) {
-        message.error('File đăng ký học phần đang có lỗi — xử lý xong mới lưu đợt.')
-        return
-      }
-      if (!values.maHocPhanDangKy) {
-        message.error('Chọn học phần cho file đăng ký sinh viên (HKDN hoặc TTTN).')
-        return
-      }
-      if (!dongDangKyHopLe) {
-        message.error('File đăng ký không có dòng hợp lệ nào để import.')
-        return
-      }
+      kemBieuMauChuan: editing ? undefined : values.kemBieuMauChuan ?? true,
     }
 
     setSaving(true)
     try {
-      let dotMoi: DotOjt | null = null
       if (editing) {
         await http.put(`/dot-ojt/${editing.maDot}`, payload)
         try {
@@ -282,48 +274,12 @@ export function DotOjtPage() {
         }
         message.success('Đã cập nhật đợt thực tập')
       } else {
-        dotMoi = await http.post<DotOjt>('/dot-ojt', payload)
+        await http.post<DotOjt>('/dot-ojt', payload)
         message.success('Đã tạo đợt thực tập')
       }
       setOpenForm(false)
+      setBuoc(0)
       list.reload()
-
-      // Import danh sách đăng ký ngay sau khi tạo đợt (nếu giáo vụ có tải file).
-      if (coFileDangKy && dotMoi) {
-        const dongGui = tepDangKy!.ketQua.dong.filter((dong) => !dong.loi.length)
-        setDangKyDaGui(dongGui)
-        setDotVuaTao(dotMoi)
-        try {
-          const data = await http.post<ImportDangKyMonKetQua>(
-            `/dot-ojt/${dotMoi.maDot}/dang-ky/import`,
-            {
-              maHocPhan: values.maHocPhanDangKy,
-              taoTaiKhoanThieu: values.taoTaiKhoanDangKy,
-              tenFile: tepDangKy!.ten,
-              danhSach: dongGui.map((dong) => ({
-                dong: dong.dong,
-                sheet: dong.sheet,
-                maSoSinhVien: dong.maSoSinhVien,
-                hoTen: dong.hoTen,
-                lop: dong.lop || null,
-                khoa: dong.khoa || null,
-                nganhHoc: dong.nganhHoc || null,
-                heDaoTao: dong.heDaoTao || null,
-              })),
-            },
-            { timeout: 180_000 },
-          )
-          setKetQuaDangKy(data)
-          message.success(
-            `Đã import ${data.thanhCong} đăng ký học phần (${data.taiKhoanMoi} tài khoản mới).`,
-          )
-        } catch (err) {
-          message.error(
-            `Đợt đã tạo nhưng import đăng ký lỗi: ${toApiError(err).message}. Mở "Đăng ký học phần" để import lại.`,
-          )
-        }
-        list.reload()
-      }
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -331,45 +287,78 @@ export function DotOjtPage() {
     }
   }
 
-  const chonFileDangKy: UploadProps['beforeUpload'] = async (file) => {
+  /** Đọc file Excel danh mục QLDT để xem trước trước khi import. */
+  const chonFileQldt: UploadProps['beforeUpload'] = async (file) => {
     if (!/\.(xlsx|xlsm)$/i.test(file.name)) {
       message.error('Chỉ hỗ trợ file Excel .xlsx (Excel 2007 trở lên).')
       return Upload.LIST_IGNORE
     }
-
-    setTepDangDoc(true)
+    setQldtDangDoc(true)
     try {
-      const ketQua = await docFileDangKyMon(file)
-      setTepDangKy({ ten: file.name, ketQua })
-      setDangKyDaGui([])
-      setKetQuaDangKy(null)
+      const ketQua = await docFileDanhMucQldt(file)
+      setTepQldt({ ten: file.name, ketQua })
+      setKetQuaQldt(null)
     } catch {
-      setTepDangKy(null)
+      setTepQldt(null)
       message.error('Không đọc được file Excel. Kiểm tra lại định dạng file (.xlsx).')
     } finally {
-      setTepDangDoc(false)
+      setQldtDangDoc(false)
     }
     return Upload.LIST_IGNORE
   }
 
-  const taiKetQuaDangKy = async () => {
-    if (!tepDangKy || !ketQuaDangKy) return
+  const importQldt = async () => {
+    if (!tepQldt) return
+    if (tepQldt.ketQua.loiFile.length) {
+      message.error('File QLDT đang có lỗi — xử lý xong mới import.')
+      return
+    }
+    const dongGui = tepQldt.ketQua.dong.filter((d) => !d.loi.length && d.maQldt)
+    if (!dongGui.length) {
+      message.error('File không có dòng hợp lệ nào để import.')
+      return
+    }
+    setSaving(true)
     try {
-      await xuatKetQuaImportDangKyMon(tepDangKy.ten, tepDangKy.ketQua.dong, dangKyDaGui, ketQuaDangKy)
-    } catch {
-      message.error('Không xuất được file kết quả.')
+      const data = await http.post<ImportQldtKetQua>('/hoc-phan/import-qltd', {
+        danhSach: dongGui.map((d) => ({
+          dong: d.dong,
+          maQldt: d.maQldt,
+          tenHocPhan: d.tenHocPhan || null,
+          soTinChi: d.soTinChi,
+          ngayHieuLuc: d.ngayHieuLuc,
+        })),
+      })
+      setKetQuaQldt(data)
+      message.success(`Đã cập nhật ${data.daCapNhat} học phần, tạo mới ${data.daTaoMoi}.`)
+      hocPhans.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
     }
   }
 
-  const columnsDangKy: TableColumnsType<DongDangKyMonImport> = [
+  const columnsQldt: TableColumnsType<DongQldtDoc> = [
     { title: 'Dòng', dataIndex: 'dong', width: 60 },
-    { title: 'MSSV', dataIndex: 'maSoSinhVien', width: 110 },
-    { title: 'Họ tên', dataIndex: 'hoTen', width: 190 },
-    { title: 'Lớp', dataIndex: 'lop', width: 100 },
+    { title: 'Mã HP (QLDT)', dataIndex: 'maQldt', width: 120 },
+    { title: 'Tên học phần', dataIndex: 'tenHocPhan', width: 240 },
+    {
+      title: 'Số TC',
+      dataIndex: 'soTinChi',
+      width: 80,
+      render: (v: number | null) => v ?? '—',
+    },
+    {
+      title: 'Ngày hiệu lực',
+      dataIndex: 'ngayHieuLuc',
+      width: 120,
+      render: (v: string | null) => (v ? formatDate(v) : '—'),
+    },
     {
       title: 'Trạng thái',
       key: 'trangThai',
-      width: 200,
+      width: 210,
       render: (_, dong) =>
         dong.loi.length ? (
           <Tooltip title={dong.loi.join(' ')}>
@@ -508,6 +497,20 @@ export function DotOjtPage() {
       : []),
   ]
 
+  const quaBuocTiep = async () => {
+    const cacTruongTheoBuoc: Record<number, (keyof DotFormValues)[]> = {
+      0: ['tenDot', 'hocKy', 'namHoc', 'maHocPhanLienKet'],
+      1: ['thoiGian', 'hanUngTuyen', 'ngayChotDanhSach', 'hanNopDiem', 'thoiGianThucTap'],
+    }
+    try {
+      await form.validateFields(cacTruongTheoBuoc[buoc] ?? [])
+      if (buoc === 1) setTomTat(form.getFieldsValue(true) as DotFormValues)
+      setBuoc(buoc + 1)
+    } catch {
+      // Lỗi validate hiển thị ngay tại ô nhập.
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -518,6 +521,18 @@ export function DotOjtPage() {
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
               Làm mới
             </Button>
+            {canManage || canDangKyHocPhan ? (
+              <Button
+                icon={<FileExcelOutlined />}
+                onClick={() => {
+                  setOpenQldt(true)
+                  setTepQldt(null)
+                  setKetQuaQldt(null)
+                }}
+              >
+                Import danh mục QLDT
+              </Button>
+            ) : null}
             {canManage ? (
               <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
                 Tạo đợt
@@ -553,36 +568,66 @@ export function DotOjtPage() {
       <Modal
         open={openForm}
         title={editing ? 'Cập nhật đợt thực tập' : 'Tạo đợt thực tập'}
-        okText="Lưu"
-        cancelText="Hủy"
         width="min(900px, calc(100vw - 32px))"
         confirmLoading={saving}
         onCancel={() => {
           setOpenForm(false)
-          resetDangKyFile()
+          setBuoc(0)
         }}
-        onOk={() => form.submit()}
         forceRender
+        footer={
+          <Space>
+            <Button
+              onClick={() => {
+                setOpenForm(false)
+                setBuoc(0)
+              }}
+            >
+              Hủy
+            </Button>
+            {buoc > 0 ? <Button onClick={() => setBuoc(buoc - 1)}>Quay lại</Button> : null}
+            {buoc < 2 ? (
+              <Button type="primary" onClick={() => void quaBuocTiep()}>
+                Tiếp tục
+              </Button>
+            ) : (
+              <Button type="primary" loading={saving} onClick={() => form.submit()}>
+                {editing ? 'Cập nhật đợt' : 'Tạo đợt'}
+              </Button>
+            )}
+          </Space>
+        }
       >
+        <Steps
+          current={buoc}
+          style={{ marginBottom: 16 }}
+          items={[
+            { title: 'Học phần & tên đợt' },
+            { title: 'Mốc thời gian' },
+            { title: 'Trọng số & xác nhận' },
+          ]}
+        />
         <Form<DotFormValues> form={form} layout="vertical" onFinish={submit} onValuesChange={khiDoiGiaTri}>
+          {buoc === 0 ? (
+          <>
           <Row gutter={12}>
             <Col xs={24} md={16}>
               <Form.Item
                 name="tenDot"
                 label="Tên đợt"
-                extra={editing ? undefined : 'Để trống sẽ tự sinh từ học phần liên kết + học kỳ + năm học.'}
+                extra={editing ? undefined : tenDotTuSinh && !tenDotWatch ? `Để trống sẽ tự sinh: ${tenDotTuSinh}` : 'Để trống sẽ tự sinh từ học phần liên kết + học kỳ + năm học.'}
               >
                 <Input placeholder="Thực tập tốt nghiệp HK1 2025-2026" maxLength={100} />
               </Form.Item>
             </Col>
             <Col xs={12} md={4}>
               <Form.Item name="hocKy" label="Học kỳ" rules={[{ required: true, message: 'Nhập học kỳ.' }]}>
-                <Input placeholder="HK1" />
+                <Input placeholder="HK1" disabled={Boolean(hocPhanDaChon)} />
               </Form.Item>
             </Col>
             <Col xs={12} md={4}>
               <Form.Item name="namHoc" label="Năm học" rules={[{ required: true, message: 'Nhập năm học.' }]}>
-                <Input placeholder="2025-2026" />
+                <Input placeholder="2025-2026" disabled={Boolean(hocPhanDaChon)} />
               </Form.Item>
             </Col>
           </Row>
@@ -610,16 +655,56 @@ export function DotOjtPage() {
             </Row>
           ) : null}
 
+          {!editing && hocPhanDaChon ? (
+            <Descriptions
+              bordered
+              size="small"
+              column={{ xs: 1, sm: 2 }}
+              style={{ marginBottom: 12 }}
+              items={[
+                { key: 'maQldt', label: 'Mã QLDT', children: hocPhanDaChon.maQldt ?? '—' },
+                { key: 'maCtdt', label: 'Mã CTĐT', children: hocPhanDaChon.maCtdt ?? '—' },
+                { key: 'loai', label: 'Loại học phần', children: meta(LOAI_HOC_PHAN, hocPhanDaChon.loaiMon).label },
+                { key: 'tinChi', label: 'Số tín chỉ', children: hocPhanDaChon.soTinChi ?? '—' },
+                { key: 'hocKy', label: 'Học kỳ', children: hocPhanDaChon.hocKy ?? '—' },
+                { key: 'namHoc', label: 'Năm học', children: hocPhanDaChon.namHoc ?? '—' },
+                {
+                  key: 'hieuLuc',
+                  label: 'Ngày hiệu lực (QLDT)',
+                  children: hocPhanDaChon.ngayHieuLuc ? formatDate(hocPhanDaChon.ngayHieuLuc) : 'Chưa có — import danh mục QLDT ở nút trên trang Đợt',
+                },
+                { key: 'khoa', label: 'Khoa áp dụng', children: hocPhanDaChon.khoaApDung ?? '—' },
+              ]}
+            />
+          ) : null}
+          {!editing && !hocPhanDaChon ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message="Chọn học phần để lấy học kỳ, năm học và ngày hiệu lực từ danh mục QLDT; ngày bắt đầu đợt ở bước 2 sẽ mặc định theo ngày hiệu lực."
+            />
+          ) : null}
+          </>
+          ) : null}
+
+          {buoc === 1 ? (
+          <>
           <Row gutter={12}>
-            <Col xs={24}>
+            <Col xs={24} md={12}>
               <Form.Item name="thoiGian" label="Thời gian đợt" rules={[{ required: true, message: 'Chọn thời gian đợt.' }]}>
                 <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
             </Col>
-            {/* Đợt 0: ẩn ô nhập thời gian thực tập tại DN (giữ field/API + giá trị cũ khi sửa đợt). */}
-            <Form.Item name="thoiGianThucTap" hidden>
-              <DatePicker.RangePicker format="DD/MM/YYYY" />
-            </Form.Item>
+            <Col xs={24} md={12}>
+              <Form.Item
+                name="thoiGianThucTap"
+                label="Thời gian thực tập tại doanh nghiệp"
+                extra="Tùy chọn — khoảng SV thực tế ở doanh nghiệp (khác khung đợt ở trên)."
+              >
+                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
           </Row>
 
           <Row gutter={12}>
@@ -683,41 +768,78 @@ export function DotOjtPage() {
             </Form.Item>
           </Row>
 
-          <Row gutter={12}>
-            <Col xs={12} md={6}>
-              <Form.Item
-                name="trongSoDiemDoanhNghiep"
-                label="Trọng số DN (%)"
-                rules={[{ required: true, message: 'Nhập trọng số.' }]}
-              >
-                <InputNumber min={0} max={100} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} md={6}>
-              <Form.Item
-                name="trongSoGiangVien"
-                label="Trọng số GV (%)"
-                dependencies={['trongSoDiemDoanhNghiep']}
-                rules={[
-                  { required: true, message: 'Nhập trọng số.' },
-                  ({ getFieldValue }) => ({
-                    validator(_, value) {
-                      const dn = Number(getFieldValue('trongSoDiemDoanhNghiep') ?? 0)
-                      if (Number(value) + dn === 100) return Promise.resolve()
-                      return Promise.reject(new Error('Tổng trọng số DN + GV phải bằng 100.'))
-                    },
-                  }),
-                ]}
-              >
-                <InputNumber min={0} max={100} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
-              <Form.Item name="ghiChu" label="Ghi chú">
-                <Input placeholder="Ghi chú (tùy chọn)" maxLength={500} />
-              </Form.Item>
-            </Col>
-          </Row>
+          </>
+          ) : null}
+
+          {buoc === 2 ? (
+          <>
+          <Form.Item name="ghiChu" label="Ghi chú">
+            <Input placeholder="Ghi chú (tùy chọn)" maxLength={500} />
+          </Form.Item>
+          {!editing ? (
+            <Form.Item name="kemBieuMauChuan" valuePropName="checked">
+              <Checkbox>
+                Nhân bản bộ biểu mẫu chuẩn của mục học phần (PL.04–PL.07, BM.05…) thành biểu mẫu riêng của đợt này
+              </Checkbox>
+            </Form.Item>
+          ) : null}
+          {tomTat ? (
+            <Descriptions
+              bordered
+              size="small"
+              column={{ xs: 1, sm: 2 }}
+              style={{ marginBottom: 12 }}
+              title="Rà soát trước khi lưu"
+              items={[
+                {
+                  key: 'hocPhan',
+                  label: 'Học phần liên kết',
+                  children: hocPhanDaChon
+                    ? `${hocPhanDaChon.tenHocPhan} (${meta(LOAI_HOC_PHAN, hocPhanDaChon.loaiMon).label})`
+                    : 'Không chọn',
+                },
+                {
+                  key: 'tenDot',
+                  label: 'Tên đợt',
+                  children:
+                    (tomTat.tenDot ?? '').trim() ||
+                    tenDotTuSinh ||
+                    `Đợt ${tomTat.hocKy ?? ''} ${tomTat.namHoc ?? ''}`.trim(),
+                },
+                { key: 'hocKy', label: 'Học kỳ / Năm học', children: `${tomTat.hocKy ?? '—'} · ${tomTat.namHoc ?? '—'}` },
+                {
+                  key: 'thoiGian',
+                  label: 'Thời gian đợt',
+                  children: tomTat.thoiGian?.[0]
+                    ? `${dayjs(tomTat.thoiGian[0]).format('DD/MM/YYYY')} → ${dayjs(tomTat.thoiGian[1]).format('DD/MM/YYYY')}`
+                    : '—',
+                },
+                {
+                  key: 'hanUngTuyen',
+                  label: 'Hạn ứng tuyển',
+                  children: tomTat.hanUngTuyen ? dayjs(tomTat.hanUngTuyen).format('DD/MM/YYYY') : '—',
+                },
+                {
+                  key: 'chotDanhSach',
+                  label: 'Ngày chốt danh sách',
+                  children: tomTat.ngayChotDanhSach ? dayjs(tomTat.ngayChotDanhSach).format('DD/MM/YYYY') : '—',
+                },
+                {
+                  key: 'ttDn',
+                  label: 'Thực tập tại DN',
+                  children: tomTat.thoiGianThucTap?.[0]
+                    ? `${dayjs(tomTat.thoiGianThucTap[0]).format('DD/MM/YYYY')} → ${dayjs(tomTat.thoiGianThucTap[1]).format('DD/MM/YYYY')}`
+                    : '—',
+                },
+                {
+                  key: 'hanNopDiem',
+                  label: 'Hạn nộp điểm',
+                  children: tomTat.hanNopDiem ? dayjs(tomTat.hanNopDiem).format('DD/MM/YYYY HH:mm') : 'Chưa đặt',
+                },
+                { key: 'trongSo', label: 'Tổng trọng số thành phần', children: `${tongTrongSo}%` },
+              ]}
+            />
+          ) : null}
 
           <Card
             size="small"
@@ -792,165 +914,110 @@ export function DotOjtPage() {
             ) : null}
           </Card>
 
-          {!editing ? (
-            <Card
-              size="small"
-              title="Danh sách sinh viên đăng ký học phần"
-              extra={<span className="ojt-muted">Tùy chọn — import ngay khi tạo đợt</span>}
-              style={{ marginTop: 4, boxShadow: 'none' }}
-            >
-              <Row gutter={12}>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="maHocPhanDangKy"
-                    label="Học phần của file đăng ký"
-                    extra="Mỗi file chỉ chứa một học phần (HKDN hoặc TTTN)."
-                  >
-                    <Select
-                      allowClear
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Chọn học phần"
-                      loading={hocPhans.loading}
-                      options={(hocPhans.data ?? []).map((hocPhan) => ({
-                        value: hocPhan.maHocPhan,
-                        label: `${hocPhan.tenHocPhan} (${meta(LOAI_HOC_PHAN, hocPhan.loaiMon).label})`,
-                      }))}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item name="taoTaiKhoanDangKy" valuePropName="checked">
-                    <Checkbox>Tự tạo tài khoản sinh viên chưa có (MSSV@sv.ute.udn.vn)</Checkbox>
-                  </Form.Item>
-                </Col>
-              </Row>
-
-              <Space wrap style={{ marginBottom: 8 }}>
-                <Upload
-                  accept=".xlsx,.xlsm"
-                  maxCount={1}
-                  showUploadList={false}
-                  beforeUpload={chonFileDangKy}
-                  disabled={tepDangDoc || saving}
-                >
-                  <Button icon={<InboxOutlined />} loading={tepDangDoc}>
-                    Chọn file Excel đăng ký
-                  </Button>
-                </Upload>
-                {tepDangKy ? <Tag color="blue">{tepDangKy.ten}</Tag> : null}
-                {tepDangKy ? <Tag color="green">{dongDangKyHopLe} dòng hợp lệ</Tag> : null}
-                {dongDangKyLoi > 0 ? <Tag color="red">{dongDangKyLoi} dòng lỗi (không gửi)</Tag> : null}
-              </Space>
-
-              {tepDangKy?.ketQua.loiFile.length ? (
-                <Alert
-                  type="error"
-                  showIcon
-                  message="File có lỗi"
-                  description={
-                    <ul style={{ margin: 0, paddingLeft: 18 }}>
-                      {tepDangKy.ketQua.loiFile.map((loi) => (
-                        <li key={loi}>{loi}</li>
-                      ))}
-                    </ul>
-                  }
-                />
-              ) : null}
-
-              {tepDangKy && !tepDangKy.ketQua.loiFile.length ? (
-                <Table<DongDangKyMonImport>
-                  size="small"
-                  rowKey={(dong) => `${dong.sheet}-${dong.dong}`}
-                  columns={columnsDangKy}
-                  dataSource={tepDangKy.ketQua.dong}
-                  pagination={false}
-                  scroll={{ x: 640, y: 200 }}
-                />
-              ) : null}
-            </Card>
+          </>
           ) : null}
+
         </Form>
       </Modal>
 
       <Modal
-        open={Boolean(ketQuaDangKy)}
-        title={`Kết quả import đăng ký học phần${dotVuaTao ? ` — ${dotVuaTao.tenDot}` : ''}`}
-        width={640}
-        onCancel={() => {
-          setKetQuaDangKy(null)
-          resetDangKyFile()
-        }}
+        open={openQldt}
+        title="Import danh mục lớp học phần từ QLDT"
+        width="min(860px, calc(100vw - 32px))"
+        onCancel={() => setOpenQldt(false)}
         footer={
           <Space>
-            <Button
-              onClick={() => {
-                setKetQuaDangKy(null)
-                resetDangKyFile()
-              }}
-            >
-              Đóng
-            </Button>
-            <Button icon={<DownloadOutlined />} onClick={() => void taiKetQuaDangKy()}>
-              Tải kết quả
-            </Button>
+            <Button onClick={() => setOpenQldt(false)}>Đóng</Button>
             <Button
               type="primary"
-              onClick={() => {
-                const dot = dotVuaTao
-                setKetQuaDangKy(null)
-                resetDangKyFile()
-                if (dot) setDangKyTarget(dot)
-              }}
+              loading={saving}
+              disabled={!tepQldt || Boolean(tepQldt?.ketQua.loiFile.length) || Boolean(ketQuaQldt)}
+              onClick={() => void importQldt()}
             >
-              Xem danh sách đăng ký
+              Import vào danh mục
             </Button>
           </Space>
         }
       >
-        {ketQuaDangKy ? (
-          <>
-            <Alert
-              type={ketQuaDangKy.thatBai > 0 ? 'warning' : 'success'}
-              showIcon
-              message={`Import xong: ${ketQuaDangKy.thanhCong}/${ketQuaDangKy.tongSoDong} dòng thành công`}
-              description={
-                <Space wrap>
-                  <Tag color="blue">{ketQuaDangKy.tenHocPhan}</Tag>
-                  <Tag color="green">{ketQuaDangKy.thanhCong} thành công</Tag>
-                  <Tag color="orange">{ketQuaDangKy.boQua} bỏ qua</Tag>
-                  <Tag color="red">{ketQuaDangKy.thatBai} lỗi</Tag>
-                  <Tag color="cyan">{ketQuaDangKy.taiKhoanMoi} tài khoản mới</Tag>
-                </Space>
-              }
-            />
-
-            {ketQuaDangKy.loi.length ? (
-              <div style={{ marginTop: 16 }}>
-                <strong>Chi tiết lỗi</strong>
-                <ul style={{ maxHeight: 220, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
-                  {ketQuaDangKy.loi.map((loi) => (
-                    <li key={loi} style={{ color: token.colorError }}>
-                      {loi}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-
-            {ketQuaDangKy.daBoQua.length ? (
-              <div style={{ marginTop: 16 }}>
-                <strong>Dòng bỏ qua</strong>
-                <ul style={{ maxHeight: 180, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
-                  {ketQuaDangKy.daBoQua.map((loi) => (
-                    <li key={loi} style={{ color: token.colorWarning }}>
-                      {loi}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </>
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="File Excel xuất từ trang Danh mục lớp học phần của QLDT (cột Mã HP, Tên Học Phần, Số TC, Ngày hiệu lực). Hệ thống cập nhật ngày hiệu lực theo mã QLDT; học phần chưa có trong danh mục sẽ bị bỏ qua (trừ khi file có cột loại môn HKDN/TTTN ở bước phát triển sau)."
+        />
+        <Upload
+          accept=".xlsx,.xlsm"
+          maxCount={1}
+          showUploadList={false}
+          beforeUpload={chonFileQldt}
+          disabled={qldtDangDoc || saving}
+        >
+          <Button icon={<FileExcelOutlined />} loading={qldtDangDoc}>
+            Chọn file Excel danh mục QLDT
+          </Button>
+        </Upload>
+        {tepQldt ? <Tag color="blue" style={{ marginLeft: 8 }}>{tepQldt.ten}</Tag> : null}
+        {tepQldt ? (
+          <Tag color="green" style={{ marginLeft: 8 }}>
+            {tepQldt.ketQua.dong.filter((d) => !d.loi.length).length} dòng hợp lệ
+          </Tag>
+        ) : null}
+        {tepQldt && tepQldt.ketQua.dong.some((d) => d.loi.length) ? (
+          <Tag color="red" style={{ marginLeft: 8 }}>
+            {tepQldt.ketQua.dong.filter((d) => d.loi.length).length} dòng lỗi (không gửi)
+          </Tag>
+        ) : null}
+        {tepQldt?.ketQua.loiFile.length ? (
+          <Alert
+            type="error"
+            showIcon
+            style={{ marginTop: 12 }}
+            message="File có lỗi"
+            description={
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {tepQldt.ketQua.loiFile.map((loi) => (
+                  <li key={loi}>{loi}</li>
+                ))}
+              </ul>
+            }
+          />
+        ) : null}
+        {tepQldt && !tepQldt.ketQua.loiFile.length ? (
+          <Table<DongQldtDoc>
+            size="small"
+            style={{ marginTop: 12 }}
+            rowKey={(d) => `${d.dong}-${d.maQldt}`}
+            columns={columnsQldt}
+            dataSource={tepQldt.ketQua.dong}
+            pagination={false}
+            scroll={{ x: 760, y: 260 }}
+          />
+        ) : null}
+        {ketQuaQldt ? (
+          <Alert
+            type={ketQuaQldt.thatBai > 0 ? 'warning' : 'success'}
+            showIcon
+            style={{ marginTop: 12 }}
+            message={`Import xong: cập nhật ${ketQuaQldt.daCapNhat}, tạo mới ${ketQuaQldt.daTaoMoi}, bỏ qua ${ketQuaQldt.boQua}, lỗi ${ketQuaQldt.thatBai}`}
+            description={
+              <>
+                {ketQuaQldt.loi.length ? (
+                  <ul style={{ maxHeight: 160, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
+                    {ketQuaQldt.loi.map((loi) => (
+                      <li key={loi}>{loi}</li>
+                    ))}
+                  </ul>
+                ) : null}
+                {ketQuaQldt.daBoQua.length ? (
+                  <ul style={{ maxHeight: 120, overflow: 'auto', margin: '8px 0 0', paddingLeft: 18 }}>
+                    {ketQuaQldt.daBoQua.map((loi) => (
+                      <li key={loi}>{loi}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            }
+          />
         ) : null}
       </Modal>
 

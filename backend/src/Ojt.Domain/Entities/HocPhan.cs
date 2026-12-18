@@ -22,4 +22,7 @@ public class HocPhan : BaseEntity, IDeleteAuditable
 
     public short? SoTinChi { get; set; }
     public string? MoTa { get; set; }
+
+    /// <summary>Ngày hiệu lực của lớp học phần trên QLDT (Phòng Đào tạo công bố) — mốc dưới của ngày bắt đầu đợt.</summary>
+    public DateOnly? NgayHieuLuc { get; set; }
 }

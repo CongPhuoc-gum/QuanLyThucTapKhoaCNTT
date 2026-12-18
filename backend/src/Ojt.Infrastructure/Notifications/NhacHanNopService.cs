@@ -8,9 +8,9 @@ using Ojt.Domain.Constants;
 namespace Ojt.Infrastructure.Notifications;
 
 /// <summary>
-/// Job nhắc hạn nộp báo cáo: với mọi lịch nộp chưa khóa có hạn trong 3 ngày tới,
-/// gửi thông báo (kèm email) cho sinh viên đang thực tập của đợt. Chống nhắc trùng
-/// theo (người nhận, loại sự kiện, URL lịch nộp).
+/// Job nhắc hạn nộp báo cáo: với mọi lịch nộp chưa khóa có hạn trong 7 ngày tới,
+/// gửi thông báo (kèm email) cho sinh viên đang thực tập của đợt — nhắc sớm 7 ngày
+/// và nhắc sát hạn 1 ngày. Chống nhắc trùng theo (người nhận, loại sự kiện, URL+mốc nhắc).
 /// </summary>
 public class NhacHanNopService : INhacHanNopService
 {
@@ -55,11 +55,15 @@ public class NhacHanNopService : INhacHanNopService
                 .Distinct()
                 .ToListAsync(cancellationToken);
 
-            var url = $"/lich-bao-cao/{lich.Id}";
+            var nhacGanNhat = lich.HanNop <= now.AddDays(GioiHanP5.SoNgayNhacHanNopGanNhat);
+            var url = $"/lich-bao-cao/{lich.Id}?nhac={(nhacGanNhat ? "gan" : "som")}";
             var hanNop = TimeZoneInfo.ConvertTimeFromUtc(
                 DateTime.SpecifyKind(lich.HanNop, DateTimeKind.Utc), MuiGioVietNam);
 
-            var tieuDe = $"Sắp đến hạn nộp: {lich.TieuDe}";
+            var soNgayConLai = Math.Max(1, (int)Math.Ceiling((lich.HanNop - now).TotalDays));
+            var tieuDe = nhacGanNhat
+                ? $"Sắp đến hạn nộp (còn {soNgayConLai} ngày): {lich.TieuDe}"
+                : $"Nhắc hạn nộp (còn khoảng {soNgayConLai} ngày): {lich.TieuDe}";
             var noiDung =
                 $"Lịch \"{lich.TieuDe}\" sẽ hết hạn lúc {hanNop:dd/MM/yyyy HH:mm}. " +
                 "Vui lòng nộp bài đúng hạn để không bị đánh dấu nộp muộn.";

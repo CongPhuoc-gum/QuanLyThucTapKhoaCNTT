@@ -304,6 +304,7 @@ export const LOAI_SU_KIEN_THONG_BAO: LabelMap = {
   NhatKyDuyetThay: { label: 'Nhật ký duyệt thay', color: 'purple' },
   NhacHanNop: { label: 'Nhắc hạn nộp', color: 'gold' },
   CongBoDiem: { label: 'Công bố điểm', color: 'geekblue' },
+  LichBaoCao: { label: 'Lịch nộp báo cáo', color: 'volcano' },
   HeThong: { label: 'Hệ thống', color: 'default' },
 }
 

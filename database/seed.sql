@@ -175,12 +175,18 @@ ON CONFLICT (ma_hoc_phan) DO UPDATE SET
     so_tin_chi = EXCLUDED.so_tin_chi,
     mo_ta = EXCLUDED.mo_ta;
 
-INSERT INTO bieu_mau (ma_bieu_mau, ten_bieu_mau, loai, file_url, ghi_chu, thu_tu) VALUES
-('b1e10000-0000-0000-0000-000000000001', 'PL.04 — Kế hoạch thực tập', 'KeHoach', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 1),
-('b1e10000-0000-0000-0000-000000000002', 'PL.05 — Nhật ký thực tập', 'NhatKy', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 2),
-('b1e10000-0000-0000-0000-000000000003', 'PL.06 — Báo cáo thực tập', 'BaoCao', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 3),
-('b1e10000-0000-0000-0000-000000000004', 'PL.07 — Phiếu chấm điểm doanh nghiệp', 'DanhGiaDn', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 4),
-('b1e10000-0000-0000-0000-000000000005', 'BM.05 — Giấy giới thiệu', 'GiayGioiThieu', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 5)
+INSERT INTO muc_bieu_mau (ma_muc, ten_muc, loai_mon, mo_ta, thu_tu) VALUES
+('d1e10000-0000-0000-0000-000000000001', 'Học kỳ doanh nghiệp', 'HocKyDoanhNghiep', 'Biểu mẫu tổ chức Học kỳ doanh nghiệp (PL.04–PL.07, BM.05).', 1),
+('d1e10000-0000-0000-0000-000000000002', 'Thực tập tốt nghiệp', 'ThucTapTotNghiep', 'Biểu mẫu tổ chức Thực tập tốt nghiệp.', 2),
+('d1e10000-0000-0000-0000-000000000003', 'Thực tập chuyên môn (TTCM)', 'TTCM', 'Biểu mẫu Thực tập chuyên môn theo chủ đề.', 3)
+ON CONFLICT (ma_muc) DO NOTHING;
+
+INSERT INTO bieu_mau (ma_bieu_mau, ten_bieu_mau, loai, file_url, ghi_chu, thu_tu, ma_muc) VALUES
+('b1e10000-0000-0000-0000-000000000001', 'PL.04 — Kế hoạch thực tập', 'KeHoach', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 1, 'd1e10000-0000-0000-0000-000000000001'),
+('b1e10000-0000-0000-0000-000000000002', 'PL.05 — Nhật ký thực tập', 'NhatKy', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 2, 'd1e10000-0000-0000-0000-000000000001'),
+('b1e10000-0000-0000-0000-000000000003', 'PL.06 — Báo cáo thực tập', 'BaoCao', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 3, 'd1e10000-0000-0000-0000-000000000001'),
+('b1e10000-0000-0000-0000-000000000004', 'PL.07 — Phiếu chấm điểm doanh nghiệp', 'DanhGiaDn', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 4, 'd1e10000-0000-0000-0000-000000000001'),
+('b1e10000-0000-0000-0000-000000000005', 'BM.05 — Giấy giới thiệu', 'GiayGioiThieu', NULL, 'Link biểu mẫu do Khoa cung cấp (chưa có — bổ sung sau).', 5, 'd1e10000-0000-0000-0000-000000000001')
 ON CONFLICT (ma_bieu_mau) DO NOTHING;
 
 INSERT INTO dang_ky_mon (ma_dang_ky, ma_sinh_vien, ma_hoc_phan, ma_dot, trang_thai) VALUES

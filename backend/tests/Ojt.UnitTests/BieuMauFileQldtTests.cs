@@ -1,0 +1,291 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Ojt.Application.Common;
+using Ojt.Application.Internship;
+using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Recruitment.Dtos;
+using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Data;
+using Ojt.Infrastructure.Internship;
+using Ojt.Infrastructure.Notifications;
+using Ojt.Infrastructure.Recruitment;
+using Xunit;
+
+namespace Ojt.UnitTests;
+
+/// <summary>Biá»ƒu máº«u file tháº­t + má»¥c biá»ƒu máº«u, import QLDT (ngÃ y hiá»‡u lá»±c), thÃ´ng bÃ¡o lá»‹ch bÃ¡o cÃ¡o, nháº¯c háº¡n 7/1 ngÃ y.</summary>
+public class BieuMauFileQldtTests
+{
+    private static FakeCurrentUser GiaoVu(string? maNguoiDung = null) => new()
+    {
+        MaNguoiDung = maNguoiDung ?? Guid.NewGuid().ToString(),
+        VaiTro = VaiTro.GiaoVu
+    };
+
+    private static FakeCurrentUser TruongBoMon(string? maNguoiDung = null) => new()
+    {
+        MaNguoiDung = maNguoiDung ?? Guid.NewGuid().ToString(),
+        VaiTro = VaiTro.TrungBoMon
+    };
+
+    private static BieuMauService BieuMauSvc(AppDbContext db, ICurrentUser nguoiDung)
+        => new(db, nguoiDung, new FakeAuditLogger());
+
+    private static byte[] FileDocxMau() => new byte[]
+    {
+        0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8
+    };
+
+    private static async Task<DotOjt> ThemDotAsync(AppDbContext db)
+    {
+        var dot = new DotOjt
+        {
+            TenDot = "Äá»£t test",
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 4),
+            NgayKetThuc = new DateOnly(2027, 5, 31)
+        };
+        db.DotOjts.Add(dot);
+        await db.SaveChangesAsync();
+        return dot;
+    }
+
+    [Fact]
+    public async Task UploadVaTaiFileBieuMau()
+    {
+        var db = TestSupport.TaoDb();
+        var svc = BieuMauSvc(db, GiaoVu());
+        var mau = await svc.TaoAsync(new TaoBieuMauRequest
+        {
+            TenBieuMau = "PL.04 â€” Káº¿ hoáº¡ch thá»±c táº­p",
+            Loai = LoaiBieuMau.KeHoach,
+            ThuTu = 1
+        });
+
+        var bytes = FileDocxMau();
+        var daUpload = await svc.UploadFileAsync(mau.MaBieuMau, "PL04_KeHoach.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", bytes);
+        Assert.True(daUpload.CoFile);
+        Assert.Equal("PL04_KeHoach.docx", daUpload.TenFile);
+        Assert.Equal(bytes.LongLength, daUpload.KichThuoc);
+
+        var taiXuong = await svc.LayFileAsync(mau.MaBieuMau);
+        Assert.Equal(bytes, taiXuong.DuLieu);
+        Assert.Equal("PL04_KeHoach.docx", taiXuong.TenFile);
+
+        // Sai magic bytes â†’ 422; SV táº£i lÃªn â†’ 403.
+        var loiMagic = await Assert.ThrowsAsync<AppException>(() =>
+            svc.UploadFileAsync(mau.MaBieuMau, "x.docx", "application/octet-stream", new byte[] { 1, 2, 3, 4 }));
+        Assert.Equal(422, loiMagic.StatusCode);
+
+        var svSvc = BieuMauSvc(db, new FakeCurrentUser { VaiTro = VaiTro.SinhVien });
+        var loiQuyen = await Assert.ThrowsAsync<AppException>(() =>
+            svSvc.UploadFileAsync(mau.MaBieuMau, "x.docx", "application/octet-stream", bytes));
+        Assert.Equal(403, loiQuyen.StatusCode);
+    }
+
+    [Fact]
+    public async Task CloneChuan_LocTheoMucLoaiMonVaKhongTrung()
+    {
+        var db = TestSupport.TaoDb();
+        var dot = await ThemDotAsync(db);
+        var svc = BieuMauSvc(db, GiaoVu());
+
+        var mucHkdn = await svc.TaoMucAsync(new MucBieuMauRequest
+        {
+            TenMuc = "Há»c ká»³ doanh nghiá»‡p",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            ThuTu = 1
+        });
+        var mucTttn = await svc.TaoMucAsync(new MucBieuMauRequest
+        {
+            TenMuc = "Thá»±c táº­p tá»‘t nghiá»‡p",
+            LoaiMon = LoaiHocPhan.ThucTapTotNghiep,
+            ThuTu = 2
+        });
+
+        var mauHkdn = await svc.TaoAsync(new TaoBieuMauRequest { TenBieuMau = "PL.04", Loai = LoaiBieuMau.KeHoach, MaMuc = mucHkdn.MaMuc, ThuTu = 1 });
+        await svc.UploadFileAsync(mauHkdn.MaBieuMau, "pl04.docx", "application/octet-stream", FileDocxMau());
+        await svc.TaoAsync(new TaoBieuMauRequest { TenBieuMau = "BC TTTN", Loai = LoaiBieuMau.BaoCao, MaMuc = mucTttn.MaMuc, ThuTu = 1 });
+        await svc.TaoAsync(new TaoBieuMauRequest { TenBieuMau = "Máº«u dÃ¹ng chung", Loai = LoaiBieuMau.GiayGioiThieu, ThuTu = 9 });
+
+        var lan1 = await svc.NhanBanChuanChoDotAsync(dot.Id, LoaiHocPhan.HocKyDoanhNghiep);
+        Assert.Equal(2, lan1.DaNhanBan);
+
+        var lan2 = await svc.NhanBanChuanChoDotAsync(dot.Id, LoaiHocPhan.HocKyDoanhNghiep);
+        Assert.Equal(0, lan2.DaNhanBan);
+        Assert.Equal(2, lan2.DaCoSan);
+
+        var cuaDot = await db.BieuMaus.Where(b => b.MaDot == dot.Id).ToListAsync();
+        Assert.Equal(2, cuaDot.Count);
+        Assert.Contains(cuaDot, b => b.TenBieuMau == "PL.04" && b.CoFileLaTrue());
+        Assert.DoesNotContain(cuaDot, b => b.TenBieuMau == "BC TTTN");
+    }
+
+    [Fact]
+    public async Task TaoDot_TruocNgayHieuLucQldt_Tra422_VaNhanBanBieuMauKhiHopLe()
+    {
+        var db = TestSupport.TaoDb();
+        var tbm = TruongBoMon();
+        var dotSvc = new DotOjtService(db, tbm, new FakeAuditLogger(), BieuMauSvc(db, tbm));
+
+        var hocPhan = new HocPhan
+        {
+            TenHocPhan = "Há»c ká»³ doanh nghiá»‡p CNTT",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            MaQldt = "5505333",
+            NgayHieuLuc = new DateOnly(2027, 1, 4)
+        };
+        db.HocPhans.Add(hocPhan);
+
+        var muc = new MucBieuMau { TenMuc = "Há»c ká»³ doanh nghiá»‡p", LoaiMon = LoaiHocPhan.HocKyDoanhNghiep, ThuTu = 1 };
+        db.MucBieuMaus.Add(muc);
+        db.BieuMaus.Add(new BieuMau { TenBieuMau = "PL.05", Loai = LoaiBieuMau.NhatKy, MaMuc = muc.Id, ThuTu = 2 });
+        await db.SaveChangesAsync();
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => dotSvc.TaoAsync(new TaoDotOjtRequest
+        {
+            MaHocPhan = hocPhan.Id,
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2026, 12, 1)
+        }));
+        Assert.Equal(422, loi.StatusCode);
+        Assert.Empty(await db.DotOjts.ToListAsync());
+
+        var dot = await dotSvc.TaoAsync(new TaoDotOjtRequest
+        {
+            MaHocPhan = hocPhan.Id,
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2027, 1, 4)
+        });
+        Assert.Equal(1, await db.BieuMaus.CountAsync(b => b.MaDot == dot.MaDot && b.TenBieuMau == "PL.05"));
+    }
+
+    [Fact]
+    public async Task ImportQldt_CapNhatTaoMoiVaBoQua()
+    {
+        var db = TestSupport.TaoDb();
+        db.HocPhans.Add(new HocPhan
+        {
+            TenHocPhan = "Há»c ká»³ doanh nghiá»‡p CNTT",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            MaQldt = "5505333"
+        });
+        await db.SaveChangesAsync();
+
+        var svc = new DangKyMonService(db, GiaoVu(), new FakeAuditLogger(), TestSupport.TaoConfig(), new FakeThongBaoNotifier());
+        var ketQua = await svc.ImportQldtAsync(new ImportQldtRequest
+        {
+            DanhSach =
+            {
+                new DongImportQldt { Dong = 2, MaQldt = "5505333", SoTinChi = 3, NgayHieuLuc = new DateOnly(2027, 1, 4), HocKy = "HK2", NamHoc = "2026-2027" },
+                new DongImportQldt { Dong = 3, MaQldt = "5505327", TenHocPhan = "Thá»±c táº­p tá»‘t nghiá»‡p CNTT", LoaiMon = LoaiHocPhan.ThucTapTotNghiep, NgayHieuLuc = new DateOnly(2027, 1, 4) },
+                new DongImportQldt { Dong = 4, MaQldt = "9999999", TenHocPhan = "MÃ´n láº¡" }
+            }
+        });
+
+        Assert.Equal(1, ketQua.DaCapNhat);
+        Assert.Equal(1, ketQua.DaTaoMoi);
+        Assert.Equal(1, ketQua.BoQua);
+        Assert.Equal(0, ketQua.ThatBai);
+
+        var sauCapNhat = await db.HocPhans.FirstAsync(h => h.MaQldt == "5505333");
+        Assert.Equal(new DateOnly(2027, 1, 4), sauCapNhat.NgayHieuLuc);
+        Assert.Equal("HK2", sauCapNhat.HocKy);
+
+        var svcSv = new DangKyMonService(db, new FakeCurrentUser { VaiTro = VaiTro.SinhVien }, new FakeAuditLogger(), TestSupport.TaoConfig(), new FakeThongBaoNotifier());
+        var loi = await Assert.ThrowsAsync<AppException>(() => svcSv.ImportQldtAsync(new ImportQldtRequest
+        {
+            DanhSach = { new DongImportQldt { Dong = 1, MaQldt = "5505333" } }
+        }));
+        Assert.Equal(403, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaoLichBaoCao_ThongBaoChoSinhVienVaGiangVien()
+    {
+        var db = TestSupport.TaoDb();
+        var dot = await ThemDotAsync(db);
+
+        var gvUser = await TestSupport.ThemNguoiDungAsync(db, "gv@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var gv = new GiangVien { MaNguoiDung = gvUser.Id, MaSoGiangVien = "GV001" };
+        db.GiangViens.Add(gv);
+        var svUser = await TestSupport.ThemNguoiDungAsync(db, "sv@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var sv = new SinhVien { MaNguoiDung = svUser.Id, MaSoSinhVien = "SV001" };
+        db.SinhViens.Add(sv);
+        db.PhienOjts.Add(new PhienOjt
+        {
+            MaDot = dot.Id,
+            MaSinhVien = sv.Id,
+            MaDoanhNghiep = "dn-1",
+            MaGiangVien = gv.Id,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        });
+        await db.SaveChangesAsync();
+
+        var notifier = new FakeThongBaoNotifier();
+        var svc = new LichBaoCaoService(db, TruongBoMon(), new FakeAuditLogger(), notifier);
+        await svc.TaoAsync(new TaoLichBaoCaoRequest
+        {
+            MaDot = dot.Id,
+            Loai = LoaiLichBaoCao.NhatKy,
+            TieuDe = "Ná»™p nháº­t kÃ½ tuáº§n 1",
+            HanNop = DateTime.UtcNow.AddDays(14)
+        });
+
+        Assert.Contains(notifier.DaGui, t => t.MaNguoiDung == svUser.Id && t.LoaiSuKien == LoaiSuKienThongBao.LichBaoCao);
+        Assert.Contains(notifier.DaGui, t => t.MaNguoiDung == gvUser.Id && t.LoaiSuKien == LoaiSuKienThongBao.LichBaoCao);
+    }
+
+    [Fact]
+    public async Task NhacHan_Nhac7NgayVa1Ngay_HaiThongBaoKhacNhau()
+    {
+        var db = TestSupport.TaoDb();
+        var sv = await TestSupport.ThemNguoiDungAsync(db, vaiTro: VaiTro.SinhVien);
+        var sinhVien = new SinhVien { MaNguoiDung = sv.Id, MaSoSinhVien = "SV001" };
+        db.SinhViens.Add(sinhVien);
+        db.PhienOjts.Add(new PhienOjt
+        {
+            MaDot = "dot-1",
+            MaSinhVien = sinhVien.Id,
+            MaDoanhNghiep = "dn-1",
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        });
+        var lich = new LichBaoCao
+        {
+            MaDot = "dot-1",
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Ná»™p bÃ¡o cÃ¡o cuá»‘i ká»³",
+            HanNop = DateTime.UtcNow.AddDays(6)
+        };
+        db.LichBaoCaos.Add(lich);
+        await db.SaveChangesAsync();
+
+        var notifier = new ThongBaoNotifier(db, new FakeEmailSender(), NullLogger<ThongBaoNotifier>.Instance);
+        var job = new NhacHanNopService(db, notifier, NullLogger<NhacHanNopService>.Instance);
+
+        var lan1 = await job.ChayAsync();
+        Assert.Equal(1, lan1.SoThongBaoDaGui);
+        var lanLapLai = await job.ChayAsync();
+        Assert.Equal(0, lanLapLai.SoThongBaoDaGui);
+
+        lich.HanNop = DateTime.UtcNow.AddHours(12);
+        await db.SaveChangesAsync();
+        var lan2 = await job.ChayAsync();
+        Assert.Equal(1, lan2.SoThongBaoDaGui);
+
+        var urls = await db.ThongBaos.Select(t => t.UrlDiDen).ToListAsync();
+        Assert.Equal(2, urls.Distinct().Count());
+    }
+}
+
+internal static class BieuMauTestExt
+{
+    public static bool CoFileLaTrue(this BieuMau b) => b.DuLieu is { Length: > 0 };
+}
+

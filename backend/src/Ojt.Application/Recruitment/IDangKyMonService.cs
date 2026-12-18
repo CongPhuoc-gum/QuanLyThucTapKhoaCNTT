@@ -18,4 +18,7 @@ public interface IDangKyMonService
     Task XoaAsync(string maDot, string maDangKy, CancellationToken cancellationToken = default);
 
     Task<List<DangKyCuaToiResponse>> CuaToiAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Import danh mục lớp học phần từ QLDT: cập nhật ngày hiệu lực/tên/tín chỉ theo mã QLDT.</summary>
+    Task<ImportQldtResponse> ImportQldtAsync(ImportQldtRequest request, CancellationToken cancellationToken = default);
 }

@@ -69,6 +69,7 @@ public class DangKyMonService : IDangKyMonService
                 KhoaApDung = h.KhoaApDung,
                 SoTinChi = h.SoTinChi,
                 MoTa = h.MoTa,
+                NgayHieuLuc = h.NgayHieuLuc,
                 SoSinhVienDangKy = _db.DangKyMons.Count(d => d.MaHocPhan == h.Id)
             })
             .ToListAsync(cancellationToken);
@@ -460,6 +461,112 @@ public class DangKyMonService : IDangKyMonService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+    }
+
+    public async Task<ImportQldtResponse> ImportQldtAsync(ImportQldtRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.GiaoVu or VaiTro.TrungBoMon or VaiTro.Admin))
+            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc Admin được import danh mục học phần từ QLDT.");
+
+        var ketQua = new ImportQldtResponse { TongSoDong = request.DanhSach.Count };
+        var daThayMaQldt = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var dong in request.DanhSach)
+        {
+            var viTri = dong.Dong > 0 ? $"Dòng {dong.Dong}" : "Dòng ?";
+            var maQldt = (dong.MaQldt ?? string.Empty).Trim();
+            try
+            {
+                if (string.IsNullOrWhiteSpace(maQldt))
+                {
+                    ketQua.ThatBai++;
+                    ketQua.Loi.Add($"{viTri}: thiếu mã QLDT.");
+                    continue;
+                }
+                if (!daThayMaQldt.Add(maQldt))
+                {
+                    ketQua.ThatBai++;
+                    ketQua.Loi.Add($"{viTri}: mã QLDT {maQldt} bị trùng trong file.");
+                    continue;
+                }
+                if (dong.SoTinChi is < 1 or > 20)
+                {
+                    ketQua.ThatBai++;
+                    ketQua.Loi.Add($"{viTri} ({maQldt}): số tín chỉ phải trong khoảng 1–20.");
+                    continue;
+                }
+
+                var hocPhan = await _db.HocPhans.IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(h => h.MaQldt == maQldt, cancellationToken);
+
+                if (hocPhan is null)
+                {
+                    var loaiMon = (dong.LoaiMon ?? string.Empty).Trim();
+                    if (!LoaiHocPhan.HopLe(loaiMon))
+                    {
+                        ketQua.BoQua++;
+                        ketQua.DaBoQua.Add($"{viTri} ({maQldt}): học phần chưa có trong danh mục và chưa chọn loại môn — bỏ qua.");
+                        continue;
+                    }
+                    if (string.IsNullOrWhiteSpace(dong.TenHocPhan))
+                    {
+                        ketQua.ThatBai++;
+                        ketQua.Loi.Add($"{viTri} ({maQldt}): thiếu tên học phần để tạo mới.");
+                        continue;
+                    }
+
+                    hocPhan = new HocPhan
+                    {
+                        TenHocPhan = dong.TenHocPhan.Trim(),
+                        LoaiMon = loaiMon,
+                        HocKy = string.IsNullOrWhiteSpace(dong.HocKy) ? null : dong.HocKy.Trim(),
+                        NamHoc = string.IsNullOrWhiteSpace(dong.NamHoc) ? null : dong.NamHoc.Trim(),
+                        MaQldt = maQldt,
+                        SoTinChi = dong.SoTinChi is null ? null : (short)dong.SoTinChi.Value,
+                        NgayHieuLuc = dong.NgayHieuLuc
+                    };
+                    _db.HocPhans.Add(hocPhan);
+                    await _db.SaveChangesAsync(cancellationToken);
+                    ketQua.DaTaoMoi++;
+
+                    await _audit.GhiAsync(
+                        HanhDong.Them, TenBang.HocPhan, hocPhan.Id,
+                        moTa: $"Import QLDT tạo học phần {hocPhan.TenHocPhan} ({maQldt})",
+                        giaTriMoi: new { hocPhan.TenHocPhan, hocPhan.LoaiMon, hocPhan.MaQldt, hocPhan.NgayHieuLuc },
+                        maNguoiDung: _currentUser.MaNguoiDung,
+                        ip: _currentUser.IpAddress,
+                        cancellationToken: cancellationToken);
+                    continue;
+                }
+
+                var truoc = new { hocPhan.TenHocPhan, hocPhan.SoTinChi, hocPhan.NgayHieuLuc, hocPhan.HocKy, hocPhan.NamHoc };
+                hocPhan.DaXoa = false;
+                if (!string.IsNullOrWhiteSpace(dong.TenHocPhan)) hocPhan.TenHocPhan = dong.TenHocPhan.Trim();
+                if (dong.SoTinChi is not null) hocPhan.SoTinChi = (short)dong.SoTinChi.Value;
+                if (dong.NgayHieuLuc is not null) hocPhan.NgayHieuLuc = dong.NgayHieuLuc;
+                if (!string.IsNullOrWhiteSpace(dong.HocKy)) hocPhan.HocKy = dong.HocKy.Trim();
+                if (!string.IsNullOrWhiteSpace(dong.NamHoc)) hocPhan.NamHoc = dong.NamHoc.Trim();
+                hocPhan.NgaySua = DateTime.UtcNow;
+                await _db.SaveChangesAsync(cancellationToken);
+                ketQua.DaCapNhat++;
+
+                await _audit.GhiAsync(
+                    HanhDong.Sua, TenBang.HocPhan, hocPhan.Id,
+                    moTa: $"Import QLDT cập nhật học phần {hocPhan.TenHocPhan} ({maQldt})",
+                    giaTriCu: truoc,
+                    giaTriMoi: new { hocPhan.TenHocPhan, hocPhan.SoTinChi, hocPhan.NgayHieuLuc, hocPhan.HocKy, hocPhan.NamHoc },
+                    maNguoiDung: _currentUser.MaNguoiDung,
+                    ip: _currentUser.IpAddress,
+                    cancellationToken: cancellationToken);
+            }
+            catch (Exception ex) when (ex is not AppException)
+            {
+                ketQua.ThatBai++;
+                ketQua.Loi.Add($"{viTri} ({maQldt}): {ex.Message}");
+            }
+        }
+
+        return ketQua;
     }
 
     public async Task<List<DangKyCuaToiResponse>> CuaToiAsync(CancellationToken cancellationToken = default)

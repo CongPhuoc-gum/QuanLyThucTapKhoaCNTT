@@ -528,6 +528,7 @@ public static class TenBang
     public const string DeXuatDoanhNghiep = "de_xuat_doanh_nghiep";
     public const string DotThanhPhanDiem = "dot_thanh_phan_diem";
     public const string BieuMau = "bieu_mau";
+    public const string MucBieuMau = "muc_bieu_mau";
     public const string DiemThanhPhan = "diem_thanh_phan";
     public const string HoiDong = "hoi_dong";
     public const string HoiDongThanhVien = "hoi_dong_thanh_vien";
@@ -564,18 +565,22 @@ public static class LoaiSuKienThongBao
     public const string NhatKyDuyetThay = "NhatKyDuyetThay";
     public const string NhacHanNop = "NhacHanNop";
     public const string CongBoDiem = "CongBoDiem";
+    public const string LichBaoCao = "LichBaoCao";
     public const string HeThong = "HeThong";
 
     public static readonly string[] TatCa =
     {
         MoiPhongVan, KetQuaPhongVan, BaiTuyenDungDuyet, BaiTuyenDungTraVe,
-        NhatKyDuyet, NhatKyKhongDuyet, NhatKyDuyetThay, NhacHanNop, CongBoDiem, HeThong
+        NhatKyDuyet, NhatKyKhongDuyet, NhatKyDuyetThay, NhacHanNop, CongBoDiem, LichBaoCao, HeThong
     };
 }
 
 /// <summary>Giới hạn nghiệp vụ P5.</summary>
 public static class GioiHanP5
 {
-    /// <summary>Nhắc hạn nộp trước số ngày (P5.1).</summary>
-    public const int SoNgayNhacHanNop = 3;
+    /// <summary>Nhắc hạn nộp sớm trước số ngày này (nhắc 7 ngày + nhắc sát hạn 1 ngày).</summary>
+    public const int SoNgayNhacHanNop = 7;
+
+    /// <summary>Mốc nhắc sát hạn (ngày) — lần nhắc thứ hai gần hạn nộp.</summary>
+    public const int SoNgayNhacHanNopGanNhat = 1;
 }

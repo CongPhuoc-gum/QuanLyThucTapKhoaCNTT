@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
+import { DeleteOutlined, DownloadOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
 import {
   App as AntdApp,
   Button,
@@ -23,6 +23,7 @@ import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_LICH_BAO_CAO, optionsOf } from '../constants/labels'
+import { taiFileApi } from '../lib/download'
 import { formatDateTime, toDateOnly, toIso } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
@@ -61,6 +62,47 @@ export function LichBaoCaoPage() {
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const bieuMaus = useAsync(() => http.get<BieuMau[]>('/bieu-mau'), [])
+  const maDotTrongForm = Form.useWatch('maDot', form)
+
+  /** Ưu tiên biểu mẫu riêng của đợt đã chọn; chưa có thì dùng mẫu chuẩn dùng chung. */
+  const optionsBieuMau = (() => {
+    const cuaDot = (bieuMaus.data ?? []).filter((b) => b.maDot && b.maDot === maDotTrongForm)
+    const mauChuan = (bieuMaus.data ?? []).filter((b) => !b.maDot)
+    return cuaDot.length > 0 ? cuaDot : mauChuan
+  })()
+
+  const timBieuMauGoiY = (maDotChon: string | undefined, loaiLich: string | undefined): BieuMau | undefined => {
+    const mapLoai: Record<string, string> = {
+      DeCuong: 'KeHoach',
+      NhatKy: 'NhatKy',
+      BaoCao: 'BaoCao',
+      BieuMauKy: 'GiayGioiThieu',
+    }
+    const loaiGoiY = loaiLich ? mapLoai[loaiLich] : undefined
+    if (!loaiGoiY) return undefined
+    const poolCuaDot = (bieuMaus.data ?? []).filter((b) => b.maDot && b.maDot === maDotChon)
+    const poolChuan = (bieuMaus.data ?? []).filter((b) => !b.maDot)
+    return poolCuaDot.find((b) => b.loai === loaiGoiY) ?? poolChuan.find((b) => b.loai === loaiGoiY)
+  }
+
+  const khiDoiFormLich = (changed: Partial<LichFormValues>) => {
+    if (editing) return
+    if (changed.loai === undefined && changed.maDot === undefined) return
+    const loaiMoi = (changed.loai ?? form.getFieldValue('loai')) as string | undefined
+    const dotMoi = (changed.maDot ?? form.getFieldValue('maDot')) as string | undefined
+    const goiY = timBieuMauGoiY(dotMoi, loaiMoi)
+    if (goiY) form.setFieldValue('maBieuMau', goiY.maBieuMau)
+  }
+
+  const taiBieuMauCuaLich = async (record: LichBaoCao) => {
+    if (!record.maBieuMau) return
+    const bm = (bieuMaus.data ?? []).find((b) => b.maBieuMau === record.maBieuMau)
+    try {
+      await taiFileApi(`/bieu-mau/${record.maBieuMau}/file`, undefined, bm?.tenFile ?? 'bieu-mau')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
   const list = usePagedList<LichBaoCao>(
     (page, pageSize) =>
       http.get<PagedResult<LichBaoCao>>('/lich-bao-cao', {
@@ -179,16 +221,40 @@ export function LichBaoCaoPage() {
     {
       title: 'Tiêu đề',
       dataIndex: 'tieuDe',
-      render: (_, record) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>{record.tieuDe}</div>
-          <div className="ojt-muted">
-            {record.tenDot ?? record.maDot} · {record.soBaiNop} bài nộp
-            {record.maGiangVien ? ` · Lịch riêng: ${record.tenGiangVien ?? ''}` : ' · Mốc chung'}
-            {record.tenBieuMau ? ` · ${record.tenBieuMau}` : ''}
+      render: (_, record) => {
+        const bm = record.maBieuMau
+          ? (bieuMaus.data ?? []).find((b) => b.maBieuMau === record.maBieuMau)
+          : undefined
+        return (
+          <div>
+            <div style={{ fontWeight: 600 }}>{record.tieuDe}</div>
+            <div className="ojt-muted">
+              {record.tenDot ?? record.maDot} · {record.soBaiNop} bài nộp
+              {record.maGiangVien ? ` · Lịch riêng: ${record.tenGiangVien ?? ''}` : ' · Mốc chung'}
+              {record.tenBieuMau ? ` · ${record.tenBieuMau}` : ''}
+            </div>
+            {bm?.coFile ? (
+              <Button
+                type="link"
+                size="small"
+                icon={<DownloadOutlined />}
+                style={{ paddingLeft: 0 }}
+                onClick={() => void taiBieuMauCuaLich(record)}
+              >
+                Tải biểu mẫu{bm.tenFile ? `: ${bm.tenFile}` : ''}
+              </Button>
+            ) : bm?.fileUrl ? (
+              <a href={bm.fileUrl} target="_blank" rel="noreferrer">
+                Mở biểu mẫu
+              </a>
+            ) : record.fileMauUrl ? (
+              <a href={record.fileMauUrl} target="_blank" rel="noreferrer">
+                Mở file mẫu
+              </a>
+            ) : null}
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       title: 'Loại',
@@ -333,7 +399,7 @@ export function LichBaoCaoPage() {
         onOk={() => form.submit()}
         forceRender
       >
-        <Form<LichFormValues> form={form} layout="vertical" onFinish={submit}>
+        <Form<LichFormValues> form={form} layout="vertical" onFinish={submit} onValuesChange={(changed) => khiDoiFormLich(changed as Partial<LichFormValues>)}>
           <Row gutter={12}>
             <Col xs={24} md={14}>
               <Form.Item name="maDot" label="Đợt thực tập" rules={[{ required: true, message: 'Chọn đợt.' }]}>
@@ -372,13 +438,20 @@ export function LichBaoCaoPage() {
           <Form.Item name="moTa" label="Mô tả">
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
-          <Form.Item name="maBieuMau" label="Biểu mẫu">
+          <Form.Item
+            name="maBieuMau"
+            label="Biểu mẫu"
+            extra="Ưu tiên biểu mẫu riêng của đợt đã nhân bản; đổi loại lịch/đợt sẽ tự gợi ý biểu mẫu tương ứng (tải file tại mục Biểu mẫu nếu chưa có)."
+          >
             <Select
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder="Chọn biểu mẫu (nếu có)"
-              options={(bieuMaus.data ?? []).map((b) => ({ value: b.maBieuMau, label: b.tenBieuMau }))}
+              placeholder="Chọn biểu mẫu của đợt (nếu có)"
+              options={optionsBieuMau.map((b) => ({
+                value: b.maBieuMau,
+                label: `${b.tenBieuMau}${b.tenMuc ? ` (${b.tenMuc})` : ''}`,
+              }))}
             />
           </Form.Item>
           <Form.Item name="fileMauUrl" label="File mẫu (đường dẫn)">

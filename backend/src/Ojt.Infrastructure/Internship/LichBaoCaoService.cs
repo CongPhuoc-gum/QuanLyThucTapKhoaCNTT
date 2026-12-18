@@ -3,6 +3,7 @@ using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Notifications;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
@@ -16,12 +17,14 @@ public class LichBaoCaoService : ILichBaoCaoService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IThongBaoNotifier? _notifier;
 
-    public LichBaoCaoService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public LichBaoCaoService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IThongBaoNotifier? notifier = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _notifier = notifier;
     }
 
     // Đợt 2A: mốc chung do Trưởng bộ môn/Admin quản lý (kể cả kiêm nhiệm qua CacVaiTro); Giáo vụ chỉ xem.
@@ -198,6 +201,8 @@ public class LichBaoCaoService : ILichBaoCaoService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
+        await ThongBaoLichAsync(lich, $"Lịch nộp mới: {lich.TieuDe}", daDoiHan: false, cancellationToken);
+
         return await ChiTietAsync(lich.Id, cancellationToken);
     }
 
@@ -245,6 +250,9 @@ public class LichBaoCaoService : ILichBaoCaoService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        if (truoc.HanNop != lich.HanNop || truoc.TieuDe != lich.TieuDe)
+            await ThongBaoLichAsync(lich, $"Lịch nộp đã đổi: {lich.TieuDe}", daDoiHan: truoc.HanNop != lich.HanNop, cancellationToken);
 
         return await ChiTietAsync(lich.Id, cancellationToken);
     }
@@ -399,6 +407,8 @@ public class LichBaoCaoService : ILichBaoCaoService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
+        await ThongBaoLichAsync(lich, $"Lịch nộp mới: {lich.TieuDe}", daDoiHan: false, cancellationToken);
+
         return await ChiTietAsync(lich.Id, cancellationToken);
     }
 
@@ -479,6 +489,9 @@ public class LichBaoCaoService : ILichBaoCaoService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
+        if (truoc.HanNop != lich.HanNop || truoc.TieuDe != lich.TieuDe)
+            await ThongBaoLichAsync(lich, $"Lịch nộp đã đổi: {lich.TieuDe}", daDoiHan: truoc.HanNop != lich.HanNop, cancellationToken);
+
         return await ChiTietAsync(lich.Id, cancellationToken);
     }
 
@@ -504,6 +517,75 @@ public class LichBaoCaoService : ILichBaoCaoService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Thông báo (in-app + email) cho SV đang thực tập trong đợt và GVHD liên quan khi tạo/đổi lịch nộp.</summary>
+    private async Task ThongBaoLichAsync(LichBaoCao lich, string tieuDe, bool daDoiHan, CancellationToken cancellationToken)
+    {
+        if (_notifier is null) return;
+
+        var phien = _db.PhienOjts.AsNoTracking()
+            .Where(p => p.MaDot == lich.MaDot && p.TrangThai == TrangThaiPhienOjt.DangThucTap);
+        if (lich.MaGiangVien is not null)
+            phien = phien.Where(p => p.MaGiangVien == lich.MaGiangVien);
+
+        var maSinhViens = phien.Select(p => p.MaSinhVien);
+        var nguoiDungSv = await _db.SinhViens.AsNoTracking()
+            .Where(s => maSinhViens.Contains(s.Id))
+            .Select(s => s.MaNguoiDung)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        List<string> nguoiDungGv;
+        if (lich.MaGiangVien is not null)
+        {
+            nguoiDungGv = await _db.GiangViens.AsNoTracking()
+                .Where(g => g.Id == lich.MaGiangVien)
+                .Select(g => g.MaNguoiDung)
+                .ToListAsync(cancellationToken);
+        }
+        else
+        {
+            var maGvs = phien.Select(p => p.MaGiangVien).Distinct();
+            nguoiDungGv = await _db.GiangViens.AsNoTracking()
+                .Where(g => maGvs.Contains(g.Id))
+                .Select(g => g.MaNguoiDung)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+
+        var nguoiNhan = nguoiDungSv.Concat(nguoiDungGv)
+            .Where(id => !string.IsNullOrWhiteSpace(id) && id != _currentUser.MaNguoiDung)
+            .Distinct()
+            .ToList();
+        if (nguoiNhan.Count == 0) return;
+
+        var tenBieuMau = lich.MaBieuMau is null
+            ? null
+            : await _db.BieuMaus.AsNoTracking()
+                .Where(b => b.Id == lich.MaBieuMau)
+                .Select(b => b.TenBieuMau)
+                .FirstOrDefaultAsync(cancellationToken);
+
+        var hanNopVn = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(lich.HanNop, DateTimeKind.Utc), TimMuiGioVietNam());
+        var noiDung =
+            $"Lịch \"{lich.TieuDe}\" {(daDoiHan ? "đã được cập nhật, hạn nộp mới" : "hạn nộp")} lúc {hanNopVn:dd/MM/yyyy HH:mm}. " +
+            "Vui lòng xem chi tiết và nộp bài đúng hạn trong mục Lịch báo cáo." +
+            (tenBieuMau is null ? "" : $" Biểu mẫu đính kèm: {tenBieuMau}.");
+
+        await _notifier.GuiNhieuAsync(nguoiNhan, LoaiSuKienThongBao.LichBaoCao, tieuDe, noiDung, "/lich-bao-cao", guiMail: true, cancellationToken);
+    }
+
+    private static TimeZoneInfo TimMuiGioVietNam()
+    {
+        foreach (var id in new[] { "Asia/Ho_Chi_Minh", "SE Asia Standard Time" })
+        {
+            try { return TimeZoneInfo.FindSystemTimeZoneById(id); }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
+        }
+        return TimeZoneInfo.Utc;
     }
 
     private static LichBaoCaoResponse Map(LichBaoCao l, int soBaiNop) => new()

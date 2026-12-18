@@ -33,6 +33,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<DotOjt> DotOjts => Set<DotOjt>();
     public DbSet<DotThanhPhanDiem> DotThanhPhanDiems => Set<DotThanhPhanDiem>();
     public DbSet<BieuMau> BieuMaus => Set<BieuMau>();
+    public DbSet<MucBieuMau> MucBieuMaus => Set<MucBieuMau>();
     public DbSet<DanhMucKyNang> DanhMucKyNangs => Set<DanhMucKyNang>();
     public DbSet<BaiTuyenDung> BaiTuyenDungs => Set<BaiTuyenDung>();
     public DbSet<YeuCauKyNang> YeuCauKyNangs => Set<YeuCauKyNang>();
@@ -415,6 +416,28 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.FileUrl).HasColumnName("file_url").HasMaxLength(255);
             e.Property(x => x.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);
             e.Property(x => x.ThuTu).HasColumnName("thu_tu").IsRequired();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)");
+            e.Property(x => x.MaMuc).HasColumnName("ma_muc").HasColumnType("char(36)");
+            e.Property(x => x.TenFile).HasColumnName("ten_file").HasMaxLength(255);
+            e.Property(x => x.ContentType).HasColumnName("content_type").HasMaxLength(100);
+            e.Property(x => x.KichThuoc).HasColumnName("kich_thuoc");
+            e.Property(x => x.DuLieu).HasColumnName("du_lieu").HasColumnType("bytea");
+            e.HasIndex(x => x.MaDot);
+            e.HasIndex(x => x.MaMuc);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+        });
+
+        b.Entity<MucBieuMau>(e =>
+        {
+            e.ToTable("muc_bieu_mau");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_muc").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.TenMuc).HasColumnName("ten_muc").HasMaxLength(150).IsRequired();
+            e.Property(x => x.LoaiMon).HasColumnName("loai_mon").HasMaxLength(30);
+            e.Property(x => x.MoTa).HasColumnName("mo_ta").HasMaxLength(500);
+            e.Property(x => x.ThuTu).HasColumnName("thu_tu").IsRequired();
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");
@@ -433,6 +456,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.MaCtdt).HasColumnName("ma_ctdt").HasMaxLength(20);
             e.Property(x => x.KhoaApDung).HasColumnName("khoa_ap_dung").HasMaxLength(100);
             e.Property(x => x.SoTinChi).HasColumnName("so_tin_chi");
+            e.Property(x => x.NgayHieuLuc).HasColumnName("ngay_hieu_luc");
 
             e.HasIndex(x => new { x.TenHocPhan, x.LoaiMon, x.HocKy, x.NamHoc, x.KhoaApDung })
                 .IsUnique().HasFilter("da_xoa = FALSE");

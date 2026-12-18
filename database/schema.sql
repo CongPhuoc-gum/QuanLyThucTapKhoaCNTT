@@ -222,6 +222,17 @@ CREATE TABLE dot_thanh_phan_diem (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+CREATE TABLE muc_bieu_mau (
+    ma_muc CHAR(36) PRIMARY KEY,
+    ten_muc VARCHAR(150) NOT NULL,
+    loai_mon VARCHAR(30),
+    mo_ta VARCHAR(500),
+    thu_tu INT NOT NULL DEFAULT 0,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE bieu_mau (
     ma_bieu_mau CHAR(36) PRIMARY KEY,
     ten_bieu_mau VARCHAR(150) NOT NULL,
@@ -229,6 +240,12 @@ CREATE TABLE bieu_mau (
     file_url VARCHAR(255),
     ghi_chu VARCHAR(500),
     thu_tu INT NOT NULL DEFAULT 0,
+    ma_dot CHAR(36),
+    ma_muc CHAR(36),
+    ten_file VARCHAR(255),
+    content_type VARCHAR(100),
+    kich_thuoc BIGINT,
+    du_lieu BYTEA,
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -718,6 +735,7 @@ CREATE TABLE hoc_phan (
     khoa_ap_dung VARCHAR(100),
     so_tin_chi SMALLINT CHECK (so_tin_chi BETWEEN 1 AND 20),
     mo_ta VARCHAR(500),
+    ngay_hieu_luc DATE,
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -826,6 +844,10 @@ ALTER TABLE dot_thanh_phan_diem ADD CONSTRAINT fk_dot_thanh_phan_ma_dot FOREIGN 
 ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
 ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_giang_vien FOREIGN KEY (ma_giang_vien) REFERENCES giang_vien(ma_giang_vien);
 ALTER TABLE lich_bao_cao ADD CONSTRAINT fk_lich_bao_cao_ma_bieu_mau FOREIGN KEY (ma_bieu_mau) REFERENCES bieu_mau(ma_bieu_mau);
+ALTER TABLE bieu_mau ADD CONSTRAINT fk_bieu_mau_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
+ALTER TABLE bieu_mau ADD CONSTRAINT fk_bieu_mau_ma_muc FOREIGN KEY (ma_muc) REFERENCES muc_bieu_mau(ma_muc);
+CREATE INDEX idx_bieu_mau_ma_dot ON bieu_mau(ma_dot) WHERE da_xoa = FALSE;
+CREATE INDEX idx_bieu_mau_ma_muc ON bieu_mau(ma_muc) WHERE da_xoa = FALSE;
 ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_bai FOREIGN KEY (ma_bai) REFERENCES bai_tuyen_dung(ma_bai) ON DELETE CASCADE;
 ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
 ALTER TABLE yeu_cau_them_slot ADD CONSTRAINT fk_yeu_cau_ma_nguoi_gui FOREIGN KEY (ma_nguoi_gui) REFERENCES nguoi_dung(ma_nguoi_dung);

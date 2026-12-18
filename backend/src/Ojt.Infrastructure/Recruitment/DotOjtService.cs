@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
+using Ojt.Application.Internship;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
@@ -14,12 +15,14 @@ public class DotOjtService : IDotOjtService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IBieuMauService? _bieuMauService;
 
-    public DotOjtService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public DotOjtService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IBieuMauService? bieuMauService = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _bieuMauService = bieuMauService;
     }
 
     // Tạo/sửa/đổi trạng thái/xoá đợt: Trưởng bộ môn (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
@@ -125,13 +128,31 @@ public class DotOjtService : IDotOjtService
             ? KiemTraThanhPhanDiem(request.ThanhPhanDiem)
             : ThanhPhanDiemMacDinh();
 
+        // Học phần liên kết (nếu có): dùng để tự sinh tên đợt và đối chiếu ngày hiệu lực QLDT.
+        HocPhan? hocPhanLienKet = null;
+        if (!string.IsNullOrWhiteSpace(request.MaHocPhan))
+        {
+            hocPhanLienKet = await _db.HocPhans.AsNoTracking()
+                .FirstOrDefaultAsync(h => h.Id == request.MaHocPhan.Trim(), cancellationToken)
+                ?? throw AppException.NotFound("Không tìm thấy học phần.");
+
+            if (hocPhanLienKet.NgayHieuLuc.HasValue && request.NgayBatDau < hocPhanLienKet.NgayHieuLuc.Value)
+            {
+                var ngayHieuLuc = hocPhanLienKet.NgayHieuLuc.Value.ToString("dd/MM/yyyy");
+                throw new AppException(
+                    $"Ngày bắt đầu đợt không được trước ngày hiệu lực QLDT ({ngayHieuLuc}) của học phần {hocPhanLienKet.TenHocPhan} do Phòng Đào tạo công bố.",
+                    422,
+                    new Dictionary<string, string[]> { ["ngayBatDau"] = new[] { $"Ngày bắt đầu đợt phải từ {ngayHieuLuc} trở đi (ngày hiệu lực QLDT của học phần liên kết)." } });
+            }
+        }
+
         // Mặc định sinh viên có 1 tháng kể từ ngày bắt đầu đợt để ứng tuyển;
         // ngày chốt danh sách mặc định trùng hạn ứng tuyển.
         var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
 
         // Tên đợt trống → tự sinh từ học phần liên kết.
         var tenDot = string.IsNullOrWhiteSpace(request.TenDot)
-            ? await SinhTenDotTuHocPhanAsync(request.MaHocPhan, hocKy, namHoc, cancellationToken)
+            ? SinhTenDotTuHocPhan(hocPhanLienKet, hocKy, namHoc)
             : request.TenDot.Trim();
 
         var dot = new DotOjt
@@ -177,6 +198,19 @@ public class DotOjtService : IDotOjtService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+
+        // Nhân bản bộ biểu mẫu chuẩn thành bản riêng của đợt (đợt đã lưu xong; lỗi clone không làm hỏng đợt vừa tạo).
+        if (request.KemBieuMauChuan && _bieuMauService is not null)
+        {
+            try
+            {
+                await _bieuMauService.NhanBanChuanChoDotAsync(dot.Id, hocPhanLienKet?.LoaiMon, cancellationToken);
+            }
+            catch (Exception)
+            {
+                // Đợt đã tạo thành công — biểu mẫu chuẩn có thể nhân bằng nút ở màn Biểu mẫu sau.
+            }
+        }
 
         return Map(dot, 0, 0, 0);
     }
@@ -380,15 +414,10 @@ public class DotOjtService : IDotOjtService
         return ketQua;
     }
 
-    private async Task<string> SinhTenDotTuHocPhanAsync(
-        string? maHocPhan, string hocKy, string namHoc, CancellationToken cancellationToken)
+    private static string SinhTenDotTuHocPhan(HocPhan? hocPhan, string hocKy, string namHoc)
     {
-        if (string.IsNullOrWhiteSpace(maHocPhan))
+        if (hocPhan is null)
             return $"Đợt {hocKy} {namHoc}";
-
-        var hocPhan = await _db.HocPhans.AsNoTracking()
-            .FirstOrDefaultAsync(h => h.Id == maHocPhan.Trim(), cancellationToken)
-            ?? throw AppException.NotFound("Không tìm thấy học phần.");
 
         var cacPhan = new[] { hocPhan.TenHocPhan, hocPhan.KhoaApDung, hocKy, namHoc }
             .Where(p => !string.IsNullOrWhiteSpace(p))

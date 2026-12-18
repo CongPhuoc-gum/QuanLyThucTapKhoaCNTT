@@ -68,6 +68,9 @@ public class TaoDotOjtRequest
 
     /// <summary>Thành phần điểm động kèm khi tạo đợt; trống thì service sinh mặc định DN 30 + GVHD 70.</summary>
     public List<ThanhPhanDiemItemRequest>? ThanhPhanDiem { get; set; }
+
+    /// <summary>Nhân bản bộ biểu mẫu chuẩn (PL.04–PL.07, BM.05) thành bản riêng của đợt; mặc định bật.</summary>
+    public bool KemBieuMauChuan { get; set; } = true;
 }
 
 /// <summary>Body thay toàn bộ danh sách thành phần điểm của đợt (PUT).</summary>

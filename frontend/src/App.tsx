@@ -33,6 +33,7 @@ const HoSoSinhVienPage = page(() => import('./pages/HoSoSinhVienPage'), 'HoSoSin
 const HoSoCaNhanPage = page(() => import('./pages/HoSoCaNhanPage'), 'HoSoCaNhanPage')
 const HomePage = page(() => import('./pages/HomePage'), 'HomePage')
 const LichBaoCaoPage = page(() => import('./pages/LichBaoCaoPage'), 'LichBaoCaoPage')
+const BieuMauPage = page(() => import('./pages/BieuMauPage'), 'BieuMauPage')
 const LoginPage = page(() => import('./pages/LoginPage'), 'LoginPage')
 const NguoiDungPage = page(() => import('./pages/NguoiDungPage'), 'NguoiDungPage')
 const NhatKyHeThongPage = page(() => import('./pages/NhatKyHeThongPage'), 'NhatKyHeThongPage')
@@ -182,6 +183,7 @@ export default function App() {
                   </RequireRole>
                 }
               />
+              <Route path="/bieu-mau" element={<BieuMauPage />} />
               <Route
                 path="/bai-nop"
                 element={
