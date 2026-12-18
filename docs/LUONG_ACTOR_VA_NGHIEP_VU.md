@@ -307,6 +307,20 @@ Hai loại: **Đổi chỗ** (bắt buộc chọn tin đích đang tuyển để
 3. Tuyển dụng thường giữ nguyên (có phỏng vấn hay không theo tin đăng); random chỉ là bước cuối lúc chốt danh sách cho sinh viên chưa có việc vào slot còn lại của tin không phỏng vấn, và là **bắt buộc**.
 4. Slot thiếu thì xin doanh nghiệp mở thêm — không ép vượt chỉ tiêu.
 5. Trọng số động ngay lúc tạo đợt bằng nút “+”, không chờ đề cương; giảng viên hội đồng nhập thang 0–10.
-6. Biểu mẫu giai đoạn đầu là link + ghi chú (PL.04–PL.07, BM.05); upload file thật để sau.
+6. Biểu mẫu có file thật tải lên hệ thống và chia theo mục (Học kỳ doanh nghiệp / Thực tập tốt nghiệp / TTCM + mục tự tạo); mẫu chuẩn được nhân bản thành bản riêng của từng đợt khi tạo đợt (chỉ đúng mục theo loại học phần của đợt). Bộ PL.04–PL.07/BM.05 (HKDN) đã nạp sẵn; mục TTTN/TTCM chờ Khoa cấp mẫu.
 7. Một sinh viên một đợt: một học phần, một phiên chính tính điểm; phiên phụ không tính điểm.
 8. Vai trò lãnh đạo thuần không xem phiếu chấm chi tiết (cả giao diện lẫn API) và bài nộp; giảng viên kiêm vai trò lãnh đạo vẫn xem phiếu của phiên mình phụ trách như GVHD. Sinh viên chỉ thấy điểm sau khóa công bố.
+
+## 8. Bổ sung 19/12/2026 — luồng mới trên giao diện
+
+1. **Menu trái**: tìm chức năng (ô tìm kiếm + Ctrl+K), badge quyền đang dùng (vai trò chính + vai trò phụ), công tắc ẩn/hiện menu vai trò phụ (**chỉ giao diện** — quyền backend không đổi), nhóm menu thu gọn/mở rộng được.
+2. **Tạo đợt (wizard 3 bước)**: chọn học phần → tự điền học kỳ/năm học + ngày hiệu lực QLDT (khóa nhập tay), xem trước tên đợt; bước mốc thời gian (gồm thời gian thực tập tại DN) mặc định theo ngày hiệu lực; bước trọng số động (như cũ) + rà soát trước khi lưu. Backend chặn ngày bắt đầu đợt trước ngày hiệu lực QLDT (422). Import SV tách riêng ở nút “Đăng ký học phần” của từng đợt.
+3. **Ngày hiệu lực QLDT**: Giáo vụ import Excel danh mục lớp học phần của QLDT, hoặc đồng bộ trực tiếp có **xem trước khác biệt** rồi mới áp dụng (chỉ khi xác nhận). Đối khớp theo mã QLDT (chỉ_so khớp cả dạng có tiền tố KD).
+4. **Biểu mẫu theo mục**: mục HKDN/TTTN/TTCM + mục tự tạo; file thật ≤5 MB tải lên mẫu chuẩn một lần; tạo đợt tự nhân bản đúng mục của học phần đợt (đợt cũ nhân bổ sung bằng nút ở trang Biểu mẫu, không nhân trùng). Tạo lịch báo cáo tự gợi ý biểu mẫu của đợt theo loại lịch; SV tải biểu mẫu ngay tại dòng lịch/bài nộp.
+5. **Phân công đợt**: checklist tiến độ chốt đợt (đã có việc → random chốt → gán GVHD → xin thêm slot) tính từ dữ liệu thật, cảnh báo khi thiếu slot mà chưa gửi yêu cầu DN.
+6. **Việc cần xử lý** (không có mục Admin): hàng đợi tập trung theo quyền — nhật ký chờ duyệt (duyệt nhanh + duyệt hàng loạt, GV duyệt thay khi mentor quá 7 ngày), bài nộp chưa chấm, đơn SV chờ duyệt, hồ sơ ứng tuyển mới.
+7. **Nộp bài theo lịch (SV)**: checklist mốc nộp của đợt ngay đầu trang Bài nộp (hạn, biểu mẫu, đã nộp/chưa nộp, điểm), nộp bằng **file đính kèm thật** (hoặc URL ngoài như cũ); GV/mentor tải file và chấm ngay tại bảng.
+8. **Trung tâm chấm điểm**: chọn đợt + phiên → đủ 4 đầu điểm (DN quá trình, GV sản phẩm, Hội đồng, Tổng kết) + tiến độ x/4 + nút đi tới trang chấm tương ứng. Nhập điểm hội đồng có thêm **dạng lưới**: nhập điểm của mình cho nhiều SV rồi lưu tất cả (vẫn blind, lưu từng dòng qua endpoint cũ).
+9. **Pipeline tuyển dụng (HR)**: chế độ xem theo cột trạng thái thay bảng; Mentor thuần không còn menu Bài tuyển dụng (chỉ xem hồ sơ/phiên được gán).
+10. **Nhắc hạn mở rộng**: lịch nộp nhắc 7 ngày + sát hạn 1 ngày (SV); hạn nộp điểm đợt nhắc 7/1 ngày cho GVHD+mentor; mentor được nhắc khi còn nhật ký chờ quá 3 ngày (gộp theo ngày); digest “việc cần xử lý hôm nay” cho GVHD/mentor tối đa 1 lần/ngày/người và chỉ khi còn việc chờ.
+11. **Thống kê doanh nghiệp theo đợt** (trang Doanh nghiệp): bài/hồ sơ/phiên/điểm DN trung bình/số phiếu đã chấm của từng DN trong đợt đã chọn (Giáo vụ/lãnh đạo/trưởng bộ môn).

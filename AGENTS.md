@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `frontend` trong compose).
-- `database/schema.sql` (46 bảng — thêm `de_xuat_doanh_nghiep` ở Đợt 1, `dot_thanh_phan_diem` + `bieu_mau` ở Đợt 2A, `yeu_cau_them_slot` + `don_sv` ở Đợt 2B, `diem_thanh_phan` ở Đợt 3A, `hoi_dong`/`hoi_dong_thanh_vien`/`hoi_dong_sinh_vien`/`diem_hoi_dong`/`feedback_dn` ở Đợt 3B, `lich_su_thu_dn` ở chức năng gửi thư DN), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (47 bảng — thêm `de_xuat_doanh_nghiep` ở Đợt 1, `dot_thanh_phan_diem` + `bieu_mau` ở Đợt 2A, `yeu_cau_them_slot` + `don_sv` ở Đợt 2B, `diem_thanh_phan` ở Đợt 3A, `hoi_dong`/`hoi_dong_thanh_vien`/`hoi_dong_sinh_vien`/`diem_hoi_dong`/`feedback_dn` ở Đợt 3B, `lich_su_thu_dn` ở chức năng gửi thư DN, `muc_bieu_mau` ở đợt biểu mẫu theo mục), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -58,7 +58,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
-# 5. Kiểm tra 46 bảng
+# 5. Kiểm tra 47 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 
@@ -91,7 +91,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**258 test** phủ auth/tài khoản, import Excel, P2–P3, đăng ký học phần theo đợt, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5, HR/Mentor doanh nghiệp).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**373 test** phủ auth/tài khoản, import Excel, P2–P3, đăng ký học phần theo đợt, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5 mở rộng (hạn nộp điểm/nhật ký quá hạn/digest), HR/Mentor doanh nghiệp, biểu mẫu file thật + nhân bản theo đợt, import/đồng bộ QLDT, thống kê DN theo đợt, file bài nộp).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
@@ -138,6 +138,9 @@ src/
 - Bảng `lan_import` **không** có `ngay_tao`/`ngay_sua` (chỉ `da_xoa` + `ngay_thuc_hien`); entity không kế thừa `BaseEntity`.
 - P4: `diem_tong_ket.diem_tong` là cột **GENERATED STORED** (không ghi từ EF); giảng viên ghi đè bằng `diem_tong_dieu_chinh` (NULL = dùng điểm tự động). UNIQUE `(ma_sinh_vien, ma_dot)` và UNIQUE `ma_phien` trên 2 bảng đánh giá là ràng buộc **toàn phần** (không partial) → code dùng `IgnoreQueryFilters()` và phục hồi bản ghi xoá mềm thay vì insert mới.
 - File CV PDF lưu trong `ho_so_ca_nhan` (`ten_file_cv`, `loai_file_cv`, `kich_thuoc_file_cv`, `du_lieu_file_cv` kiểu `bytea`; tối đa 4 MB) — migration `database/migrations/20261125_cv_file.sql`; `url_file_cv` chỉ giữ link cũ.
+- **Biểu mẫu theo mục** (`muc_bieu_mau` + `bieu_mau.ma_muc/ma_dot/ten_file/content_type/kich_thuoc/du_lieu bytea`; migration `20261218_bieu_mau_file_qltd.sql`): mẫu chuẩn (`ma_dot NULL`, file ≤5MB qua `POST /bieu-mau/{id}/file`) được nhân bản thành bản riêng của đợt khi tạo đợt (chỉ đúng mục theo loại học phần liên kết; endpoint bổ sung `POST /bieu-mau/dot/{maDot}/clone-chuan` idempotent). Danh mục mục seed sẵn HKDN/TTTN/TTCM, Giáo vụ tạo thêm mục mới qua `POST /bieu-mau/muc`.
+- `hoc_phan.ngay_hieu_luc` (ngày hiệu lực QLDT của Phòng Đào tạo): import Excel (`POST /hoc-phan/import-qltd`) hoặc đồng bộ trực tiếp có xem trước (`POST /hoc-phan/dong-bo-qltd/xem-truoc` → `ap-dung`); tạo đợt có học phần liên kết bị chặn 422 nếu ngày bắt đầu trước mốc này.
+- File bài nộp (`bai_nop.du_lieu bytea/content_type`, migration `20261219_bai_nop_file.sql`): SV tải file qua `POST /bai-nop/{id}/file` sau khi nộp, tải xuống qua `GET /bai-nop/{id}/file` theo DataScope xem bài nộp; `url_file` giữ tương thích đường dẫn ngoài.
 - Nạp dữ liệu mẫu: `docker cp database\seed.sql ojt_pg:/tmp/seed.sql` rồi `docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql` (không dùng `Get-Content | docker exec` — làm hỏng UTF-8 tiếng Việt).
 - Dữ liệu demo cho UI: `powershell -File backend\scripts\demo-seed.ps1` (gọi API thật theo đúng luồng nghiệp vụ, chạy lại an toàn). Seed đặt `phai_doi_mat_khau = FALSE` cho mọi tài khoản nên chạy demo trực tiếp.
 
@@ -213,10 +216,14 @@ src/
 - Loại sự kiện (`LoaiSuKienThongBao`): `MoiPhongVan`, `KetQuaPhongVan`, `BaiTuyenDungDuyet`, `BaiTuyenDungTraVe`, `NhatKyDuyet`, `NhatKyKhongDuyet`, `NhatKyDuyetThay`, `NhacHanNop`, `CongBoDiem`, `HeThong`.
 - Gắn nghiệp vụ: `UngTuyenService` (mời/kết quả PV → SV), `BaiTuyenDungService` (duyệt/trả → toàn bộ `nhan_vien_dn` của DN), `NhatKyTuanService` (duyệt/không duyệt/duyệt thay → SV), `DiemTongKetService.KhoaAsync` (công bố điểm → SV).
 - `IThongBaoNotifier`: lưu `thong_bao` + gửi mail; người dùng không tồn tại → `null`; tiêu đề cắt 150, nội dung 1.000, URL 255 ký tự. `DaGuiTruocDoAsync` dùng cho chống trùng nhắc hạn theo `(maNguoiDung, loaiSuKien, urlDiDen)`.
-- Nhắc hạn nộp: `GioiHanP5.SoNgayNhacHanNop = 3`; job nền `NhacHanNopHostedService` (cấu hình `Notifications:NhacHanNop` — `InitialDelayMinutes` 30, `IntervalHours` 12) + endpoint thủ công `POST /api/v1/thong-bao/nhac-han-nop`.
+- Nhắc hạn nộp: `GioiHanP5.SoNgayNhacHanNop = 7` + sát hạn `SoNgayNhacHanNopGanNhat = 1` (lịch nộp báo cáo cho SV; hạn nộp điểm đợt cho GVHD/mentor); job nền `NhacHanNopHostedService` (cấu hình `Notifications:NhacHanNop` — `InitialDelayMinutes` 30, `IntervalHours` 12) + endpoint thủ công `POST /api/v1/thong-bao/nhac-han-nop`. Cùng job còn: nhắc mentor nhật ký chờ duyệt quá 3 ngày (gộp 1 thông báo/mentor/ngày) và digest “việc cần xử lý hôm nay” cho GVHD/mentor (tối đa 1/người/ngày, chỉ khi còn việc chờ) — chống trùng bằng `DaGuiTruocDoAsync` theo URL theo ngày/mốc nhắc.
 - SMTP: `Smtp:Enabled/Host/Port/UseSsl/UserName/Password/FromEmail/FromName`; `Enabled=false` → chỉ log, `daGuiMail=false`.
 - Docker: `backend/Dockerfile` multi-stage (SDK build → aspnet runtime, cổng 80); compose service `api` nhận `ConnectionStrings__Default`, `Redis__*`, `Smtp__*` qua biến môi trường; `depends_on` chờ postgres healthy.
 - `thong_bao` và `nhat_ky_he_thong` **không có `ngay_sua`** → entity không kế thừa `BaseEntity`; `thong_bao` xoá mềm (`da_xoa`).
 
 ### Còn treo
 - Có cần tạo tài khoản đăng nhập cho doanh nghiệp ngoài sau khi duyệt tờ trình không?
+- SMTP production: đặt `Smtp__*` (hộp thư dùng chung của Khoa) trên Vercel — hiện `Enabled=false` nên mail chỉ ghi log, thông báo in-app vẫn chạy.
+- Biểu mẫu mục TTTN/TTCM + mã CTĐT HKDN khóa 2026 + đề cương trọng số chính thức: chờ Khoa cấp.
+- ERD `Ojt_v4_ERD.mdj` chưa cập nhật lên 47 bảng (giữ file nguồn, không xoá).
+- Lưu file thật (CV/biểu mẫu/bài nộp) hiện `bytea` trong DB — MinIO để dành khi dữ liệu file lớn dần.

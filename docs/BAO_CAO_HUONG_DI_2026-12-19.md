@@ -1,0 +1,82 @@
+# Báo cáo hướng đi — các việc còn lại (nhóm B + C), 19/12/2026
+
+> Phạm vi: làm các mục **B** (tính năng còn thiếu) theo luồng hoạt động hợp lý và cập nhật tài liệu
+> mục **C**, riêng luồng Admin không tính. Nhóm A (chờ Khoa/bên ngoài) giữ nguyên, liệt kê ở cuối.
+
+## 1. Nhắc hạn + digest việc (B5) — luồng đã chọn
+
+**Nguyên tắc:** thông báo tốt không phải gửi nhiều, mà gửi đúng lúc cần hành động và không bao giờ lặp.
+
+| Sự kiện | Người nhận | Khi nào | Chống trùng |
+|---|---|---|---|
+| Lịch nộp báo cáo sắp hết hạn | SV đang thực tập của đợt | Trước **7 ngày** + sát hạn **1 ngày** | Theo mốc nhắc (som/gan) |
+| Hạn nộp điểm của đợt (`HanNopDiem`) | GVHD + mentor của các phiên trong đợt | Trước **7 ngày** + sát hạn **1 ngày** | Theo mốc nhắc |
+| Nhật ký chờ duyệt quá 3 ngày | Mentor phụ trách phiên | Gộp 1 thông báo/mentor/**ngày** (kèm số lượng) | Theo ngày VN |
+| Digest “việc cần xử lý hôm nay” | GVHD + mentor | Tối đa **1 lần/ngày/người**, chỉ khi còn nhật ký chờ/bài chưa chấm | Theo ngày VN |
+
+Job nền 12 giờ/lần (`NhacHanNopHostedService`) + nút chạy thủ công ở trang Thông báo. Email
+đi kèm theo cấu hình SMTP (production đang tắt SMTP nên hiện chỉ ghi thông báo trong web).
+
+## 2. Nhập điểm hội đồng dạng lưới (B6) — luồng đã chọn
+
+Giữ nguyên **blind** (chỉ thấy điểm của mình tới khi đủ người nhập) và endpoint cũ
+(`PUT /diem-tong-ket/{maDiem}/diem-hoi-dong`): thêm chế độ lưới nhập điểm của mình cho nhiều SV
+rồi “Lưu tất cả” (lưu tuần tự từng dòng, báo rõ dòng nào lỗi, không mất các dòng đã lưu thành công).
+Cách nhập lẻ qua modal cũ giữ nguyên cho trường hợp sửa điểm một sinh viên.
+
+## 3. Thống kê doanh nghiệp theo đợt (B7) — luồng đã chọn
+
+`GET /doanh-nghiep/thong-ke?maDot=` (Giáo vụ/lãnh đạo/trưởng bộ môn, gồm kiêm nhiệm):
+mỗi DN một dòng — bài tuyển dụng của đợt, hồ sơ ứng tuyển vào các bài đó, số phiên trong đợt,
+điểm DN trung bình (chỉ phiếu đã chấm) và số phiếu đã chấm; sắp xếp theo số phiên giảm dần.
+Hiển thị ở trang Doanh nghiệp ngay dưới danh sách, chọn đợt là xem.
+
+## 4. Đồng bộ QLDT trực tiếp (B8) — luồng đã chọn: xem trước rồi mới ghi
+
+Trang QLDT công khai không có API chính thức nên luồng chuẩn là **preview → confirm**, giống import Excel:
+
+1. `POST /hoc-phan/dong-bo-qltd/xem-truoc`: backend tải trang danh mục lớp học phần của QLDT,
+   bóc bảng, đối khớp với danh mục hiện tại theo **chữ số của mã QLDT** (khớp cả dạng `KD5505327`),
+   trả danh sách kèm cờ “sẽ thay đổi” — **chưa ghi gì**.
+2. `POST /hoc-phan/dong-bo-qltd/ap-dung`: áp dụng các dòng đã xem (tái dùng lõi import QLDT,
+   có audit và báo lỗi từng dòng).
+
+Đã kiểm chứng trên production: QLDT kỳ 226 có 1.561 dòng, khớp 2 học phần CNTT
+(5505333/5505327, cùng ngày hiệu lực 04/01/2027; “sẽ thay đổi” vì tên QLDT đầy đủ “…CNTT”
+hơn tên rút gọn trong hệ thống). Import Excel vẫn giữ làm đường dự phòng khi QLDT không tải được.
+
+## 5. Những việc **không** làm trong đợt này (và lý do)
+
+| Việc | Quyết định | Lý do |
+|---|---|---|
+| Chuyển lưu file lên MinIO (B10 cũ) | Hoãn | File hiện tại nhỏ (biểu mẫu ~187 KB, CV/bài nộp ≤5 MB/file); `bytea` trong DB đơn giản và đã chạy ổn. Đặt ngưỡng xem lại: khi tổng file > vài GB hoặc cần CDN/preview lớn tách sang MinIO theo đúng `IFileStorage` đã định hướng |
+| Test Console `/test` | Giữ nguyên | Đã tắt ở production bằng env (`TestConsole__Enabled=false`); hữu ích khi kiểm thử API lúc bật env. Không đưa lên menu |
+| Bài nộp cũ chỉ có URL | Giữ nguyên dữ liệu | File gốc của 2 bài cũ không nằm trên hệ thống nên không “tự sinh” file được; bài nộp mới dùng file đính kèm |
+| Xóa `Untitled.png`, `docs/demo/` | Không tự xóa | File của người dùng trong máy, chưa rõ mục đích — chỉ ghi nhận ở mục C |
+| ERD `.mdj` lên 47 bảng | Chưa làm | File mô hình cần công cụ ERD để xuất lại; đã ghi vào “Còn treo” của `AGENTS.md` |
+
+## 6. Tài liệu đã cập nhật (nhóm C)
+
+- `AGENTS.md`: 46 → **47 bảng**, 258 → **373 test**, nhắc hạn 7+1 ngày + digest/nhật ký quá hạn,
+  quy tắc DB cho `muc_bieu_mau`/`ngay_hieu_luc`/file bài nộp, mục “Còn treo” viết lại theo hiện trạng.
+- `docs/LUONG_ACTOR_VA_NGHIEP_VU.md`: sửa quy tắc biểu mẫu (file thật theo mục), thêm **Mục 8** mô tả các luồng mới.
+- `KEHOACH_CODE_OJT.md`: thêm Mục 8 ghi thay đổi schema 18–19/12/2026 (giữ nguyên văn phong không dấu của file).
+- File này (`BAO_CAO_HUONG_DI_2026-12-19.md`) là báo cáo hướng đi của đợt.
+
+## 7. Kiểm chứng đã chạy
+
+- Backend: **373 test pass** (thêm test: nhắc hạn nộp điểm + chống trùng, nhắc nhật ký quá hạn,
+  digest 1 lần/ngày, thống kê DN theo đợt + chặn SV 403, parser bảng QLDT, file bài nộp đúng DataScope).
+- Frontend: `npm run build` + `npm run lint` sạch.
+- Production: đã migrate Neon (backup trước), deploy tại commit `431d733` (bao gồm cả đợt trước
+  `cb7abdf`); gọi thử API thật — thống kê DN theo đợt, xem trước đồng bộ QLDT (1.561 dòng),
+  chạy job nhắc hạn thủ công (mentor nhật ký = 1, digest = 1, đúng chống trùng).
+- Giao diện: mở thử từng trang bằng tài khoản thật (Quyên/Phước/HR) — checklist Phân công,
+  Việc cần xử lý, Trung tâm chấm điểm, Pipeline, Bài nộp theo lịch, menu tìm kiếm Ctrl+K đều đúng.
+
+## 8. Còn lại (nhóm A — chờ bên ngoài, không tự làm được)
+
+1. Đặt `Smtp__*` trên Vercel (hộp thư dùng chung của Khoa) để mail đi thật; người dùng tự đặt vì bảo mật.
+2. Biểu mẫu mục **TTTN/TTCM** + mã CTĐT HKDN khóa 2026 + đề cương trọng số chính thức — chờ Khoa cấp.
+3. Tài khoản lãnh đạo chính thống để demo thuần vai trò (hiện demo qua kiêm nhiệm).
+4. Cập nhật ERD `.mdj` lên 47 bảng khi có công cụ/chuẩn mẫu của Khoa.
