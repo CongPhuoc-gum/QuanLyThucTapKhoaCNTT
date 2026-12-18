@@ -4,7 +4,7 @@
 
 - Đã có backend P1–P5 (Auth + tài khoản, đợt/tuyển dụng/ứng tuyển, phiên OJT/nhật ký/bài nộp/DN ngoài/hồ sơ SV, rubric & chấm điểm, thông báo + audit log + Redis + Docker) trong `backend/` (solution `Ojt.sln`, 4 project + test).
 - Đã có **frontend** trong `frontend/`: React 18 + TypeScript + Vite 8 + Ant Design 5, React Router, **đủ 8 vai trò**; đóng gói nginx (service `frontend` trong compose).
-- `database/schema.sql` (45 bảng — thêm `de_xuat_doanh_nghiep` ở Đợt 1, `dot_thanh_phan_diem` + `bieu_mau` ở Đợt 2A, `yeu_cau_them_slot` + `don_sv` ở Đợt 2B, `diem_thanh_phan` ở Đợt 3A, `hoi_dong`/`hoi_dong_thanh_vien`/`hoi_dong_sinh_vien`/`diem_hoi_dong`/`feedback_dn` ở Đợt 3B), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
+- `database/schema.sql` (46 bảng — thêm `de_xuat_doanh_nghiep` ở Đợt 1, `dot_thanh_phan_diem` + `bieu_mau` ở Đợt 2A, `yeu_cau_them_slot` + `don_sv` ở Đợt 2B, `diem_thanh_phan` ở Đợt 3A, `hoi_dong`/`hoi_dong_thanh_vien`/`hoi_dong_sinh_vien`/`diem_hoi_dong`/`feedback_dn` ở Đợt 3B, `lich_su_thu_dn` ở chức năng gửi thư DN), `database/migrations/` và `database/seed.sql` (dữ liệu mẫu) đã áp vào PostgreSQL qua Docker.
 - Test Console `/test` 18 mục vẫn giữ để kiểm thử API trực tiếp.
 - File MDJ duy nhất giữ lại: `Ojt_v4_ERD.mdj` (nguồn xuất CSDL, không xoá).
 - Kế hoạch code: `KEHOACH_CODE_OJT.md` (P0–P5 xong).
@@ -58,7 +58,7 @@ docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/schema.sql
 docker cp database\seed.sql ojt_pg:/tmp/seed.sql
 docker exec -i ojt_pg psql -U postgres -d ojt -f /tmp/seed.sql
 
-# 5. Kiểm tra 45 bảng
+# 5. Kiểm tra 46 bảng
 docker exec -i ojt_pg psql -U postgres -d ojt -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
 ```
 

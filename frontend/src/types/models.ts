@@ -252,6 +252,43 @@ export interface GiangVienChonItem {
   email: string
 }
 
+export interface MauThuItem {
+  maMau: string
+  tieuDe: string
+  noiDung: string
+}
+
+export interface MauThuTheoDoanhNghiep {
+  maDoanhNghiep: string
+  emailDich: string | null
+  canhBao: string | null
+  danhSachMau: MauThuItem[]
+}
+
+export interface GuiThuKetQua {
+  maThu: string
+  trangThai: string
+  kenh: string
+  emailDich: string
+  daGuiMail: boolean
+}
+
+export interface LichSuThuDn {
+  maThu: string
+  maDoanhNghiep: string
+  tenDoanhNghiep: string | null
+  maNguoiGui: string
+  tenNguoiGui: string
+  chucVuNguoiGui: string | null
+  emailDich: string
+  tieuDe: string
+  noiDung: string
+  kenh: string
+  mauThu: string
+  trangThai: string
+  ngayGui: string
+}
+
 export interface HoiDongThanhVien {
   maGiangVien: string
   maSoGiangVien: string | null

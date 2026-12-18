@@ -2,7 +2,8 @@
 -- SCHEMA SQL — Hệ thống OJT (Thực tập sinh tốt nghiệp)
 -- Nguồn: ERD từ hình ảnh Model Explorer (34 bảng gốc) + de_xuat_doanh_nghiep (Đợt 1, 35 bảng)
 -- + dot_thanh_phan_diem & bieu_mau (Đợt 2A, 37 bảng) + yeu_cau_them_slot & don_sv (Đợt 2B, 39 bảng)
--- + diem_thanh_phan (Đợt 3A, 40 bảng) + hoi_dong/hoi_dong_thanh_vien/hoi_dong_sinh_vien/diem_hoi_dong/feedback_dn (Đợt 3B, 45 bảng) + tài liệu thiết kế F:\DATN
+-- + diem_thanh_phan (Đợt 3A, 40 bảng) + hoi_dong/hoi_dong_thanh_vien/hoi_dong_sinh_vien/diem_hoi_dong/feedback_dn (Đợt 3B, 45 bảng)
+-- + lich_su_thu_dn (gửi thư DN, 46 bảng) + tài liệu thiết kế F:\DATN
 -- CSDL: PostgreSQL 15+
 -- Quy ước: Bảng snake_case, Cột snake_case, PK CHAR(36) UUID, soft delete da_xoa
 -- Cách tạo: Tạo tất cả bảng trước, sau đó mới thêm FK bằng ALTER TABLE
@@ -618,6 +619,24 @@ CREATE TABLE feedback_dn (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+CREATE TABLE lich_su_thu_dn (
+    ma_thu CHAR(36) PRIMARY KEY,
+    ma_doanh_nghiep CHAR(36) NOT NULL,
+    ma_nguoi_gui CHAR(36) NOT NULL,
+    ten_nguoi_gui VARCHAR(200) NOT NULL,
+    chuc_vu_nguoi_gui VARCHAR(200),
+    email_dich VARCHAR(150) NOT NULL,
+    tieu_de VARCHAR(255) NOT NULL,
+    noi_dung VARCHAR(4000) NOT NULL,
+    kenh VARCHAR(20) NOT NULL CHECK (kenh IN ('HeThong','MailCaNhan')),
+    mau_thu VARCHAR(30) NOT NULL CHECK (mau_thu IN ('CamOnHopTac','CamOnTiepNhanSV','ThongBaoChung','TuyChinh')),
+    trang_thai VARCHAR(20) NOT NULL CHECK (trang_thai IN ('DaGui','DaMoSoanMail','ChuaGuiDuocMail')),
+    ngay_gui TIMESTAMPTZ NOT NULL,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE diem_thanh_phan (
     ma_diem_thanh_phan CHAR(36) PRIMARY KEY,
     ma_diem_tong_ket CHAR(36) NOT NULL,
@@ -907,6 +926,8 @@ ALTER TABLE diem_hoi_dong ADD CONSTRAINT fk_diem_hoi_dong_ma_giang_vien FOREIGN 
 ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_phien FOREIGN KEY (ma_phien) REFERENCES phien_ojt(ma_phien) ON DELETE CASCADE;
 ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
 ALTER TABLE feedback_dn ADD CONSTRAINT fk_feedback_dn_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
+ALTER TABLE lich_su_thu_dn ADD CONSTRAINT fk_lich_su_thu_dn_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
+ALTER TABLE lich_su_thu_dn ADD CONSTRAINT fk_lich_su_thu_dn_ma_nguoi_gui FOREIGN KEY (ma_nguoi_gui) REFERENCES nguoi_dung(ma_nguoi_dung);
 
 -- to_trinh_doanh_nghiep_ngoai
 ALTER TABLE to_trinh_doanh_nghiep_ngoai ADD CONSTRAINT fk_to_trinh_ma_sinh_vien FOREIGN KEY (ma_sinh_vien) REFERENCES sinh_vien(ma_sinh_vien) ON DELETE CASCADE;
@@ -1004,6 +1025,7 @@ CREATE INDEX idx_hoi_dong_dot ON hoi_dong(ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_hoi_dong_sv_hoi_dong ON hoi_dong_sinh_vien(ma_hoi_dong) WHERE da_xoa = FALSE;
 CREATE INDEX idx_diem_hoi_dong_diem ON diem_hoi_dong(ma_diem_tong_ket) WHERE da_xoa = FALSE;
 CREATE INDEX idx_feedback_dn_dn ON feedback_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
+CREATE INDEX idx_lich_su_thu_dn_dn ON lich_su_thu_dn(ma_doanh_nghiep) WHERE da_xoa = FALSE;
 CREATE UNIQUE INDEX ux_dot_thanh_phan_ten ON dot_thanh_phan_diem(ma_dot, ten_thanh_phan) WHERE da_xoa = FALSE;
 CREATE INDEX idx_dot_thanh_phan_dot ON dot_thanh_phan_diem(ma_dot) WHERE da_xoa = FALSE;
 CREATE INDEX idx_yeu_cau_them_slot_bai ON yeu_cau_them_slot(ma_bai) WHERE da_xoa = FALSE;
@@ -1034,5 +1056,5 @@ CREATE INDEX idx_thong_bao_nguoi_dung ON thong_bao(ma_nguoi_dung) WHERE da_xoa =
 CREATE INDEX idx_nhat_ky_he_thong_ngay ON nhat_ky_he_thong(ngay_tao);
 
 -- ============================================================================
--- KẾT THÚC SCHEMA (45 bảng)
+-- KẾT THÚC SCHEMA (46 bảng)
 -- ============================================================================

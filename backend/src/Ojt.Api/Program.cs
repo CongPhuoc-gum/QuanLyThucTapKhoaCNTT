@@ -18,6 +18,8 @@ using Ojt.Application.Auth.Dtos;
 using Ojt.Application.Auth.Validators;
 using Ojt.Application.Common;
 using Ojt.Application.Companies;
+using Ojt.Application.Companies.Dtos;
+using Ojt.Application.Companies.Validators;
 using Ojt.Application.DeXuatDoanhNghiep;
 using Ojt.Application.DeXuatDoanhNghiep.Dtos;
 using Ojt.Application.DeXuatDoanhNghiep.Validators;
@@ -276,6 +278,8 @@ builder.Services.AddScoped<IValidator<PhanHoiYeuCauRequest>, PhanHoiYeuCauReques
 builder.Services.AddScoped<IValidator<TaoDonSvRequest>, TaoDonSvRequestValidator>();
 builder.Services.AddScoped<IValidator<TuChoiDonSvRequest>, TuChoiDonSvRequestValidator>();
 builder.Services.AddScoped<IValidator<NhapThanhPhanRequest>, NhapThanhPhanRequestValidator>();
+builder.Services.AddScoped<IThuDoanhNghiepService, ThuDoanhNghiepService>();
+builder.Services.AddScoped<IValidator<GuiThuDoanhNghiepRequest>, GuiThuDoanhNghiepRequestValidator>();
 builder.Services.AddScoped<IHoiDongService, HoiDongService>();
 builder.Services.AddScoped<IFeedbackDnService, FeedbackDnService>();
 builder.Services.AddScoped<IValidator<TaoHoiDongRequest>, TaoHoiDongRequestValidator>();

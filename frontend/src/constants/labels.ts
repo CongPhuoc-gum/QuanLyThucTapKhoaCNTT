@@ -214,6 +214,24 @@ export const CANH_BAO_TAI_KHOAN: LabelMap = {
   chuaCoTaiKhoan: { label: 'Chưa có tài khoản đăng nhập', color: 'orange' },
 }
 
+export const MAU_THU_DN: LabelMap = {
+  CamOnHopTac: { label: 'Cảm ơn hợp tác', color: 'green' },
+  CamOnTiepNhanSV: { label: 'Cảm ơn tiếp nhận SV', color: 'cyan' },
+  ThongBaoChung: { label: 'Thông báo chung', color: 'blue' },
+  TuyChinh: { label: 'Tùy chỉnh', color: 'default' },
+}
+
+export const KENH_GUI_THU: LabelMap = {
+  HeThong: { label: 'Qua hệ thống', color: 'blue' },
+  MailCaNhan: { label: 'Email cá nhân', color: 'purple' },
+}
+
+export const TRANG_THAI_GUI_THU: LabelMap = {
+  DaGui: { label: 'Đã gửi', color: 'green' },
+  DaMoSoanMail: { label: 'Đã mở soạn mail', color: 'purple' },
+  ChuaGuiDuocMail: { label: 'Chưa gửi được mail', color: 'volcano' },
+}
+
 // ---------------------------------------------------------------------------
 // Đề xuất & trạng thái doanh nghiệp (Đợt 1)
 // ---------------------------------------------------------------------------

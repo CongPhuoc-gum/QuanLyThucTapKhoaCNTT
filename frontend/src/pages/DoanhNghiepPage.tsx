@@ -1,4 +1,4 @@
-import { PlusOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { MailOutlined, PlusOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
 import { Alert, App as AntdApp, Button, Card, Col, Form, Input, Modal, Popconfirm, Row, Select, Space, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
@@ -6,11 +6,12 @@ import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { Link } from 'react-router-dom'
-import { CANH_BAO_TAI_KHOAN, TRANG_THAI_DOANH_NGHIEP, VAI_TRO_NOI_BO_OPTIONS, meta } from '../constants/labels'
+import { CANH_BAO_TAI_KHOAN, KENH_GUI_THU, MAU_THU_DN, TRANG_THAI_DOANH_NGHIEP, TRANG_THAI_GUI_THU, VAI_TRO_NOI_BO_OPTIONS, meta } from '../constants/labels'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R, R_DUYET_TO_TRINH } from '../layout/navigation'
-import type { DoanhNghiepLookup } from '../types/models'
+import { R, R_DUYET_TO_TRINH, R_GUI_THU } from '../layout/navigation'
+import type { DoanhNghiepLookup, GuiThuKetQua, LichSuThuDn, MauThuTheoDoanhNghiep } from '../types/models'
+import { formatDateTime } from '../lib/format'
 
 interface ThemNhanVienFormValues {
   hoTen: string
@@ -24,6 +25,7 @@ export function DoanhNghiepPage() {
   const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const canNgungHopTac = hasRole(...R_DUYET_TO_TRINH)
+  const canGuiThu = hasRole(...R_GUI_THU)
   const laHrCuaDn =
     hasRole(R.NhanVienDN) && (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai')
 
@@ -32,6 +34,116 @@ export function DoanhNghiepPage() {
   const [themNvTarget, setThemNvTarget] = useState<DoanhNghiepLookup | null>(null)
   const [form] = Form.useForm<ThemNhanVienFormValues>()
   const [ketQuaThem, setKetQuaThem] = useState<string | null>(null)
+
+  // Gửi thư cho doanh nghiệp (2 kênh): mẫu lấy từ API, lịch sử ở cuối modal.
+  const [thuTarget, setThuTarget] = useState<DoanhNghiepLookup | null>(null)
+  const [mauThuData, setMauThuData] = useState<MauThuTheoDoanhNghiep | null>(null)
+  const [maMauDangChon, setMaMauDangChon] = useState<string>('')
+  const [lichSuThu, setLichSuThu] = useState<LichSuThuDn[]>([])
+  const [formThu] = Form.useForm<{ emailDich?: string; tieuDe: string; noiDung: string }>()
+
+  const taiLichSuThu = async (maDoanhNghiep: string) => {
+    try {
+      setLichSuThu(await http.get<LichSuThuDn[]>('/thu-doanh-nghiep', { maDoanhNghiep }))
+    } catch {
+      setLichSuThu([])
+    }
+  }
+
+  const moModalThu = async (record: DoanhNghiepLookup) => {
+    setThuTarget(record)
+    setMauThuData(null)
+    setMaMauDangChon('')
+    formThu.resetFields()
+    void taiLichSuThu(record.maDoanhNghiep)
+    try {
+      const kq = await http.get<MauThuTheoDoanhNghiep>('/thu-doanh-nghiep/mau', {
+        maDoanhNghiep: record.maDoanhNghiep,
+      })
+      setMauThuData(kq)
+      const mauDau = kq.danhSachMau[0]
+      if (mauDau) {
+        setMaMauDangChon(mauDau.maMau)
+        formThu.setFieldsValue({
+          emailDich: kq.emailDich ?? undefined,
+          tieuDe: mauDau.tieuDe,
+          noiDung: mauDau.noiDung,
+        })
+      }
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const chonMauThu = (maMau: string) => {
+    setMaMauDangChon(maMau)
+    const mau = mauThuData?.danhSachMau.find((m) => m.maMau === maMau)
+    if (mau) {
+      formThu.setFieldsValue({ tieuDe: mau.tieuDe, noiDung: mau.noiDung })
+    }
+  }
+
+  const guiThuHeThong = async () => {
+    if (!thuTarget) return
+    let values: { emailDich?: string; tieuDe: string; noiDung: string }
+    try {
+      values = await formThu.validateFields()
+    } catch {
+      return
+    }
+    setSaving(true)
+    try {
+      const kq = await http.post<GuiThuKetQua>('/thu-doanh-nghiep/gui', {
+        maDoanhNghiep: thuTarget.maDoanhNghiep,
+        mauThu: maMauDangChon || 'TuyChinh',
+        tieuDe: values.tieuDe?.trim(),
+        noiDung: values.noiDung?.trim(),
+        emailDich: values.emailDich?.trim() || null,
+        kenh: 'HeThong',
+      })
+      if (kq.trangThai === 'DaGui') {
+        message.success('Đã gửi thư qua hệ thống')
+      } else {
+        message.warning('Chưa gửi được mail (SMTP đang tắt/lỗi) — hệ thống đã ghi lịch sử')
+      }
+      await taiLichSuThu(thuTarget.maDoanhNghiep)
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const soanBangEmailCaNhan = async () => {
+    if (!thuTarget) return
+    let values: { emailDich?: string; tieuDe: string; noiDung: string }
+    try {
+      values = await formThu.validateFields()
+    } catch {
+      return
+    }
+    setSaving(true)
+    try {
+      // Ghi lịch sử TRƯỚC (DaMoSoanMail), rồi mới mở mailto: — thứ tự này tạo vết đối chiếu.
+      const kq = await http.post<GuiThuKetQua>('/thu-doanh-nghiep/gui', {
+        maDoanhNghiep: thuTarget.maDoanhNghiep,
+        mauThu: maMauDangChon || 'TuyChinh',
+        tieuDe: values.tieuDe?.trim(),
+        noiDung: values.noiDung?.trim(),
+        emailDich: values.emailDich?.trim() || null,
+        kenh: 'MailCaNhan',
+      })
+      const subject = encodeURIComponent(values.tieuDe?.trim() ?? '')
+      const body = encodeURIComponent(values.noiDung?.trim() ?? '')
+      window.location.href = `mailto:${kq.emailDich}?subject=${subject}&body=${body}`
+      message.info('Đã mở trình soạn mail — vui lòng bấm Gửi trong hộp thư của bạn')
+      await taiLichSuThu(thuTarget.maDoanhNghiep)
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const list = useAsync(
     () => http.get<DoanhNghiepLookup[]>('/doanh-nghiep', { tuKhoa: tuKhoa || undefined }),
@@ -160,6 +272,15 @@ export function DoanhNghiepPage() {
               Thêm nhân viên
             </Button>
           ) : null}
+          {canGuiThu ? (
+            <Button
+              size="small"
+              icon={<MailOutlined />}
+              onClick={() => void moModalThu(record)}
+            >
+              Gửi thư
+            </Button>
+          ) : null}
           {canNgungHopTac && record.trangThai !== 'NgungHopTac' ? (
             <Popconfirm
               title="Ngừng hợp tác với doanh nghiệp này?"
@@ -252,6 +373,96 @@ export function DoanhNghiepPage() {
             <Select options={VAI_TRO_NOI_BO_OPTIONS} />
           </Form.Item>
         </Form>
+      </Modal>
+
+      <Modal
+        title={`Gửi thư — ${thuTarget?.tenDoanhNghiep ?? ''}`}
+        open={Boolean(thuTarget)}
+        width={760}
+        confirmLoading={saving}
+        onCancel={() => setThuTarget(null)}
+        destroyOnHidden
+        footer={
+          <Space wrap>
+            <Button onClick={() => setThuTarget(null)}>Đóng</Button>
+            <Button icon={<MailOutlined />} loading={saving} onClick={() => void soanBangEmailCaNhan()}>
+              Soạn bằng email của tôi
+            </Button>
+            <Button type="primary" icon={<MailOutlined />} loading={saving} onClick={() => void guiThuHeThong()}>
+              Gửi qua hệ thống
+            </Button>
+          </Space>
+        }
+      >
+        {mauThuData?.canhBao ? (
+          <Alert type="warning" showIcon message={mauThuData.canhBao} style={{ marginBottom: 12 }} />
+        ) : null}
+        <Form form={formThu} layout="vertical">
+          <Form.Item label="Mẫu thư">
+            <Select
+              value={maMauDangChon || undefined}
+              placeholder="Chọn mẫu thư"
+              options={(mauThuData?.danhSachMau ?? []).map((m) => ({
+                value: m.maMau,
+                label: meta(MAU_THU_DN, m.maMau).label,
+              }))}
+              onChange={chonMauThu}
+            />
+          </Form.Item>
+          <Form.Item
+            name="emailDich"
+            label="Email đích"
+            rules={[{ type: 'email', message: 'Email đích không hợp lệ.' }, { max: 150 }]}
+          >
+            <Input placeholder="lienhe@doanhnghiep.vn" maxLength={150} />
+          </Form.Item>
+          <Form.Item
+            name="tieuDe"
+            label="Tiêu đề"
+            rules={[{ required: true, message: 'Nhập tiêu đề.' }, { max: 255 }]}
+          >
+            <Input maxLength={255} />
+          </Form.Item>
+          <Form.Item
+            name="noiDung"
+            label="Nội dung"
+            rules={[{ required: true, message: 'Nhập nội dung thư.' }, { max: 4000 }]}
+          >
+            <Input.TextArea rows={10} maxLength={4000} showCount />
+          </Form.Item>
+        </Form>
+
+        <div style={{ fontWeight: 600, marginBottom: 8 }}>Thư đã gửi cho doanh nghiệp này</div>
+        <Table<LichSuThuDn>
+          size="small"
+          rowKey="maThu"
+          pagination={false}
+          dataSource={lichSuThu}
+          locale={{ emptyText: 'Chưa có thư nào' }}
+          scroll={{ x: 'max-content' }}
+          columns={[
+            {
+              title: 'Thời gian',
+              dataIndex: 'ngayGui',
+              width: 150,
+              render: (v: string) => formatDateTime(v),
+            },
+            { title: 'Người gửi', dataIndex: 'tenNguoiGui', width: 150 },
+            {
+              title: 'Kênh',
+              dataIndex: 'kenh',
+              width: 130,
+              render: (v: string) => <StatusTag map={KENH_GUI_THU} value={v} />,
+            },
+            {
+              title: 'Trạng thái',
+              dataIndex: 'trangThai',
+              width: 160,
+              render: (v: string) => <StatusTag map={TRANG_THAI_GUI_THU} value={v} />,
+            },
+            { title: 'Tiêu đề', dataIndex: 'tieuDe', ellipsis: true },
+          ]}
+        />
       </Modal>
     </div>
   )

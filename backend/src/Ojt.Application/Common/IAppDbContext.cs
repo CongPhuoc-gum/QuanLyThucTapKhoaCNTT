@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<HoiDongSinhVien> HoiDongSinhViens { get; }
     DbSet<DiemHoiDong> DiemHoiDongs { get; }
     DbSet<FeedbackDn> FeedbackDns { get; }
+    DbSet<LichSuThuDn> LichSuThuDns { get; }
     DbSet<NhatKyHeThong> NhatKyHeThongs { get; }
     DbSet<LanImport> LanImports { get; }
 

@@ -49,6 +49,9 @@ export const R_DUYET_TIN: string[] = [R.TrungBoMon, R.Admin]
 export const R_DUYET_TO_TRINH: string[] = [R.TrungBoMon, R.LanhDaoKhoa, R.Admin]
 export const R_KHOA_DIEM: string[] = [R.LanhDaoKhoa, R.Admin]
 
+/** Vai trò được gửi thư cho doanh nghiệp nhân danh khoa/bộ môn (gồm kiêm nhiệm qua hasRole hợp nhất). */
+export const R_GUI_THU: string[] = [R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon, R.Admin]
+
 /** Vai trò xem toàn bộ dữ liệu (không phải dữ liệu của riêng mình). */
 export const R_XEM_TOAN_BO: string[] = [R.Admin, R.GiaoVu, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]
 
