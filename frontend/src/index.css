@@ -4,10 +4,11 @@
    =========================================================================== */
 
 :root {
-  --ojt-primary: #1a6fe0;
+  /* Đồng bộ với theme.ts (PRIMARY_COLOR #0f5aa8) — sửa màu chủ đạo ở cả hai nơi. */
+  --ojt-primary: #0f5aa8;
   --ojt-primary-dark: #0b3c7d;
-  --ojt-primary-strong: #1256b8;
-  --ojt-primary-soft: #eaf2fe;
+  --ojt-primary-strong: #0b4684;
+  --ojt-primary-soft: #e8f1fa;
   --ojt-bg: #f4f6fa;
   --ojt-surface: #ffffff;
   --ojt-text: #1f2937;
@@ -16,6 +17,7 @@
   --ojt-border: #e6ebf3;
   --ojt-radius: 12px;
   --ojt-shadow: 0 10px 28px rgba(13, 42, 86, 0.08);
+  --ojt-card-shadow: 0 1px 3px rgba(13, 42, 86, 0.05), 0 6px 18px rgba(13, 42, 86, 0.04);
   --ojt-container: 1140px;
   --ojt-font: 'Be Vietnam Pro', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
 }
@@ -60,9 +62,33 @@ h5 {
 a:focus-visible,
 button:focus-visible,
 .ojt-focusable:focus-visible {
-  outline: 3px solid rgba(26, 111, 224, 0.42);
+  outline: 3px solid rgba(15, 90, 168, 0.42);
   outline-offset: 2px;
   border-radius: 6px;
+}
+
+/* Scrollbar mảnh, thống nhất (U1) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c3d0e2 transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #c3d0e2;
+  border-radius: 4px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #9db4d2;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 /* Bảng dữ liệu: tiêu đề cột rõ ràng hơn */
@@ -83,6 +109,13 @@ button:focus-visible,
 
 .ant-card {
   border-color: var(--ojt-border);
+  border-radius: var(--ojt-radius);
+  box-shadow: var(--ojt-card-shadow);
+}
+
+/* Bảng: hàng hover nhẹ (khớp Table.rowHoverBg trong theme.ts) */
+.ant-table-tbody > tr:hover > td {
+  transition: background-color 0.15s ease;
 }
 
 .ant-modal .ant-modal-title {
@@ -129,6 +162,22 @@ button:focus-visible,
   align-items: flex-start;
   justify-content: space-between;
   margin-bottom: 20px;
+}
+
+.ojt-page-header-main {
+  min-width: 0;
+}
+
+.ojt-page-breadcrumb {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+}
+
+.ojt-empty-desc {
+  margin-top: 4px;
+  color: var(--ojt-muted);
+  font-size: 12.5px;
+  font-weight: 400;
 }
 
 .ojt-page-title {
@@ -180,6 +229,34 @@ button:focus-visible,
 .ojt-app-breadcrumb {
   min-width: 0;
   font-size: 13px;
+}
+
+/* Tên hệ thống trên header mobile (sidebar đã thành Drawer nên không còn logo cố định) */
+.ojt-app-header-brand {
+  display: none;
+  min-width: 0;
+  color: var(--ojt-heading);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Vùng nội dung chính: padding giảm dần theo màn hình (U1) */
+.ojt-app-content {
+  padding: 24px;
+  background: var(--ojt-bg);
+}
+
+@media (max-width: 991px) {
+  .ojt-app-content {
+    padding: 16px;
+  }
+
+  .ojt-app-header-brand {
+    display: block;
+  }
 }
 
 .ojt-app-breadcrumb .ant-breadcrumb-link {
@@ -297,7 +374,7 @@ button:focus-visible,
   margin-bottom: 16px;
   padding: 24px 26px;
   border-radius: 16px;
-  background: linear-gradient(118deg, #0b3c7d 0%, #1256b8 58%, #1a6fe0 100%);
+  background: linear-gradient(118deg, #0b3c7d 0%, #0b4684 48%, #0f5aa8 100%);
   color: #fff;
   box-shadow: var(--ojt-shadow);
 }
@@ -400,8 +477,8 @@ button:focus-visible,
 }
 
 .ojt-tone-0 {
-  background: #e8f1fe;
-  color: #1256b8;
+  background: var(--ojt-primary-soft);
+  color: var(--ojt-primary);
 }
 
 .ojt-tone-1 {
@@ -627,7 +704,7 @@ button:focus-visible,
 .ojt-hero {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(120deg, #0b3c7d 0%, #1256b8 55%, #1a6fe0 100%);
+  background: linear-gradient(120deg, #0b3c7d 0%, #0b4684 55%, #0f5aa8 100%);
   color: #fff;
 }
 
@@ -1125,7 +1202,7 @@ button:focus-visible,
   margin: 44px 0 56px;
   padding: 30px 34px;
   border-radius: 18px;
-  background: linear-gradient(118deg, #0b3c7d, #1a6fe0);
+  background: linear-gradient(118deg, #0b3c7d, #0f5aa8);
   color: #fff;
 }
 
@@ -1238,7 +1315,7 @@ button:focus-visible,
   justify-content: space-between;
   overflow: hidden;
   padding: 46px 56px;
-  background: linear-gradient(136deg, #0b3c7d 0%, #1256b8 58%, #1a6fe0 100%);
+  background: linear-gradient(136deg, #0b3c7d 0%, #0b4684 58%, #0f5aa8 100%);
   color: #fff;
 }
 
@@ -1606,6 +1683,10 @@ button:focus-visible,
 
   .ojt-app-header .ojt-app-breadcrumb {
     display: none;
+  }
+
+  .ojt-app-content {
+    padding: 12px;
   }
 
   .ojt-app-footer {

@@ -16,11 +16,12 @@ import {
   TrophyOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Alert, Button, Card, Col, Empty, Row, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Row, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { SCHOOL_NAME_FULL } from '../constants/brand'
 import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
@@ -316,7 +317,15 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {error ? <Alert type="error" showIcon message="Không tải được số liệu tổng quan" description={error} /> : null}
+      {error ? (
+        <Alert
+          type="error"
+          showIcon
+          message="Không tải được số liệu tổng quan"
+          description={error}
+          style={{ marginBottom: 16 }}
+        />
+      ) : null}
 
       <Row gutter={[16, 16]}>
         {stats.map((item, index) => (
@@ -347,7 +356,7 @@ export function DashboardPage() {
             extra={<Text type="secondary" style={{ fontSize: 12 }}>Theo vai trò của bạn</Text>}
           >
             {quickLinks.length === 0 ? (
-              <Empty description="Không có việc cần xử lý" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <EmptyState title="Không có việc cần xử lý" description="Các lối tắt theo vai trò của bạn sẽ hiện tại đây." />
             ) : (
               <div className="ojt-quick-grid">
                 {quickLinks.map((link) => (

@@ -1,7 +1,8 @@
-import { Alert, Empty, Grid, Table, type PaginationProps, type TableColumnsType } from 'antd'
+import { Alert, Grid, Table, type PaginationProps, type TableColumnsType } from 'antd'
 import type { ReactNode } from 'react'
 import { PAGE_SIZE_OPTIONS } from '../config'
 import type { PagedListState } from '../lib/hooks'
+import { EmptyState } from './EmptyState'
 
 interface DataTableProps<T> {
   list: PagedListState<T>
@@ -11,10 +12,13 @@ interface DataTableProps<T> {
   expandable?: ReactNode
   size?: 'small' | 'middle' | 'large'
   emptyText?: string
+  /** Nút hành động trong trạng thái trống (vd. "Tạo mới"). */
+  emptyAction?: ReactNode
 }
 
 /**
- * Bảng danh sách chuẩn: phân trang server-side, trạng thái tải, thông báo lỗi.
+ * Bảng danh sách chuẩn (U1): phân trang server-side mặc định 20 dòng/trang (xem DEFAULT_PAGE_SIZE),
+ * luôn hiển thị tổng số bản ghi, trạng thái tải/lỗi/trống thống nhất.
  * Mọi trang danh sách đều dùng component này để đồng nhất cách hiển thị.
  *
  * Màn hình hẹp: bảng luôn cuộn ngang (không bóp cột), phân trang rút gọn.
@@ -26,6 +30,7 @@ export function DataTable<T extends object>({
   scrollX,
   size = 'middle',
   emptyText = 'Chưa có dữ liệu',
+  emptyAction,
 }: DataTableProps<T>) {
   const screens = Grid.useBreakpoint()
   const isMobile = screens.md === false
@@ -43,7 +48,8 @@ export function DataTable<T extends object>({
     pageSizeOptions: PAGE_SIZE_OPTIONS,
     size: isMobile ? 'small' : undefined,
     responsive: true,
-    showTotal: isMobile ? undefined : (total, range) => `${range[0]}–${range[1]} trên ${total} bản ghi`,
+    showTotal: (total, range) =>
+      isMobile ? `Tổng ${total}` : `${range[0]}–${range[1]} trên ${total} bản ghi`,
     onChange: (page, pageSize) => {
       if (pageSize !== list.pageSize) {
         list.setPageSize(pageSize)
@@ -64,13 +70,7 @@ export function DataTable<T extends object>({
       size={isMobile ? 'small' : size}
       scroll={scrollX ? { x: scrollX } : { x: 'max-content' }}
       locale={{
-        emptyText: (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={<span style={{ color: '#64748b' }}>{emptyText}</span>}
-            style={{ margin: '12px 0' }}
-          />
-        ),
+        emptyText: <EmptyState title={emptyText} action={emptyAction} />,
       }}
     />
   )

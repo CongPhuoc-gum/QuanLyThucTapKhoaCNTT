@@ -32,6 +32,13 @@ Không xếp lỗi (đã bác/không lỗi): picker PhienOjt/Xác minh chứng c
 | Hiệu năng thống kê (N+1) | Đúng số, chậm ở đợt lớn | Tối ưu sau khi sửa lỗi đúng/sai |
 | jti blacklist khi logout | Token sống tới hết 30' | Tính năng nhỏ, cân nhắc sau |
 
+## Ghi chú quyết định GỬI MAIL (18/12/2026)
+
+- Thư cảm ơn/thông báo nhân danh Khoa: hướng chuẩn lâu dài là gửi từ **hộp thư Khoa** (shared mailbox, vd. `khoacntt@ute.udn.vn` do trường cấp, bật SMTP AUTH) — hệ thống chỉ đổi biến môi trường `Smtp__*`, không sửa code; thư hiển thị From là Khoa, ký tên lãnh đạo/TBM trong nội dung.
+- **Không** lưu mật khẩu/app-password hộp thư cá nhân của Trưởng khoa vào cấu hình Vercel để gửi thay mặt (rủi ro mạo danh; Microsoft 365 thường chặn SMTP mật khẩu thường khi có MFA).
+- Kênh “Soạn bằng email của tôi” (mailto) đã có trong chức năng Gửi thư DN để lãnh đạo tự gửi từ mail trường của mình khi chưa có hộp thư Khoa/SMTP.
+- Gmail hệ thống riêng chỉ là phương án tạm để demo mail đi thật (FromName đặt “Khoa Công nghệ số - UTE”).
+
 ## Thứ tự thực hiện
 1. Đợt sửa A1–A7 (một lượt sửa → một lượt kiểm tra độc lập → commit + deploy).
 2. Sau đó xử lý B theo ưu tiên: test nhập điểm hội đồng E2E (tạo đợt test có thành phần HoiDong) → dashboard DN theo kỳ → nút Đồng bộ QLDT (nếu duyệt) → ERD/kịch bản demo. Các mục chờ Khoa (link biểu mẫu, mã CTĐT, đề cương, SMTP) làm ngay khi có dữ liệu.

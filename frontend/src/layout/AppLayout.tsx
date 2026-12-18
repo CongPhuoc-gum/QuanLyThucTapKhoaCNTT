@@ -25,7 +25,7 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { LOGO_URL, SCHOOL_NAME, SCHOOL_NAME_FULL, SYSTEM_NAME } from '../constants/brand'
+import { LOGO_URL, SCHOOL_NAME, SCHOOL_NAME_FULL, SYSTEM_NAME, SYSTEM_SHORT_NAME } from '../constants/brand'
 import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { http } from '../lib/http'
 import { NAV_GROUPS, R, findNavGroup, findNavItem } from './navigation'
@@ -147,7 +147,7 @@ export function AppLayout() {
   const brand = (
     <div className="ojt-sider-brand">
       {collapsed && !isMobile ? (
-        <Avatar shape="square" size={38} style={{ background: '#1256b8', fontWeight: 700 }}>
+        <Avatar shape="square" size={38} style={{ background: '#0f5aa8', fontWeight: 700 }}>
           UTE
         </Avatar>
       ) : (
@@ -214,6 +214,8 @@ export function AppLayout() {
             style={{ flexShrink: 0 }}
           />
 
+          <span className="ojt-app-header-brand">{SYSTEM_SHORT_NAME}</span>
+
           <Breadcrumb className="ojt-app-breadcrumb" items={breadcrumbItems} />
 
           <div style={{ flex: 1 }} />
@@ -262,7 +264,7 @@ export function AppLayout() {
           </Dropdown>
         </Header>
 
-        <Content style={{ padding: isMobile ? 12 : 24, background: '#f4f6fa' }}>
+        <Content className="ojt-app-content">
           {user?.canhBao ? (
             <Alert
               type={user.quaHanDoiMatKhau ? 'error' : 'warning'}

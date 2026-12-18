@@ -13,8 +13,8 @@ export const STORAGE_KEYS = {
   currentUser: 'ojt.currentUser',
 } as const
 
-/** Số dòng mặc định của bảng phân trang. */
-export const DEFAULT_PAGE_SIZE = 10
+/** Số dòng mặc định của bảng phân trang (chuẩn U1). */
+export const DEFAULT_PAGE_SIZE = 20
 
 /** Các lựa chọn số dòng mỗi trang. */
 export const PAGE_SIZE_OPTIONS = ['10', '20', '50', '100']
