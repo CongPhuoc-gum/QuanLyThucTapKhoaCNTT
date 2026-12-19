@@ -16,6 +16,7 @@ import {
   Input,
   Modal,
   Popconfirm,
+  Progress,
   Row,
   Select,
   Space,
@@ -244,6 +245,19 @@ export function HoSoCaNhanPage() {
     if (!hienTai.includes(maMuc)) form.setFieldValue(field, [...hienTai, maMuc])
   }
 
+  const mucHoanThien = (hoSo: HoSoCaNhan) => {
+    const cacMuc: { ten: string; co: boolean }[] = [
+      { ten: 'vị trí mong muốn', co: Boolean(hoSo.viTriMongMuon) },
+      { ten: 'thư giới thiệu', co: Boolean(hoSo.thuGioiThieu) },
+      { ten: 'file PDF', co: Boolean(hoSo.coFileCv || hoSo.urlFileCv) },
+      { ten: 'kỹ năng', co: hoSo.kyNangs.length > 0 },
+      { ten: 'kinh nghiệm', co: hoSo.kinhNghiems.length > 0 },
+      { ten: 'chứng chỉ', co: hoSo.chungChis.length > 0 },
+    ]
+    const daCo = cacMuc.filter((m) => m.co).length
+    return { percent: Math.round((daCo / cacMuc.length) * 100), thieu: cacMuc.filter((m) => !m.co).map((m) => m.ten) }
+  }
+
   return (
     <div>
       <PageHeader
@@ -316,6 +330,20 @@ export function HoSoCaNhanPage() {
                       {hoSo.viTriMongMuon}
                     </Text>
                   ) : null}
+
+                  {(() => {
+                    const muc = mucHoanThien(hoSo)
+                    return (
+                      <div>
+                        <Progress percent={muc.percent} size="small" status={muc.percent === 100 ? 'success' : 'active'} />
+                        <Text type="secondary" style={{ fontSize: 12 }}>
+                          {muc.percent === 100
+                            ? 'Hồ sơ đầy đủ mọi mục.'
+                            : `Hoàn thiện ${muc.percent}% — còn thiếu: ${muc.thieu.join(', ')}.`}
+                        </Text>
+                      </div>
+                    )
+                  })()}
 
                   {hoSo.coFileCv ? (
                     <Space wrap size={6}>
@@ -420,6 +448,20 @@ export function HoSoCaNhanPage() {
         forceRender
       >
         <Form<FormValues> form={form} layout="vertical" onFinish={luu}>
+          <Button
+            block
+            icon={<PlusOutlined />}
+            style={{ marginBottom: 12 }}
+            onClick={() =>
+              form.setFieldsValue({
+                maKyNangs: kyNangs.map((k) => k.maKyNang),
+                maKinhNghiems: kinhNghiems.map((k) => k.maKinhNghiem),
+                maChungChis: chungChis.map((c) => c.maChungChi),
+              })
+            }
+          >
+            Đưa tất cả kỹ năng/kinh nghiệm/chứng chỉ từ hồ sơ cá nhân vào CV này
+          </Button>
           <Row gutter={12}>
             <Col xs={24} sm={14}>
               <Form.Item

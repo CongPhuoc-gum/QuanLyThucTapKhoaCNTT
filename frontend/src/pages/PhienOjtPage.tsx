@@ -50,7 +50,7 @@ export function PhienOjtPage() {
   const canPromote = hasRole(...R_TRUONG_BO_MON_ADMIN)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
-  const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
+  const [trangThai, setTrangThai] = useState<string | undefined>('DangThucTap')
   const [tuKhoa, setTuKhoa] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
@@ -63,8 +63,8 @@ export function PhienOjtPage() {
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const sinhViens = useNguoiDungTheoVaiTro('SinhVien', formOpen)
-  const giangViens = useNguoiDungTheoVaiTro('GiangVien', formOpen || importOpen)
-  const nhanViens = useNguoiDungTheoVaiTro('NhanVienDN', formOpen)
+  const giangViens = useNguoiDungTheoVaiTro('GiangVien', formOpen || importOpen || canManage)
+  const nhanViens = useNguoiDungTheoVaiTro('NhanVienDN', formOpen || canManage)
   const doanhNghieps = useDoanhNghiepOptions(formOpen || importOpen)
 
   const list = usePagedList<PhienOjt>(
@@ -170,6 +170,28 @@ export function PhienOjtPage() {
     }
   }
 
+  const ganNhanh = async (
+    record: PhienOjt,
+    loai: 'maGiangVien' | 'maNhanVien',
+    giaTri: string,
+  ) => {
+    try {
+      await http.put(`/phien-ojt/${record.maPhien}`, {
+        maDoanhNghiep: record.maDoanhNghiep,
+        maNhanVien: loai === 'maNhanVien' ? giaTri : record.maNhanVien || null,
+        maGiangVien: loai === 'maGiangVien' ? giaTri : record.maGiangVien || null,
+        viTriThucTap: record.viTriThucTap || null,
+        ngayBatDau: record.ngayBatDau,
+        ngayKetThuc: record.ngayKetThuc,
+        ghiChu: record.ghiChu || null,
+      })
+      message.success(loai === 'maGiangVien' ? 'Đã gán GVHD cho phiên.' : 'Đã gán mentor cho phiên.')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
   const columns: TableColumnsType<PhienOjt> = [
     {
       title: 'Sinh viên',
@@ -192,6 +214,42 @@ export function PhienOjtPage() {
           <div className="ojt-muted">
             Mentor: {record.tenNhanVien ?? '—'} · GV: {record.tenGiangVien ?? '—'}
           </div>
+          {canManage ? (
+            <Space direction="vertical" size={4} style={{ marginTop: 4 }}>
+              {!record.tenNhanVien ? (
+                <Select
+                  size="small"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Gán mentor ngay…"
+                  style={{ width: 200 }}
+                  loading={nhanViens.loading}
+                  options={(nhanViens.data ?? []).map((item) => ({
+                    value: item.hoSo?.maNhanVien ?? '',
+                    label: `${item.hoTen} — ${item.hoSo?.tenDoanhNghiep ?? item.email}`,
+                  }))}
+                  onChange={(v) => void ganNhanh(record, 'maNhanVien', v)}
+                />
+              ) : null}
+              {!record.tenGiangVien ? (
+                <Select
+                  size="small"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="Gán GVHD ngay…"
+                  style={{ width: 200 }}
+                  loading={giangViens.loading}
+                  options={(giangViens.data ?? []).map((item) => ({
+                    value: item.hoSo?.maGiangVien ?? '',
+                    label: `${item.hoTen} (${item.hoSo?.maSoGiangVien ?? item.email})`,
+                  }))}
+                  onChange={(v) => void ganNhanh(record, 'maGiangVien', v)}
+                />
+              ) : null}
+            </Space>
+          ) : null}
         </div>
       ),
     },

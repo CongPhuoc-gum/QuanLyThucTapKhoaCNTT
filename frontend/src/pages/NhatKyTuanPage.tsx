@@ -89,6 +89,35 @@ export function NhatKyTuanPage() {
     [maPhien, trangThaiDuyet],
   )
 
+  const phienCuaToiNhatKy = hasRole(R.SinhVien)
+    ? ((phiens.data ?? []).find((p) => p.laPhienChinh) ?? (phiens.data ?? [])[0] ?? null)
+    : null
+  const nhatKysCuaToi = useAsync(async () => {
+    if (!phienCuaToiNhatKy) return [] as NhatKyTuan[]
+    const trang = await http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', {
+      page: 1,
+      pageSize: 200,
+      maPhien: phienCuaToiNhatKy.maPhien,
+    })
+    return trang.items
+  }, [phienCuaToiNhatKy?.maPhien])
+  const banDoTheoTuan = new Map((nhatKysCuaToi.data ?? []).map((r) => [r.tuan, r]))
+  const soTuanHienTai = (() => {
+    const tuNgayBatDau = phienCuaToiNhatKy?.ngayBatDau
+      ? Math.max(1, dayjs().diff(dayjs(phienCuaToiNhatKy.ngayBatDau), 'week') + 1)
+      : 1
+    const tuanLonNhatDaNop = (nhatKysCuaToi.data ?? []).reduce((m, r) => Math.max(m, r.tuan), 0)
+    return Math.min(52, Math.max(tuNgayBatDau, tuanLonNhatDaNop))
+  })()
+
+  const moNopTuan = (tuan: number) => {
+    if (!phienCuaToiNhatKy) return
+    setEditing(null)
+    form.resetFields()
+    form.setFieldsValue({ tuan, maPhien: phienCuaToiNhatKy.maPhien })
+    setFormOpen(true)
+  }
+
   const openCreate = () => {
     setEditing(null)
     form.resetFields()
@@ -310,6 +339,40 @@ export function NhatKyTuanPage() {
       />
 
       <Card>
+        {hasRole(R.SinhVien) && phienCuaToiNhatKy ? (
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>
+              Tiến độ nhật ký theo tuần — {phienCuaToiNhatKy.tenDot ?? ''}
+            </div>
+            <Space wrap>
+              {Array.from({ length: soTuanHienTai }, (_, i) => i + 1).map((tuan) => {
+                const banGhi = banDoTheoTuan.get(tuan)
+                const mau =
+                  !banGhi
+                    ? undefined
+                    : banGhi.trangThaiDuyet === 'DaDuyet'
+                      ? 'green'
+                      : banGhi.trangThaiDuyet === 'ChoDuyet'
+                        ? 'blue'
+                        : 'red'
+                return (
+                  <Tag
+                    key={tuan}
+                    color={mau}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => (banGhi ? openEdit(banGhi) : moNopTuan(tuan))}
+                  >
+                    Tuần {tuan}
+                    {!banGhi ? ' · chưa nộp' : ''}
+                  </Tag>
+                )
+              })}
+            </Space>
+            <div className="ojt-muted" style={{ marginTop: 6, fontSize: 12 }}>
+              Bấm vào tuần chưa nộp để nộp ngay; bấm tuần đã nộp để xem/sửa.
+            </div>
+          </div>
+        ) : null}
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
           <Col xs={24} sm={12} md={8}>
             <Select

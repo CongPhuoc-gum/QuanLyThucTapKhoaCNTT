@@ -16,6 +16,8 @@ import {
   Row,
   Select,
   Space,
+  Steps,
+  Tag,
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
@@ -246,10 +248,29 @@ export function DeXuatDoanhNghiepPage() {
       render: (value: string) => <StatusTag map={TRANG_THAI_DE_XUAT} value={value} />,
     },
     {
-      title: 'Doanh nghiệp đã tạo',
-      key: 'daTao',
-      width: 145,
-      render: (_, record) => record.tenDoanhNghiepDaTao ?? (record.maDoanhNghiep ? 'Đã gắn' : 'Chưa tạo'),
+      title: 'Tiến độ xử lý',
+      key: 'tienDo',
+      width: 230,
+      render: (_, record) => {
+        if (record.trangThai === 'TuChoi') return <Tag color="red">Đã từ chối</Tag>
+        const buocHienTai = record.maDoanhNghiep ? 3 : record.trangThai === 'DaDuyet' ? 2 : 1
+        return (
+          <div>
+            <Steps
+              size="small"
+              current={buocHienTai}
+              items={[
+                { title: 'Đã gửi đề xuất' },
+                { title: 'Đã duyệt' },
+                { title: record.maDoanhNghiep ? 'Đã tạo DN' : 'Tạo DN' },
+              ]}
+            />
+            {record.tenDoanhNghiepDaTao ? (
+              <div className="ojt-muted">{record.tenDoanhNghiepDaTao}</div>
+            ) : null}
+          </div>
+        )
+      },
     },
     {
       title: 'Ngày gửi',
@@ -260,12 +281,29 @@ export function DeXuatDoanhNghiepPage() {
     {
       title: '',
       key: 'actions',
-      width: 90,
+      width: 170,
       fixed: 'right',
       render: (_, record) => (
-        <Button size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>
-          Xem
-        </Button>
+        <Space wrap>
+          <Button size="small" icon={<EyeOutlined />} onClick={() => void openDetail(record)}>
+            Xem
+          </Button>
+          {record.trangThai === 'ChoDuyet' && canDuyet ? (
+            <Button size="small" type="primary" onClick={() => void openDetail(record)}>
+              Duyệt ngay
+            </Button>
+          ) : null}
+          {record.trangThai === 'DaDuyet' && !record.maDoanhNghiep && canQuanLy ? (
+            <Button size="small" type="primary" onClick={() => void openDetail(record)}>
+              Tạo DN
+            </Button>
+          ) : null}
+          {record.trangThai === 'DaDuyet' && record.maDoanhNghiep && canQuanLy ? (
+            <Button size="small" type="primary" onClick={() => void openDetail(record)}>
+              Cấp tài khoản
+            </Button>
+          ) : null}
+        </Space>
       ),
     },
   ]

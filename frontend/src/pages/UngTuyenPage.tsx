@@ -6,7 +6,7 @@ import {
   Card,
   Col,
   DatePicker,
-  Divider,
+  Drawer,
   Form,
   Input,
   Modal,
@@ -16,6 +16,7 @@ import {
   Space,
   Spin,
   Switch,
+  Tabs,
   Tag,
   Typography,
 } from 'antd'
@@ -495,12 +496,11 @@ export function UngTuyenPage() {
         )}
       </Card>
 
-      <Modal
-        open={Boolean(detail)}
+      <Drawer
         title="Chi tiết hồ sơ ứng tuyển"
-        width="min(720px, calc(100vw - 32px))"
-        styles={{ body: { maxHeight: '65vh', overflowY: 'auto' } }}
-        onCancel={() => setDetail(null)}
+        open={Boolean(detail)}
+        width="min(880px, 100vw)"
+        onClose={() => setDetail(null)}
         footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}
       >
         {detail ? (
@@ -515,7 +515,13 @@ export function UngTuyenPage() {
             </div>
             <div>Ngày nộp: {formatDateTime(detail.ngayNop)}</div>
 
-            <Divider style={{ margin: '4px 0' }}>Hồ sơ (CV)</Divider>
+            <Tabs
+              items={[
+                {
+                  key: 'cv',
+                  label: 'Hồ sơ CV',
+                  children: (
+                    <>
             <div>
               <b>{detail.tieuDeHoSo ?? 'Chưa gắn hồ sơ'}</b>
               {detail.viTriMongMuon ? <Text type="secondary"> · {detail.viTriMongMuon}</Text> : null}
@@ -611,7 +617,14 @@ export function UngTuyenPage() {
               <Text type="secondary">Hồ sơ ứng tuyển này chưa có nội dung CV.</Text>
             )}
 
-            <Divider style={{ margin: '4px 0' }}>Xử lý ứng tuyển</Divider>
+                    </>
+                  ),
+                },
+                {
+                  key: 'xuly',
+                  label: 'Xử lý ứng tuyển',
+                  children: (
+                    <Space direction="vertical" size={4} style={{ width: '100%' }}>
             <div>
               Mentor phụ trách: {detail.tenMentor ?? '—'}
               {detail.ngayGanMentor ? ` · gán ${formatDateTime(detail.ngayGanMentor)}` : ''}
@@ -620,9 +633,15 @@ export function UngTuyenPage() {
             <div>Kết quả phỏng vấn: {detail.ketQuaPhongVan || '—'}</div>
             <div>Lý do từ chối: {detail.lyDoTuChoi || '—'}</div>
             <div>Ngày quyết định: {formatDateTime(detail.ngayQuyetDinh)}</div>
+                    </Space>
+                  ),
+                },
+              ]}
+            />
+
           </Space>
         ) : null}
-      </Modal>
+      </Drawer>
 
       <Modal
         open={Boolean(pvTarget)}

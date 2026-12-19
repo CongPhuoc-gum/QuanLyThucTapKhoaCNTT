@@ -20,7 +20,7 @@ import { formatDateTime } from '../lib/format'
 import { useAsync } from '../lib/hooks'
 import { http } from '../lib/http'
 import type { PagedResult } from '../types/api'
-import type { DiemTongKet, DotOjt, HoiDong, PhieuDanhGia, PhienOjt } from '../types/models'
+import type { BoRubric, DiemTongKet, DotOjt, HoiDong, PhieuDanhGia, PhienOjt } from '../types/models'
 
 /**
  * Trung tâm chấm điểm theo phiên: chọn một phiên thực tập để xem đủ các đầu điểm
@@ -45,7 +45,7 @@ export function TrungTamChamPage() {
 
   const chiTiet = useAsync(async () => {
     if (!maDot || !phien) return null
-    const [dnTrang, gvTrang, tongTrang, hoiDongs] = await Promise.all([
+    const [dnTrang, gvTrang, tongTrang, hoiDongs, rubricTrang] = await Promise.all([
       http
         .get<PagedResult<PhieuDanhGia>>('/danh-gia-thuc-tap', { page: 1, pageSize: 200, maDot })
         .catch(() => null),
@@ -56,7 +56,13 @@ export function TrungTamChamPage() {
         .get<PagedResult<DiemTongKet>>('/diem-tong-ket', { page: 1, pageSize: 200, maDot })
         .catch(() => null),
       http.get<HoiDong[]>('/hoi-dong', { maDot }).catch(() => [] as HoiDong[]),
+      http
+        .get<PagedResult<BoRubric>>('/rubric', { page: 1, pageSize: 100, maDot })
+        .catch(() => null),
     ])
+    const cacRubric = rubricTrang?.items ?? []
+    const rubricDn = cacRubric.find((r) => r.loai === 'DN' && r.trangThai === 'DangHoatDong') ?? cacRubric.find((r) => r.loai === 'DN') ?? null
+    const rubricGv = cacRubric.find((r) => r.loai === 'GV' && r.trangThai === 'DangHoatDong') ?? cacRubric.find((r) => r.loai === 'GV') ?? null
     const phieuDn = (dnTrang?.items ?? []).find((p) => p.maPhien === phien.maPhien) ?? null
     const phieuGv = (gvTrang?.items ?? []).find((p) => p.maPhien === phien.maPhien) ?? null
     const diemTong = (tongTrang?.items ?? []).find((d) => d.maPhien === phien.maPhien) ?? null
@@ -64,7 +70,7 @@ export function TrungTamChamPage() {
       h.danhSachSinhVien.some((sv) => sv.maSinhVien === phien.maSinhVien),
     ) ?? null
     const svTrongHoiDong = hoiDong?.danhSachSinhVien.find((sv) => sv.maSinhVien === phien.maSinhVien) ?? null
-    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong }
+    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong, rubricDn, rubricGv }
   }, [maDot, maPhien])
 
   const soDauDiemDaCo = [
@@ -158,6 +164,32 @@ export function TrungTamChamPage() {
                 format={() => `${soDauDiemDaCo}/4 đầu điểm đã có`}
               />
             </div>
+            {chiTiet.data ? (
+              <div style={{ marginTop: 8 }}>
+                <Space wrap size={8}>
+                  <span className="ojt-muted">Rubric của đợt:</span>
+                  {chiTiet.data.rubricDn ? (
+                    <Tag color="blue">
+                      DN: {chiTiet.data.rubricDn.tenBo} ({chiTiet.data.rubricDn.soTieuChi} tiêu chí, tổng{' '}
+                      {chiTiet.data.rubricDn.tongTrongSo}%)
+                    </Tag>
+                  ) : (
+                    <Tag>DN: chưa có rubric</Tag>
+                  )}
+                  {chiTiet.data.rubricGv ? (
+                    <Tag color="geekblue">
+                      GV: {chiTiet.data.rubricGv.tenBo} ({chiTiet.data.rubricGv.soTieuChi} tiêu chí, tổng{' '}
+                      {chiTiet.data.rubricGv.tongTrongSo}%)
+                    </Tag>
+                  ) : (
+                    <Tag>GV: chưa có rubric</Tag>
+                  )}
+                  <Button type="link" size="small" style={{ paddingLeft: 0 }} onClick={() => navigate('/rubric')}>
+                    Quản lý rubric
+                  </Button>
+                </Space>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Card>
