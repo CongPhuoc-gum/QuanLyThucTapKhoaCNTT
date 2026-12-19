@@ -12,6 +12,9 @@ public class BaiNopQuery
     public string? TrangThaiNop { get; set; }
     public string? TrangThaiDuyet { get; set; }
     public bool? LaPhienBanHienTai { get; set; }
+
+    /// <summary>true = chỉ bài chưa chấm (diem null); false = chỉ bài đã chấm.</summary>
+    public bool? ChuaCham { get; set; }
 }
 
 /// <summary>Sinh viên nộp bài theo lịch; mỗi lần nộp là một phiên bản (P3.5).</summary>

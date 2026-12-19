@@ -76,9 +76,10 @@ export function CanXuLyPage() {
       page: 1,
       pageSize: 100,
       laPhienBanHienTai: true,
+      chuaCham: true,
     })
     setTongBaiNop(trang.totalItems)
-    return trang.items.filter((b) => b.diem === null || b.diem === undefined)
+    return trang.items
   }, [laMentor, laGiangVien])
 
   const dons = useAsync(async () => {

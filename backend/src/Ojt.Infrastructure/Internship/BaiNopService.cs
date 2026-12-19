@@ -55,6 +55,9 @@ public class BaiNopService : IBaiNopService
         if (query.LaPhienBanHienTai.HasValue)
             q = q.Where(b => b.LaPhienBanHienTai == query.LaPhienBanHienTai.Value);
 
+        if (query.ChuaCham.HasValue)
+            q = query.ChuaCham.Value ? q.Where(b => b.Diem == null) : q.Where(b => b.Diem != null);
+
         var total = await q.CountAsync(cancellationToken);
 
         var items = await q

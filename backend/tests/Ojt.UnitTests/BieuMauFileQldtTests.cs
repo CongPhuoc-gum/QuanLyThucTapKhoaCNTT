@@ -545,6 +545,57 @@ public class BieuMauFileQldtTests
         Assert.Equal(3, cacDong[0].SoTinChi);
         Assert.Equal("KD5505327", cacDong[1].MaQldtRaw);
     }
+    [Fact]
+    public async Task BaiNop_DanhSachChuaCham_LocPhiaServerVaDemDungTong()
+    {
+        var db = TestSupport.TaoDb();
+        var svUser = await TestSupport.ThemNguoiDungAsync(db, "sv-chua-cham@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var sinhVien2 = new SinhVien { MaNguoiDung = svUser.Id, MaSoSinhVien = "SV002" };
+        db.SinhViens.Add(sinhVien2);
+        var phien = new PhienOjt
+        {
+            MaDot = "dot-1",
+            MaSinhVien = sinhVien2.Id,
+            MaDoanhNghiep = "dn-1",
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        };
+        db.PhienOjts.Add(phien);
+        var lichCham = new LichBaoCao
+        {
+            MaDot = "dot-1",
+            Loai = LoaiLichBaoCao.BaoCao,
+            TieuDe = "Nộp báo cáo",
+            HanNop = DateTime.UtcNow.AddDays(7)
+        };
+        db.LichBaoCaos.Add(lichCham);
+        await db.SaveChangesAsync();
+
+        void ThemBai(int phienBan, decimal? diem)
+        {
+            db.BaiNops.Add(new BaiNop
+            {
+                MaPhien = phien.Id,
+                MaLich = lichCham.Id,
+                PhienBan = phienBan,
+                LaPhienBanHienTai = true,
+                TenGocFile = "a.pdf",
+                NgayNop = DateTime.UtcNow,
+                TrangThaiNop = TrangThaiNopBai.DungHan,
+                TrangThaiDuyet = TrangThaiDuyetBaiNop.DaDuyet,
+                Diem = diem
+            });
+        }
+        ThemBai(1, null);
+        ThemBai(2, 8m);
+        await db.SaveChangesAsync();
+
+        var svc = new BaiNopService(db, new FakeCurrentUser { MaNguoiDung = svUser.Id, VaiTro = VaiTro.SinhVien }, new FakeAuditLogger());
+        var chuaCham = await svc.DanhSachAsync(new BaiNopQuery { ChuaCham = true, LaPhienBanHienTai = true });
+        Assert.Equal(1, chuaCham.TotalItems);
+        Assert.Single(chuaCham.Items);
+        var daCham = await svc.DanhSachAsync(new BaiNopQuery { ChuaCham = false, LaPhienBanHienTai = true });
+        Assert.Equal(1, daCham.TotalItems);
+    }
 }
 
 internal sealed class FakeObjectStorage : Ojt.Application.Storage.IFileStorage
@@ -559,6 +610,7 @@ internal sealed class FakeObjectStorage : Ojt.Application.Storage.IFileStorage
     }
     public Task<byte[]?> DocAsync(string? objectKey, CancellationToken cancellationToken = default)
         => Task.FromResult(objectKey is not null && LuuTru.TryGetValue(objectKey, out var data) ? data : null);
+
 }
 
 internal static class BieuMauTestExt
