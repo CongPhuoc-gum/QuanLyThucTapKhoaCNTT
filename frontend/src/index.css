@@ -1698,4 +1698,44 @@ button:focus-visible,
   .ojt-login-form-side {
     padding: 28px 16px;
   }
+
+  /* Điện thoại: Steps (wizard tạo đợt/hội đồng, checklist phân công) không ép chữ thành cột hẹp */
+  .ant-steps-item-title {
+    font-size: 12px;
+    line-height: 18px;
+    word-break: break-word;
+  }
+
+  .ant-steps-item-description {
+    font-size: 11px;
+    line-height: 16px;
+    word-break: break-word;
+  }
+
+  /* Điện thoại: bảng dữ liệu gọn hơn để thấy được nhiều cột hơn trước khi phải cuộn ngang */
+  .ant-table-wrapper .ant-table-cell {
+    padding: 8px 10px;
+    font-size: 13px;
+  }
+
+  .ant-table-wrapper .ant-table-thead > tr > th {
+    font-size: 12px;
+  }
+
+  /* Điện thoại: panel chọn khoảng ngày không vượt bề ngang màn hình */
+  .ant-picker-dropdown {
+    max-width: calc(100vw - 12px);
+  }
+
+  .ant-picker-panels {
+    flex-wrap: wrap;
+    max-width: calc(100vw - 12px);
+    overflow-x: auto;
+  }
+
+  /* Điện thoại: tiêu đề chỉ số không bị cắt chữ */
+  .ant-statistic-title {
+    font-size: 12px;
+    word-break: break-word;
+  }
 }
