@@ -222,13 +222,19 @@ public class NhacHanNopService : INhacHanNopService
         if (cacPhien.Count == 0) return;
 
         var demTheoNguoiDung = new Dictionary<string, (int NhatKy, int BaiNop)>();
-        var demChoNhom = async (IEnumerable<string> maPhienNhom, string? maNguoiDung) =>
+        // GV chỉ đếm nhật ký đủ điều kiện duyệt thay (>=7 ngày mentor chưa duyệt) — việc GV xử lý được ngay;
+        // mentor đếm mọi nhật ký chờ duyệt của phiên mình phụ trách.
+        var demChoNhom = async (IEnumerable<string> maPhienNhom, string? maNguoiDung, bool chiQuaHanDuyetThay) =>
         {
             if (string.IsNullOrWhiteSpace(maNguoiDung)) return;
             var dsMaPhien = maPhienNhom.Distinct().ToList();
             if (dsMaPhien.Count == 0) return;
+            var mocDuyetThay = now.AddDays(-7);
             var soNhatKy = await _db.NhatKyTuans.AsNoTracking()
-                .CountAsync(n => dsMaPhien.Contains(n.MaPhien) && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.ChoDuyet, cancellationToken);
+                .CountAsync(n => dsMaPhien.Contains(n.MaPhien) && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.ChoDuyet
+                                 && (!chiQuaHanDuyetThay
+                                     || (n.NgayNop != null && n.NgayNop.Value <= mocDuyetThay)
+                                     || (n.NgayNop == null && n.NgayTao <= mocDuyetThay)), cancellationToken);
             var soBaiNop = await _db.BaiNops.AsNoTracking()
                 .CountAsync(b => dsMaPhien.Contains(b.MaPhien) && b.LaPhienBanHienTai && b.Diem == null, cancellationToken);
             if (soNhatKy + soBaiNop == 0) return;
@@ -241,13 +247,13 @@ public class NhacHanNopService : INhacHanNopService
         {
             var maNguoiDung = await _db.GiangViens.AsNoTracking()
                 .Where(g => g.Id == nhom.Key).Select(g => g.MaNguoiDung).FirstOrDefaultAsync(cancellationToken);
-            await demChoNhom(nhom.Select(p => p.Id), maNguoiDung);
+            await demChoNhom(nhom.Select(p => p.Id), maNguoiDung, true);
         }
         foreach (var nhom in cacPhien.Where(p => !string.IsNullOrWhiteSpace(p.MaNhanVien)).GroupBy(p => p.MaNhanVien!))
         {
             var maNguoiDung = await _db.NhanVienDns.AsNoTracking()
                 .Where(n => n.Id == nhom.Key).Select(n => n.MaNguoiDung).FirstOrDefaultAsync(cancellationToken);
-            await demChoNhom(nhom.Select(p => p.Id), maNguoiDung);
+            await demChoNhom(nhom.Select(p => p.Id), maNguoiDung, false);
         }
 
         var urlHomNay = $"/can-xu-ly?digest={NgayVietNam(now)}";

@@ -225,10 +225,12 @@ export function PhienOjtPage() {
                   placeholder="Gán mentor ngay…"
                   style={{ width: 200 }}
                   loading={nhanViens.loading}
-                  options={(nhanViens.data ?? []).map((item) => ({
-                    value: item.hoSo?.maNhanVien ?? '',
-                    label: `${item.hoTen} — ${item.hoSo?.tenDoanhNghiep ?? item.email}`,
-                  }))}
+                  options={(nhanViens.data ?? [])
+                    .filter((item) => item.hoSo?.maDoanhNghiep === record.maDoanhNghiep)
+                    .map((item) => ({
+                      value: item.hoSo?.maNhanVien ?? '',
+                      label: `${item.hoTen} — ${item.hoSo?.tenDoanhNghiep ?? item.email}`,
+                    }))}
                   onChange={(v) => void ganNhanh(record, 'maNhanVien', v)}
                 />
               ) : null}

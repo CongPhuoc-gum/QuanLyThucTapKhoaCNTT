@@ -15,6 +15,7 @@ import {
   Select,
   Space,
   Statistic,
+  Switch,
   Tag,
   Tooltip,
 } from 'antd'
@@ -47,6 +48,7 @@ export function DiemTongKetPage() {
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [xepLoai, setXepLoai] = useState<string | undefined>(undefined)
+  const [anNhomW, setAnNhomW] = useState(true)
   const [trangThaiKhoa, setTrangThaiKhoa] = useState<string | undefined>(undefined)
   const [saving, setSaving] = useState(false)
 
@@ -394,6 +396,12 @@ export function DiemTongKetPage() {
           <Col>
             <Tag color="blue">Tổng: {list.total}</Tag>
           </Col>
+          <Col>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <Switch size="small" checked={anNhomW} onChange={setAnNhomW} />
+              Ẩn SV rút/ngừng (W)
+            </label>
+          </Col>
         </Row>
 
         {thongKe.data ? (
@@ -428,7 +436,12 @@ export function DiemTongKetPage() {
           </div>
         ) : null}
 
-        <DataTable list={list} columns={columns} rowKey="maDiem" emptyText="Chưa có bảng điểm" />
+        <DataTable
+          list={anNhomW && xepLoai !== 'W' ? { ...list, items: list.items.filter((d) => d.xepLoai !== 'W') } : list}
+          columns={columns}
+          rowKey="maDiem"
+          emptyText="Chưa có bảng điểm"
+        />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width="min(720px, calc(100vw - 32px))" onClose={() => setDetail(null)}>

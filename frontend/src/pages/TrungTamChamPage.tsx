@@ -13,6 +13,7 @@ import {
 } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_DANH_GIA } from '../constants/labels'
@@ -28,6 +29,8 @@ import type { BoRubric, DiemTongKet, DotOjt, HoiDong, PhieuDanhGia, PhienOjt } f
  */
 export function TrungTamChamPage() {
   const navigate = useNavigate()
+  const { hasRole } = useAuth()
+  const laDoanhNghiep = hasRole('NhanVienDN') && !hasRole('GiangVien', 'GiaoVu', 'TrungBoMon', 'TrungKhoa', 'LanhDaoKhoa')
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [maPhien, setMaPhien] = useState<string | undefined>(undefined)
 
@@ -55,9 +58,9 @@ export function TrungTamChamPage() {
       http
         .get<PagedResult<DiemTongKet>>('/diem-tong-ket', { page: 1, pageSize: 200, maDot })
         .catch(() => null),
-      http.get<HoiDong[]>('/hoi-dong', { maDot }).catch(() => [] as HoiDong[]),
+      laDoanhNghiep ? Promise.resolve([] as HoiDong[]) : http.get<HoiDong[]>('/hoi-dong', { maDot }).catch(() => [] as HoiDong[]),
       http
-        .get<PagedResult<BoRubric>>('/rubric', { page: 1, pageSize: 100, maDot })
+        .get<PagedResult<BoRubric>>('/rubrics', { page: 1, pageSize: 100, maDot })
         .catch(() => null),
     ])
     const cacRubric = rubricTrang?.items ?? []
@@ -70,7 +73,7 @@ export function TrungTamChamPage() {
       h.danhSachSinhVien.some((sv) => sv.maSinhVien === phien.maSinhVien),
     ) ?? null
     const svTrongHoiDong = hoiDong?.danhSachSinhVien.find((sv) => sv.maSinhVien === phien.maSinhVien) ?? null
-    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong, rubricDn, rubricGv }
+    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong, rubricDn, rubricGv, tongVuotMoc: [dnTrang, gvTrang, tongTrang].some((t) => (t?.totalItems ?? 0) > 200) }
   }, [maDot, maPhien])
 
   const soDauDiemDaCo = [
@@ -164,6 +167,14 @@ export function TrungTamChamPage() {
                 format={() => `${soDauDiemDaCo}/4 đầu điểm đã có`}
               />
             </div>
+            {chiTiet.data?.tongVuotMoc ? (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginTop: 8 }}
+                message="Đợt có hơn 200 bản ghi — tìm phiên theo danh sách tải về có thể thiếu phiếu nằm ngoài 200 bản ghi đầu; mở trang chấm tương ứng để xem đầy đủ."
+              />
+            ) : null}
             {chiTiet.data ? (
               <div style={{ marginTop: 8 }}>
                 <Space wrap size={8}>
@@ -264,6 +275,10 @@ export function TrungTamChamPage() {
                     {chiTiet.data.svTrongHoiDong?.diemTrungBinh100 ?? 'Chưa đủ thành viên nhập điểm'}
                   </Descriptions.Item>
                 </Descriptions>
+              ) : laDoanhNghiep ? (
+                <span className="ojt-muted">
+                  Hội đồng là đầu điểm nội bộ của trường; doanh nghiệp chỉ cần xem điểm quá trình do mentor chấm.
+                </span>
               ) : (
                 <span className="ojt-muted">Sinh viên chưa được phân vào hội đồng chấm điểm của đợt.</span>
               ),

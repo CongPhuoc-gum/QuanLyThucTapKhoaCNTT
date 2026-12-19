@@ -139,6 +139,7 @@ export function DotOjtPage() {
   const [ketQuaQldt, setKetQuaQldt] = useState<ImportQldtKetQua | null>(null)
   const [previewQldt, setPreviewQldt] = useState<DongBoQldtPreview | null>(null)
   const [dangDongBoQldt, setDangDongBoQldt] = useState(false)
+  const [loaiMonTaoMoi, setLoaiMonTaoMoi] = useState<string>('HocKyDoanhNghiep')
 
   // Lấy lại bản ghi mới nhất từ danh sách để số lượng đăng ký cập nhật sau khi import.
   const dangKyDot = dangKyTarget
@@ -370,13 +371,14 @@ export function DotOjtPage() {
   const apDungDongBoQldt = async () => {
     if (!previewQldt) return
     const cacDongGui = previewQldt.danhSach
-      .filter((d) => d.seThayDoi)
+      .filter((d) => d.seThayDoi || d.taoMoi)
       .map((d, i) => ({
         dong: i + 1,
-        maQldt: d.maQldt,
+        maQldt: d.taoMoi ? d.maQldtQLDT : d.maQldt,
         tenHocPhan: d.tenHocPhanQLDT,
         soTinChi: d.soTinChiQLDT,
         ngayHieuLuc: d.ngayHieuLucQLDT,
+        loaiMon: d.taoMoi ? loaiMonTaoMoi : undefined,
       }))
     if (cacDongGui.length === 0) {
       message.info('Không có dòng nào thay đổi so với danh mục hiện tại.')
@@ -422,9 +424,20 @@ export function DotOjtPage() {
     },
     {
       title: 'Thay đổi',
-      dataIndex: 'seThayDoi',
-      width: 110,
-      render: (v: boolean) => (v ? <Tag color="orange">Sẽ cập nhật</Tag> : <Tag>Không đổi</Tag>),
+      key: 'thayDoi',
+      width: 250,
+      render: (_, r) =>
+        r.taoMoi ? (
+          <Tag color="orange">Tạo mới</Tag>
+        ) : r.cacThayDoi.length > 0 ? (
+          <div>
+            {r.cacThayDoi.map((m) => (
+              <div key={m}>{m}</div>
+            ))}
+          </div>
+        ) : (
+          <Tag>Không đổi</Tag>
+        ),
     },
   ]
 
@@ -1064,15 +1077,27 @@ export function DotOjtPage() {
               scroll={{ x: 'max-content', y: 240 }}
               locale={{ emptyText: 'Không có dòng QLDT nào khớp với danh mục hiện tại' }}
             />
-            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end' }}>
+            <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {previewQldt.soDongTaoMoi > 0 ? (
+                <Select
+                  size="small"
+                  value={loaiMonTaoMoi}
+                  onChange={setLoaiMonTaoMoi}
+                  options={[
+                    { value: 'HocKyDoanhNghiep', label: 'Học phần tạo mới thuộc: Học kỳ doanh nghiệp' },
+                    { value: 'ThucTapTotNghiep', label: 'Học phần tạo mới thuộc: Thực tập tốt nghiệp' },
+                  ]}
+                  style={{ width: 320 }}
+                />
+              ) : null}
               <Button
                 type="primary"
                 size="small"
                 loading={dangDongBoQldt}
-                disabled={!previewQldt.danhSach.some((d) => d.seThayDoi)}
+                disabled={!previewQldt.danhSach.some((d) => d.seThayDoi || d.taoMoi)}
                 onClick={() => void apDungDongBoQldt()}
               >
-                Áp dụng {previewQldt.danhSach.filter((d) => d.seThayDoi).length} dòng thay đổi
+                Áp dụng {previewQldt.danhSach.filter((d) => d.seThayDoi || d.taoMoi).length} dòng thay đổi
               </Button>
             </div>
           </>

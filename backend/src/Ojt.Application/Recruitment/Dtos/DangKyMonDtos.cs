@@ -184,6 +184,12 @@ public class DongXemTruocQldt
 
     /// <summary>QLDT khác dữ liệu hiện tại ở ngày hiệu lực/số tín chỉ/tên.</summary>
     public bool SeThayDoi { get; set; }
+
+    /// <summary>Học phần chưa có trong danh mục — áp dụng sẽ tạo mới (cần chọn loại môn).</summary>
+    public bool TaoMoi { get; set; }
+
+    /// <summary>Chi tiết từng trường sẽ thay đổi (tên/ngày hiệu lực/số tín chỉ: cũ → mới).</summary>
+    public List<string> CacThayDoi { get; set; } = new();
 }
 
 /// <summary>Kết quả xem trước đồng bộ QLDT (chưa ghi gì — áp dụng bằng endpoint ap-dung).</summary>
@@ -191,6 +197,7 @@ public class DongBoQldtPreviewResponse
 {
     public int TongDongQLDT { get; set; }
     public int SoDongKhopDanhMuc { get; set; }
+    public int SoDongTaoMoi { get; set; }
     public List<DongXemTruocQldt> DanhSach { get; set; } = new();
 }
 

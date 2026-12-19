@@ -284,6 +284,23 @@ public class BieuMauFileQldtTests
     }
 
     [Fact]
+    public void TinhCacThayDoiQldt_LietKeDungTungTruong()
+    {
+        var khongThay = DangKyMonService.TinhCacThayDoi(
+            "Học kỳ doanh nghiệp CNTT", new DateOnly(2027, 1, 4), 3,
+            "Học kỳ doanh nghiệp CNTT", new DateOnly(2027, 1, 4), 3);
+        Assert.Empty(khongThay);
+
+        var thay = DangKyMonService.TinhCacThayDoi(
+            "Học kỳ doanh nghiệp", null, null,
+            "Học kỳ doanh nghiệp CNTT", new DateOnly(2027, 1, 4), 3);
+        Assert.Equal(3, thay.Count);
+        Assert.Contains(thay, m => m.StartsWith("Tên học phần:"));
+        Assert.Contains(thay, m => m.StartsWith("Ngày hiệu lực:"));
+        Assert.Contains(thay, m => m.StartsWith("Số tín chỉ:"));
+    }
+
+    [Fact]
     public async Task BaiNop_UploadVaTaiFile_DungDataScope()
     {
         var db = TestSupport.TaoDb();

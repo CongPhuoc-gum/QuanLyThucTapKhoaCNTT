@@ -679,6 +679,21 @@ public class DangKyMonService : IDangKyMonService
         return ketQua;
     }
 
+    /// <summary>So sánh từng trường giữa QLDT và danh mục hiện tại để hiện chi tiết thay đổi khi xem trước.</summary>
+    public static List<string> TinhCacThayDoi(
+        string? tenHienTai, DateOnly? ngayHienTai, short? tcHienTai,
+        string? tenQldt, DateOnly? ngayQldt, int? tcQldt)
+    {
+        var ketQua = new List<string>();
+        if (!string.IsNullOrWhiteSpace(tenQldt) && tenQldt.Trim() != (tenHienTai ?? string.Empty).Trim())
+            ketQua.Add($"Tên học phần: {tenHienTai ?? "—"} → {tenQldt.Trim()}");
+        if (ngayQldt.HasValue && ngayQldt.Value != ngayHienTai)
+            ketQua.Add($"Ngày hiệu lực: {(ngayHienTai?.ToString("dd/MM/yyyy") ?? "chưa có")} → {ngayQldt.Value:dd/MM/yyyy}");
+        if (tcQldt.HasValue && tcQldt.Value != tcHienTai)
+            ketQua.Add($"Số tín chỉ: {(tcHienTai?.ToString() ?? "chưa có")} → {tcQldt.Value}");
+        return ketQua;
+    }
+
     public async Task<DongBoQldtPreviewResponse> XemTruocDongBoQldtAsync(CancellationToken cancellationToken = default)
     {
         KiemTraQuyenImportQldt();
@@ -713,12 +728,28 @@ public class DangKyMonService : IDangKyMonService
         foreach (var dong in cacDong)
         {
             var so = Regex.Replace(dong.MaQldtRaw, "[^0-9]", string.Empty);
-            if (so.Length == 0 || !theoMaSo.TryGetValue(so, out var hienTai)) continue;
+            if (so.Length == 0) continue;
 
-            var seThayDoi =
-                (dong.NgayHieuLuc.HasValue && dong.NgayHieuLuc.Value != hienTai.Ngay)
-                || (dong.SoTinChi.HasValue && dong.SoTinChi.Value != hienTai.Tc)
-                || (!string.IsNullOrWhiteSpace(dong.TenHocPhan) && dong.TenHocPhan.Trim() != hienTai.Ten);
+            if (!theoMaSo.TryGetValue(so, out var hienTai))
+            {
+                // Chưa có trong danh mục: đưa vào diện xem trước để tạo mới khi áp dụng (cần chọn loại môn).
+                if (string.IsNullOrWhiteSpace(dong.TenHocPhan)) continue;
+                preview.DanhSach.Add(new DongXemTruocQldt
+                {
+                    MaQldt = dong.MaQldtRaw.Trim(),
+                    MaQldtQLDT = dong.MaQldtRaw,
+                    TenHocPhanQLDT = dong.TenHocPhan,
+                    SoTinChiQLDT = dong.SoTinChi,
+                    NgayHieuLucQLDT = dong.NgayHieuLuc,
+                    TaoMoi = true,
+                    SeThayDoi = false,
+                    CacThayDoi = { "Tạo học phần mới (chưa có trong danh mục)" }
+                });
+                preview.SoDongTaoMoi++;
+                continue;
+            }
+
+            var cacThayDoi = TinhCacThayDoi(hienTai.Ten, hienTai.Ngay, hienTai.Tc, dong.TenHocPhan, dong.NgayHieuLuc, dong.SoTinChi);
             preview.DanhSach.Add(new DongXemTruocQldt
             {
                 MaQldt = hienTai.MaQldt,
@@ -729,10 +760,11 @@ public class DangKyMonService : IDangKyMonService
                 TenHocPhanHienTai = hienTai.Ten,
                 NgayHieuLucHienTai = hienTai.Ngay,
                 SoTinChiHienTai = hienTai.Tc,
-                SeThayDoi = seThayDoi
+                SeThayDoi = cacThayDoi.Count > 0,
+                CacThayDoi = cacThayDoi
             });
         }
-        preview.SoDongKhopDanhMuc = preview.DanhSach.Count;
+        preview.SoDongKhopDanhMuc = preview.DanhSach.Count(d => !d.TaoMoi);
         return preview;
     }
 

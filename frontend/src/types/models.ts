@@ -166,11 +166,14 @@ export interface DongXemTruocQldt {
   ngayHieuLucHienTai: string | null
   soTinChiHienTai: number | null
   seThayDoi: boolean
+  taoMoi: boolean
+  cacThayDoi: string[]
 }
 
 export interface DongBoQldtPreview {
   tongDongQLDT: number
   soDongKhopDanhMuc: number
+  soDongTaoMoi: number
   danhSach: DongXemTruocQldt[]
 }
 

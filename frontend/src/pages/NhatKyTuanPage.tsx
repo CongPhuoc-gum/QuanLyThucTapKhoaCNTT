@@ -109,6 +109,10 @@ export function NhatKyTuanPage() {
     const tuanLonNhatDaNop = (nhatKysCuaToi.data ?? []).reduce((m, r) => Math.max(m, r.tuan), 0)
     return Math.min(52, Math.max(tuNgayBatDau, tuanLonNhatDaNop))
   })()
+  // Tuần hiện tại tính từ ngày bắt đầu phiên (có thể <= 0 nếu phiên chưa bắt đầu) — để phân biệt tuần sắp tới với tuần đã thiếu.
+  const tuanHienTaiTheoPhien = phienCuaToiNhatKy?.ngayBatDau
+    ? dayjs().diff(dayjs(phienCuaToiNhatKy.ngayBatDau), 'week') + 1
+    : 1
 
   const moNopTuan = (tuan: number) => {
     if (!phienCuaToiNhatKy) return
@@ -363,7 +367,7 @@ export function NhatKyTuanPage() {
                     onClick={() => (banGhi ? openEdit(banGhi) : moNopTuan(tuan))}
                   >
                     Tuần {tuan}
-                    {!banGhi ? ' · chưa nộp' : ''}
+                    {!banGhi ? (tuan > tuanHienTaiTheoPhien ? ' · sắp tới' : ' · chưa nộp') : ''}
                   </Tag>
                 )
               })}

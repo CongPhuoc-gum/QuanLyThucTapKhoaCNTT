@@ -153,14 +153,14 @@ export function UngTuyenPage() {
   // Chế độ pipeline (chỉ HR/CaHai và giáo vụ quản lý): kéo theo cột trạng thái thay vì bảng dài.
   const [cheDoXem, setCheDoXem] = useState<'bang' | 'pipeline'>('bang')
   const pipeline = useAsync(async () => {
-    if (cheDoXem !== 'pipeline' || !laHr) return [] as HoSoUngTuyen[]
+    if (cheDoXem !== 'pipeline' || !laHr) return { items: [] as HoSoUngTuyen[], totalItems: 0, page: 1, pageSize: 200, totalPages: 0 }
     const trang = await http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', {
       page: 1,
       pageSize: 200,
       maBai,
       tuKhoa: tuKhoa || undefined,
     })
-    return trang.items
+    return trang
   }, [cheDoXem, laHr, maBai, tuKhoa])
 
   const loadMentors = async () => {
@@ -413,10 +413,18 @@ export function UngTuyenPage() {
           ) : null}
         </Row>
 
+        {cheDoXem === 'pipeline' && laHr && pipeline.data && pipeline.data.totalItems > 200 ? (
+          <Alert
+            type="warning"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={`Tổng ${pipeline.data.totalItems} hồ sơ — pipeline chỉ hiển thị 200 hồ sơ gần nhất; dùng bộ lọc để thu hẹp hoặc chuyển sang chế độ Bảng.`}
+          />
+        ) : null}
         {cheDoXem === 'pipeline' && laHr ? (
           <div style={{ display: 'flex', gap: 12, overflowX: 'auto', paddingBottom: 8 }}>
             {(['ChoDuyet', 'MoiPV', 'TiepNhan', 'TuChoi'] as const).map((tt) => {
-              const cacHoSo = (pipeline.data ?? []).filter((h) => h.trangThai === tt)
+              const cacHoSo = (pipeline.data?.items ?? []).filter((h) => h.trangThai === tt)
               return (
                 <div key={tt} style={{ minWidth: 262, flex: 1 }}>
                   <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>

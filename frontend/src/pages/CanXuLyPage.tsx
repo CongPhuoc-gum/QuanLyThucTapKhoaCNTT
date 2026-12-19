@@ -54,6 +54,11 @@ export function CanXuLyPage() {
   const laGiaoVu = hasRole(...R_QUAN_LY)
   const laCanBo = hasRole(R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa)
 
+  const [tongNhatKy, setTongNhatKy] = useState<number | undefined>(undefined)
+  const [tongBaiNop, setTongBaiNop] = useState<number | undefined>(undefined)
+  const [tongDon, setTongDon] = useState<number | undefined>(undefined)
+  const [tongHoSo, setTongHoSo] = useState<number | undefined>(undefined)
+
   const nhatKys = useAsync(async () => {
     if (!laMentor && !laGiangVien) return [] as NhatKyTuan[]
     const trang = await http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', {
@@ -61,6 +66,7 @@ export function CanXuLyPage() {
       pageSize: 100,
       trangThaiDuyet: 'ChoDuyet',
     })
+    setTongNhatKy(trang.totalItems)
     return trang.items
   }, [laMentor, laGiangVien])
 
@@ -71,6 +77,7 @@ export function CanXuLyPage() {
       pageSize: 100,
       laPhienBanHienTai: true,
     })
+    setTongBaiNop(trang.totalItems)
     return trang.items.filter((b) => b.diem === null || b.diem === undefined)
   }, [laMentor, laGiangVien])
 
@@ -81,6 +88,7 @@ export function CanXuLyPage() {
       pageSize: 100,
       trangThai: 'ChoDuyet',
     })
+    setTongDon(trang.totalItems)
     return trang.items
   }, [laGiangVien, laGiaoVu, laCanBo])
 
@@ -91,6 +99,7 @@ export function CanXuLyPage() {
       pageSize: 100,
       trangThai: 'ChoDuyet',
     })
+    setTongHoSo(trang.totalItems)
     return trang.items
   }, [laHr])
 
@@ -151,6 +160,9 @@ export function CanXuLyPage() {
   }
 
   const coQuyenDuyetNhanh = (record: NhatKyTuan) => laMentor || (laGiangVien && duocDuyetThay(record))
+
+  // Duyệt hàng loạt chỉ dành cho Mentor duyệt thường: GV duyệt thay phải đọc từng nhật ký và ghi lý do.
+  const duocDuyetHangLoat = (_record: NhatKyTuan) => laMentor
 
   const cotNhatKy: TableColumnsType<NhatKyTuan> = [
     {
@@ -316,7 +328,20 @@ export function CanXuLyPage() {
   ]
 
   const tongChoXuLy =
-    (nhatKys.data?.length ?? 0) + (baiNops.data?.length ?? 0) + (dons.data?.length ?? 0) + (hoSos.data?.length ?? 0)
+    (tongNhatKy ?? nhatKys.data?.length ?? 0) +
+    (tongBaiNop ?? baiNops.data?.length ?? 0) +
+    (tongDon ?? dons.data?.length ?? 0) +
+    (tongHoSo ?? hoSos.data?.length ?? 0)
+
+  const canhBaoVuotMoc = (tong: number | undefined, daTai: number, ten: string) =>
+    tong !== undefined && tong > daTai ? (
+      <Alert
+        type="warning"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message={`Hàng đợi ${ten} còn ${tong} việc nhưng hệ thống chỉ tải ${daTai} việc gần nhất — xử lý các việc đang hiển thị trước.`}
+      />
+    ) : null
 
   return (
     <div>
@@ -334,28 +359,28 @@ export function CanXuLyPage() {
         {laMentor || laGiangVien ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Nhật ký chờ duyệt" value={nhatKys.data?.length ?? 0} />
+              <Statistic title="Nhật ký chờ duyệt" value={tongNhatKy ?? nhatKys.data?.length ?? 0} />
             </Card>
           </Col>
         ) : null}
         {laMentor || laGiangVien ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Bài nộp chưa chấm" value={baiNops.data?.length ?? 0} />
+              <Statistic title="Bài nộp chưa chấm" value={tongBaiNop ?? baiNops.data?.length ?? 0} />
             </Card>
           </Col>
         ) : null}
         {laGiangVien || laGiaoVu || laCanBo ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Đơn SV chờ duyệt" value={dons.data?.length ?? 0} />
+              <Statistic title="Đơn SV chờ duyệt" value={tongDon ?? dons.data?.length ?? 0} />
             </Card>
           </Col>
         ) : null}
         {laHr ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Hồ sơ ứng tuyển mới" value={hoSos.data?.length ?? 0} />
+              <Statistic title="Hồ sơ ứng tuyển mới" value={tongHoSo ?? hoSos.data?.length ?? 0} />
             </Card>
           </Col>
         ) : null}
@@ -370,18 +395,23 @@ export function CanXuLyPage() {
           title={`Nhật ký tuần chờ duyệt (${nhatKys.data?.length ?? 0})`}
           style={{ marginBottom: 16 }}
           extra={
-            <Button
-              type="primary"
-              icon={<CheckOutlined />}
-              disabled={duocChon.length === 0}
-              loading={dangDuyetHangLoat}
-              onClick={() => void duyetHangLoat()}
-            >
-              Duyệt đã chọn ({duocChon.length})
-            </Button>
+            laMentor ? (
+              <Button
+                type="primary"
+                icon={<CheckOutlined />}
+                disabled={duocChon.length === 0}
+                loading={dangDuyetHangLoat}
+                onClick={() => void duyetHangLoat()}
+              >
+                Duyệt đã chọn ({duocChon.length})
+              </Button>
+            ) : (
+              <span className="ojt-muted">Duyệt thay phải xử lý từng nhật ký kèm lý do.</span>
+            )
           }
         >
           {nhatKys.error ? <Alert type="error" showIcon message={nhatKys.error} /> : null}
+          {canhBaoVuotMoc(tongNhatKy, nhatKys.data?.length ?? 0, 'nhật ký')}
           <Table<NhatKyTuan>
             rowKey="maNhatKy"
             columns={cotNhatKy}
@@ -392,7 +422,7 @@ export function CanXuLyPage() {
             rowSelection={{
               selectedRowKeys: duocChon,
               onChange: setDuocChon,
-              getCheckboxProps: (r) => ({ disabled: !coQuyenDuyetNhanh(r) }),
+              getCheckboxProps: (r) => ({ disabled: !duocDuyetHangLoat(r) }),
             }}
             locale={{ emptyText: 'Không có nhật ký nào đang chờ duyệt' }}
           />
@@ -402,6 +432,7 @@ export function CanXuLyPage() {
       {laMentor || laGiangVien ? (
         <Card title={`Bài nộp chưa chấm điểm (${baiNops.data?.length ?? 0})`} style={{ marginBottom: 16 }}>
           {baiNops.error ? <Alert type="error" showIcon message={baiNops.error} /> : null}
+          {canhBaoVuotMoc(tongBaiNop, baiNops.data?.length ?? 0, 'bài nộp chưa chấm')}
           <Table<BaiNop>
             rowKey="maBaiNop"
             columns={cotBaiNop}
@@ -417,6 +448,7 @@ export function CanXuLyPage() {
       {laGiangVien || laGiaoVu || laCanBo ? (
         <Card title={`Đơn của sinh viên chờ duyệt (${dons.data?.length ?? 0})`} style={{ marginBottom: 16 }}>
           {dons.error ? <Alert type="error" showIcon message={dons.error} /> : null}
+          {canhBaoVuotMoc(tongDon, dons.data?.length ?? 0, 'đơn sinh viên')}
           <Table<DonSv>
             rowKey="maDon"
             columns={cotDon}
@@ -432,6 +464,7 @@ export function CanXuLyPage() {
       {laHr ? (
         <Card title={`Hồ sơ ứng tuyển mới (${hoSos.data?.length ?? 0})`}>
           {hoSos.error ? <Alert type="error" showIcon message={hoSos.error} /> : null}
+          {canhBaoVuotMoc(tongHoSo, hoSos.data?.length ?? 0, 'hồ sơ ứng tuyển')}
           <Table<HoSoUngTuyen>
             rowKey="maHoSo"
             columns={cotHoSo}

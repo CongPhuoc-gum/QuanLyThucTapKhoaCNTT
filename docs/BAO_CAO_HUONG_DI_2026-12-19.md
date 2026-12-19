@@ -80,3 +80,19 @@ hơn tên rút gọn trong hệ thống). Import Excel vẫn giữ làm đườn
 2. Biểu mẫu mục **TTTN/TTCM** + mã CTĐT HKDN khóa 2026 + đề cương trọng số chính thức — chờ Khoa cấp.
 3. Tài khoản lãnh đạo chính thống để demo thuần vai trò (hiện demo qua kiêm nhiệm).
 4. Cập nhật ERD `.mdj` lên 47 bảng khi có công cụ/chuẩn mẫu của Khoa.
+
+## 9. Dot 2 (19/12/2026) — D roi C roi B
+
+- **D15** Duyet hang loat chi danh cho Mentor duyet thuong; GV duyet thay phai tung cai kem ly do (nut hang loat an voi GV, checkbox khoa).
+- **D16** Digest cho GV chi dem nhat ky du dieu kien duyet thay (>=7 ngay mentor chua duyet); mentor dem moi nhat ky cho duyet.
+- **D17** Canh bao vuot moc tai o hang doi viec can xu ly, pipeline tuyen dung va trung tam cham diem (tong that tu API thay vi am tham cat 100-200 dong).
+- **D18** Timeline nhat ky phan biet tuan "sap toi" (chua bat dau phien) voi "chua nop" (da qua ma thieu).
+- **D19** Diem tong ket an mac dinh nhom W (rut/ngung) bang cong tac, bat lai khi can ra soat.
+- **D20+B8** Xem truoc dong bo QLDT liet ke tung truong thay doi (ten/ngay hieu luc/so TC cu -> moi) va dua ca dong chua co trong danh muc vao dien tao moi (chon loai mon HKDN/TTTN khi ap dung).
+- **D21** O gan mentor nhanh o trang Phien chi liet ke mentor cua dung doanh nghiep cua phien.
+- **C11** Them `public/favicon.ico` (icon dung logo) — het 404 favicon.
+- **C12** Trung tam cham diem goi dung endpoint `/rubrics` (truoc day goi `/rubric` nen luon 404 va strip rubric luon trong); tai khoan DN khong con goi `/hoi-dong` (403) va the Hoi dong giai thich dung vai tro DN.
+- **C13** Sua du lieu demo: dot HKy 127 doi `HKII` -> `HK2` qua API.
+- **C14** Tang do dac hieu CSS Steps tren mobile de rule thang AntD (tuy nhien Steps tu chuyen doc nen van doc ro).
+- **B10** Phan bo xep loai A-F da co san tren trang Diem tong ket (tag theo mau tu `phanBoXepLoai`) — khong can lam them.
+- **B con lai chua lam (co chu dich):** MinIO (doi nguong dung luong), Test Console (giu, da tat o production), bang tren mobile giu cuon ngang trong khung (chua lam dang card rieng tung trang).

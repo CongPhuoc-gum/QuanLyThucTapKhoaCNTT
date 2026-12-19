@@ -1700,13 +1700,13 @@ button:focus-visible,
   }
 
   /* Điện thoại: Steps (wizard tạo đợt/hội đồng, checklist phân công) không ép chữ thành cột hẹp */
-  .ant-steps-item-title {
+  .ant-steps .ant-steps-item-title {
     font-size: 12px;
     line-height: 18px;
     word-break: break-word;
   }
 
-  .ant-steps-item-description {
+  .ant-steps .ant-steps-item-description {
     font-size: 11px;
     line-height: 16px;
     word-break: break-word;
