@@ -246,6 +246,7 @@ CREATE TABLE bieu_mau (
     content_type VARCHAR(100),
     kich_thuoc BIGINT,
     du_lieu BYTEA,
+    file_key VARCHAR(500),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     ngay_sua TIMESTAMPTZ,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
@@ -488,6 +489,7 @@ CREATE TABLE bai_nop (
     url_file VARCHAR(255),
     content_type VARCHAR(100),
     du_lieu BYTEA,
+    file_key VARCHAR(500),
     ngay_nop TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     trang_thai_nop VARCHAR(20) NOT NULL DEFAULT 'DungHan' CHECK (trang_thai_nop IN ('DungHan','Muon','Khoa')),
     trang_thai_duyet VARCHAR(20) NOT NULL DEFAULT 'ChoDuyet' CHECK (trang_thai_duyet IN ('ChoDuyet','DaDuyet','KhongDuyet')),

@@ -37,6 +37,7 @@ using Ojt.Application.Scoring;
 using Ojt.Application.Scoring.Dtos;
 using Ojt.Application.Scoring.Validators;
 using Ojt.Application.Security;
+using Ojt.Application.Storage;
 using Ojt.Application.Users;
 using Ojt.Application.Users.Dtos;
 using Ojt.Application.Users.Validators;
@@ -46,6 +47,7 @@ using Ojt.Infrastructure.Auth;
 using Ojt.Infrastructure.Companies;
 using Ojt.Infrastructure.Data;
 using Ojt.Infrastructure.Internship;
+using Ojt.Infrastructure.Storage;
 using Ojt.Infrastructure.Notifications;
 using Ojt.Infrastructure.Public;
 using Ojt.Infrastructure.Recruitment;
@@ -187,6 +189,21 @@ builder.Services.AddScoped<IPhienOjtService, PhienOjtService>();
 builder.Services.AddScoped<INhatKyTuanService, NhatKyTuanService>();
 builder.Services.AddScoped<ILichBaoCaoService, LichBaoCaoService>();
 builder.Services.AddScoped<IBaiNopService, BaiNopService>();
+
+// Lưu trữ file: mặc định bytea trong DB; đặt Storage__Provider=Minio (+Endpoint/AccessKey/SecretKey/Bucket) để chuyển sang MinIO/S3.
+if (string.Equals(builder.Configuration["Storage:Provider"], "Minio", StringComparison.OrdinalIgnoreCase))
+{
+    var minioClient = new Minio.MinioClient()
+        .WithEndpoint(builder.Configuration["Storage:Endpoint"] ?? string.Empty)
+        .WithCredentials(builder.Configuration["Storage:AccessKey"] ?? string.Empty, builder.Configuration["Storage:SecretKey"] ?? string.Empty)
+        .WithSSL(builder.Configuration.GetValue("Storage:UseSSL", true))
+        .Build();
+    builder.Services.AddSingleton<IFileStorage>(new MinioFileStorage(minioClient, builder.Configuration["Storage:Bucket"] ?? "ojt-files"));
+}
+else
+{
+    builder.Services.AddSingleton<IFileStorage, DatabaseFileStorage>();
+}
 builder.Services.AddScoped<IToTrinhDnNgoaiService, ToTrinhDnNgoaiService>();
 builder.Services.AddScoped<IHoSoSinhVienService, HoSoSinhVienService>();
 
@@ -372,16 +389,6 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
 }
 
 app.UseCors("Default");
-
-// Test Console chỉ dành cho dev/nội bộ. Production mặc định tắt để không lộ tài khoản seed.
-var testConsoleEnabled = app.Environment.IsDevelopment()
-                         || app.Configuration.GetValue<bool>("TestConsole:Enabled");
-if (testConsoleEnabled)
-{
-    app.UseDefaultFiles();
-    app.UseStaticFiles();
-    app.MapGet("/test", () => Results.Redirect("/test-console.html"));
-}
 
 app.UseAuthentication();
 app.UseMiddleware<MustChangePasswordMiddleware>();

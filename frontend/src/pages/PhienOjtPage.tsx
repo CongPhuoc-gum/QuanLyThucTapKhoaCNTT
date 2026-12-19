@@ -380,7 +380,58 @@ export function PhienOjtPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maPhien" scrollX={990} emptyText="Chưa có phiên thực tập nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maPhien"
+          scrollX={990}
+          emptyText="Chưa có phiên thực tập nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.hoTenSinhVien ?? r.maSinhVien}</div>
+              <div className="ojt-muted">
+                {r.maSoSinhVien ?? '—'} · {r.lop ?? '—'} · {r.tenDot ?? r.maDot}
+              </div>
+              <div>Doanh nghiệp: {r.tenDoanhNghiep ?? r.maDoanhNghiep}</div>
+              <div className="ojt-muted">
+                Mentor: {r.tenNhanVien ?? 'Chưa gán'} · GV: {r.tenGiangVien ?? 'Chưa gán'}
+              </div>
+              <div>
+                {formatDate(r.ngayBatDau)} → {formatDate(r.ngayKetThuc)} · {r.soNhatKy} nhật ký · {r.soBaiNop} bài nộp
+              </div>
+              <div style={{ marginTop: 6 }}>
+                <StatusTag map={TRANG_THAI_PHIEN} value={r.trangThai} />{' '}
+                {!r.laPhienChinh ? <Tag color="orange">Phụ — không tính điểm</Tag> : null}
+              </div>
+              {canManage || canPromote ? (
+                <Space wrap style={{ marginTop: 8 }}>
+                  {canManage ? (
+                    <>
+                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
+                        Sửa
+                      </Button>
+                      <Button
+                        size="small"
+                        icon={<SwapOutlined />}
+                        onClick={() => {
+                          statusForm.setFieldsValue({ trangThai: r.trangThai })
+                          setStatusTarget(r)
+                        }}
+                      >
+                        Đổi trạng thái
+                      </Button>
+                    </>
+                  ) : null}
+                  {canPromote && !r.laPhienChinh ? (
+                    <Button size="small" loading={saving} onClick={() => void datPhienChinh(r)}>
+                      Đặt làm phiên chính
+                    </Button>
+                  ) : null}
+                </Space>
+              ) : null}
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

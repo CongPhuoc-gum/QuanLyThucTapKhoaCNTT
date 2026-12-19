@@ -1,4 +1,4 @@
-import { Alert, Grid, Table, type PaginationProps, type TableColumnsType } from 'antd'
+import { Alert, Card, Grid, Pagination, Space, Table, type PaginationProps, type TableColumnsType } from 'antd'
 import type { ReactNode } from 'react'
 import { PAGE_SIZE_OPTIONS } from '../config'
 import type { PagedListState } from '../lib/hooks'
@@ -14,6 +14,8 @@ interface DataTableProps<T> {
   emptyText?: string
   /** Nút hành động trong trạng thái trống (vd. "Tạo mới"). */
   emptyAction?: ReactNode
+  /** Hiển thị dạng thẻ xếp chồng trên màn hình hẹp thay cho bảng cuộn ngang. */
+  renderMobileCard?: (row: T) => ReactNode
 }
 
 /**
@@ -31,6 +33,7 @@ export function DataTable<T extends object>({
   size = 'middle',
   emptyText = 'Chưa có dữ liệu',
   emptyAction,
+  renderMobileCard,
 }: DataTableProps<T>) {
   const screens = Grid.useBreakpoint()
   const isMobile = screens.md === false
@@ -58,6 +61,31 @@ export function DataTable<T extends object>({
       }
       list.setPage(page)
     },
+  }
+
+  if (isMobile && renderMobileCard) {
+    const keyOf = (row: T) =>
+      typeof rowKey === 'function' ? (rowKey as (r: T) => string)(row) : String(row[rowKey as keyof T])
+    return (
+      <>
+        {list.loading ? (
+          <EmptyState title="Đang tải dữ liệu…" />
+        ) : list.items.length === 0 ? (
+          <EmptyState title={emptyText} action={emptyAction} />
+        ) : (
+          <Space direction="vertical" size={10} style={{ width: '100%' }}>
+            {list.items.map((row) => (
+              <Card key={keyOf(row)} size="small">
+                {renderMobileCard(row)}
+              </Card>
+            ))}
+          </Space>
+        )}
+        <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
+          <Pagination {...pagination} />
+        </div>
+      </>
+    )
   }
 
   return (

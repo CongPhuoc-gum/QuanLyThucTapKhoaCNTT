@@ -32,6 +32,9 @@ public class BieuMau : BaseEntity, IDeleteAuditable
     /// <summary>Kích thước file tải lên (byte).</summary>
     public long? KichThuoc { get; set; }
 
-    /// <summary>Nội dung file tải lên (bytea, tối đa 5 MB như quy ước upload của hệ thống).</summary>
+    /// <summary>Nội dung file tải lên (bytea khi chưa bật MinIO, tối đa 5 MB như quy ước upload của hệ thống).</summary>
     public byte[]? DuLieu { get; set; }
+
+    /// <summary>Object key trên MinIO/S3 khi dùng object storage (null khi lưu bytea trong DB).</summary>
+    public string? FileKey { get; set; }
 }

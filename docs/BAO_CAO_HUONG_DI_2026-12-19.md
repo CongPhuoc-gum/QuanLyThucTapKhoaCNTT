@@ -96,3 +96,21 @@ hơn tên rút gọn trong hệ thống). Import Excel vẫn giữ làm đườn
 - **C14** Tang do dac hieu CSS Steps tren mobile de rule thang AntD (tuy nhien Steps tu chuyen doc nen van doc ro).
 - **B10** Phan bo xep loai A-F da co san tren trang Diem tong ket (tag theo mau tu `phanBoXepLoai`) — khong can lam them.
 - **B con lai chua lam (co chu dich):** MinIO (doi nguong dung luong), Test Console (giu, da tat o production), bang tren mobile giu cuon ngang trong khung (chua lam dang card rieng tung trang).
+
+## 10. Dot 2b (19/12/2026) — D roi C roi B
+
+- **D15** Duyet hang loat chi danh cho Mentor duyet thuong; GV duyet thay phai tung cai kem ly do.
+- **D16** Digest cho GV chi dem nhat ky du dieu kien duyet thay (>=7 ngay); mentor dem moi nhat ky cho duyet.
+- **D17** Canh bao vuot moc tai (100-200 dong) o hang doi viec can xu ly, pipeline tuyen dung va trung tam cham diem; so lieu dung tong that tu API.
+- **D18** Timeline nhat ky phan biet tuan "sap toi" (phien chua bat dau) voi "chua nop".
+- **D19** Diem tong ket an mac dinh nhom W bang cong tac.
+- **D20+B8** Xem truoc dong bo QLDT liet ke tung truong thay doi (ten/ngay hieu luc/so TC cu -> moi) va dua hoc phan CNTT chua co trong danh muc vao dien tao moi (chon loai HKDN/TTTN khi ap dung, khong gom ca 1.561 dong toan truong).
+- **D21** O gan mentor nhanh loc theo dung doanh nghiep cua phien.
+- **C11** Them favicon.ico (dung logo) — het 404.
+- **C12** Sua loi that: Trung tam cham diem goi sai endpoint `/rubric` (dung la `/rubrics`) nen strip rubric luon trong; tai khoan DN khong con goi `/hoi-dong` bi 403, the Hoi dong giai thich dung vai tro DN.
+- **C13** Sua du lieu demo HKII -> HK2 qua API.
+- **C14** Tang do dac hieu CSS Steps mobile (`.ant-steps .ant-steps-item-title`) de rule thang AntD.
+- **B9** DataTable co renderMobileCard: man hinh hep hien dang the xep chong thay bang cuon ngang; da ap cho Phien thuc tap, Diem tong ket, Bai nop.
+- **B6** Tang luu tru `IFileStorage`: mac dinh van luu bytea trong DB; dat `Storage__Provider=Minio` (+Endpoint/AccessKey/SecretKey/Bucket/UseSSL) thi Bieu mau va Bai nop luu file len Minio/S3, DB chi giu `file_key` (migration `20261220_file_key.sql`). CV van o che do bytea (chua chuyen trong dot nay).
+- **B7** Go Test Console khoi ban build (xoa `wwwroot/test-console.html`, block khoi dong va cau hinh `TestConsole` trong appsettings); Swagger chi mo o Development nhu cu.
+- **B10** Phan bo xep loai A-F da co san tren trang Diem tong ket — khong phai lam them.

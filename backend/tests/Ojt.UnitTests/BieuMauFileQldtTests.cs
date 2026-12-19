@@ -301,6 +301,32 @@ public class BieuMauFileQldtTests
     }
 
     [Fact]
+    public async Task BieuMau_UploadQaMinio_LuuObjectKeyKhongLuuBytea()
+    {
+        var db = TestSupport.TaoDb();
+        var storage = new FakeObjectStorage();
+        var svc = new BieuMauService(db, GiaoVu(), new FakeAuditLogger(), storage);
+        var mau = await svc.TaoAsync(new TaoBieuMauRequest
+        {
+            TenBieuMau = "PL.05 — Nhật ký thực tập",
+            Loai = LoaiBieuMau.NhatKy,
+            ThuTu = 2
+        });
+
+        var bytes = FileDocxMau();
+        var daUpload = await svc.UploadFileAsync(mau.MaBieuMau, "PL05.docx", "application/octet-stream", bytes);
+        Assert.True(daUpload.CoFile);
+        Assert.StartsWith("bieu-mau/", storage.LuuTru.Keys.Single());
+
+        var trongDb = await db.BieuMaus.AsNoTracking().FirstAsync(b => b.Id == mau.MaBieuMau);
+        Assert.Null(trongDb.DuLieu);
+        Assert.False(string.IsNullOrWhiteSpace(trongDb.FileKey));
+
+        var taiXuong = await svc.LayFileAsync(mau.MaBieuMau);
+        Assert.Equal(bytes, taiXuong.DuLieu);
+    }
+
+    [Fact]
     public async Task BaiNop_UploadVaTaiFile_DungDataScope()
     {
         var db = TestSupport.TaoDb();
@@ -519,6 +545,20 @@ public class BieuMauFileQldtTests
         Assert.Equal(3, cacDong[0].SoTinChi);
         Assert.Equal("KD5505327", cacDong[1].MaQldtRaw);
     }
+}
+
+internal sealed class FakeObjectStorage : Ojt.Application.Storage.IFileStorage
+{
+    public Dictionary<string, byte[]> LuuTru { get; } = new();
+    public bool DungObjectStorage => true;
+    public Task<string> LuuAsync(string thuMuc, string maDinhDanh, string tenFile, byte[] duLieu, string? contentType, CancellationToken cancellationToken = default)
+    {
+        var key = $"{thuMuc}/{maDinhDanh}/{tenFile}";
+        LuuTru[key] = duLieu;
+        return Task.FromResult(key);
+    }
+    public Task<byte[]?> DocAsync(string? objectKey, CancellationToken cancellationToken = default)
+        => Task.FromResult(objectKey is not null && LuuTru.TryGetValue(objectKey, out var data) ? data : null);
 }
 
 internal static class BieuMauTestExt

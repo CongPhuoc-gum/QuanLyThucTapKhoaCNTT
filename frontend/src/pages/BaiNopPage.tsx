@@ -438,7 +438,46 @@ export function BaiNopPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBaiNop" scrollX={1000} emptyText="Chưa có bài nộp nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maBaiNop"
+          scrollX={1000}
+          emptyText="Chưa có bài nộp nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.tenGocFile ?? '—'}</div>
+              <div className="ojt-muted">
+                {r.tenLich ?? r.maLich} · v{r.phienBan}
+                {r.laPhienBanHienTai ? ' · bản hiện tại' : ''}
+              </div>
+              <div>
+                Nộp {formatDateTime(r.ngayNop)} · Điểm: {r.diem ?? '—'}
+                {r.hoTenSinhVien ? ` · ${r.hoTenSinhVien}` : ''}
+              </div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={TRANG_THAI_NOP} value={r.trangThaiNop} />
+                {r.coFile ? (
+                  <Button size="small" icon={<DownloadOutlined />} onClick={() => void taiFileBaiNop(r)}>
+                    Tải file
+                  </Button>
+                ) : null}
+                {coTheCham ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => {
+                      chamForm.setFieldsValue({ diem: r.diem ?? 8, nhanXet: r.nhanXet ?? undefined })
+                      setChamTarget(r)
+                    }}
+                  >
+                    {r.diem === null || r.diem === undefined ? 'Chấm điểm' : 'Sửa điểm'}
+                  </Button>
+                ) : null}
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

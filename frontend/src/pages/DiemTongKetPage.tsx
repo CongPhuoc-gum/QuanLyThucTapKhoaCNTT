@@ -441,6 +441,30 @@ export function DiemTongKetPage() {
           columns={columns}
           rowKey="maDiem"
           emptyText="Chưa có bảng điểm"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.hoTenSinhVien ?? r.maSinhVien}</div>
+              <div className="ojt-muted">
+                {r.maSoSinhVien ?? '—'} · {r.tenDot ?? r.maDot} · GV: {r.tenGiangVien ?? '—'}
+              </div>
+              <div>
+                DN ({r.trongSoDoanhNghiep}%): {formatScore(r.diemThucTap)} · GV ({r.trongSoGiangVien}%):{' '}
+                {formatScore(r.diemSanPham)}
+              </div>
+              <div>
+                Tự động: {formatScore(r.diemTongTuDong)} · Cuối: <b>{formatScore(r.diemCuoiCung)}</b>
+              </div>
+              <Space wrap style={{ marginTop: 6 }}>
+                {r.xepLoai ? <StatusTag map={XEP_LOAI} value={r.xepLoai} /> : null}
+                <Tag color={r.trangThaiKhoa === 'DaKhoa' ? 'green' : 'gold'}>
+                  {r.trangThaiKhoa === 'DaKhoa' ? 'Đã công bố' : 'Chưa công bố'}
+                </Tag>
+                <Button size="small" onClick={() => setDetail(r)}>
+                  Chi tiết
+                </Button>
+              </Space>
+            </div>
+          )}
         />
       </Card>
 

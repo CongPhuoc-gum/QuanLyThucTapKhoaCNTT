@@ -20,6 +20,9 @@ public class BaiNop : BaseEntity, IDeleteAuditable
 
     /// <summary>Nội dung file tải lên (bytea, tối đa 5 MB); null khi SV chỉ ghi đường dẫn ngoài.</summary>
     public byte[]? DuLieu { get; set; }
+
+    /// <summary>Object key trên MinIO/S3 khi dùng object storage (null khi lưu bytea trong DB).</summary>
+    public string? FileKey { get; set; }
     public DateTime NgayNop { get; set; } = DateTime.UtcNow;
 
     /// <summary>DungHan / Muon / Khoa (CHECK constraint).</summary>

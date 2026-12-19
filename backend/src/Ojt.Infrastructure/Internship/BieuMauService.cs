@@ -3,6 +3,7 @@ using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Storage;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
@@ -14,12 +15,14 @@ public class BieuMauService : IBieuMauService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IFileStorage? _storage;
 
-    public BieuMauService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public BieuMauService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IFileStorage? storage = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _storage = storage;
     }
 
     private string? VaiTroQuanLy => _currentUser.CacVaiTro
@@ -61,7 +64,7 @@ public class BieuMauService : IBieuMauService
                 TenFile = b.TenFile,
                 ContentType = b.ContentType,
                 KichThuoc = b.KichThuoc,
-                CoFile = b.DuLieu != null,
+                CoFile = b.DuLieu != null || b.FileKey != null,
                 NgayTao = b.NgayTao
             })
             .ToListAsync(cancellationToken);
@@ -256,7 +259,16 @@ public class BieuMauService : IBieuMauService
         bieuMau.TenFile = tenChuan;
         bieuMau.ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(100, contentType.Trim().Length)];
         bieuMau.KichThuoc = duLieu.LongLength;
-        bieuMau.DuLieu = duLieu;
+        if (_storage is { DungObjectStorage: true })
+        {
+            bieuMau.FileKey = await _storage.LuuAsync("bieu-mau", bieuMau.Id, tenChuan, duLieu, bieuMau.ContentType, cancellationToken);
+            bieuMau.DuLieu = null;
+        }
+        else
+        {
+            bieuMau.FileKey = null;
+            bieuMau.DuLieu = duLieu;
+        }
         bieuMau.NgaySua = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -277,12 +289,24 @@ public class BieuMauService : IBieuMauService
             .FirstOrDefaultAsync(b => b.Id == maBieuMau, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy biểu mẫu.");
 
-        if (bieuMau.DuLieu is null || bieuMau.DuLieu.Length == 0)
+        byte[] duLieu;
+        if (!string.IsNullOrWhiteSpace(bieuMau.FileKey))
+        {
+            var tuKho = _storage is { DungObjectStorage: true } ? await _storage.DocAsync(bieuMau.FileKey, cancellationToken) : null;
+            duLieu = tuKho ?? throw AppException.NotFound("Không đọc được file biểu mẫu từ kho lưu trữ.");
+        }
+        else if (bieuMau.DuLieu is { Length: > 0 })
+        {
+            duLieu = bieuMau.DuLieu;
+        }
+        else
+        {
             throw AppException.NotFound("Biểu mẫu chưa có file tải lên.");
+        }
 
         return new FileBieuMauResult
         {
-            DuLieu = bieuMau.DuLieu,
+            DuLieu = duLieu,
             TenFile = string.IsNullOrWhiteSpace(bieuMau.TenFile) ? "bieu-mau" : bieuMau.TenFile,
             ContentType = string.IsNullOrWhiteSpace(bieuMau.ContentType) ? "application/octet-stream" : bieuMau.ContentType
         };
@@ -346,6 +370,7 @@ public class BieuMauService : IBieuMauService
                 TenFile = mau.TenFile,
                 ContentType = mau.ContentType,
                 KichThuoc = mau.KichThuoc,
+                FileKey = mau.FileKey,
                 DuLieu = mau.DuLieu?.ToArray()
             });
             daNhanBan++;
@@ -501,7 +526,7 @@ public class BieuMauService : IBieuMauService
         TenFile = b.TenFile,
         ContentType = b.ContentType,
         KichThuoc = b.KichThuoc,
-        CoFile = b.DuLieu is { Length: > 0 },
+        CoFile = b.DuLieu is { Length: > 0 } || !string.IsNullOrWhiteSpace(b.FileKey),
         NgayTao = b.NgayTao
     };
 }

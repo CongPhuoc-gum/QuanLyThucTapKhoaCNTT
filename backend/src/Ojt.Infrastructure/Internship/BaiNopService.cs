@@ -3,6 +3,7 @@ using Ojt.Application.Audit;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Storage;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
@@ -17,12 +18,14 @@ public class BaiNopService : IBaiNopService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IFileStorage? _storage;
 
-    public BaiNopService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public BaiNopService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IFileStorage? storage = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _storage = storage;
     }
 
     private bool LaXemToanBo => VaiTro.DuocXemToanBo(_currentUser.CacVaiTro);
@@ -69,7 +72,7 @@ public class BaiNopService : IBaiNopService
                 LaPhienBanHienTai = b.LaPhienBanHienTai,
                 TenGocFile = b.TenGocFile,
                 UrlFile = b.UrlFile,
-                CoFile = b.DuLieu != null,
+                CoFile = b.DuLieu != null || b.FileKey != null,
                 NgayNop = b.NgayNop,
                 TrangThaiNop = b.TrangThaiNop,
                 TrangThaiDuyet = b.TrangThaiDuyet,
@@ -318,7 +321,16 @@ public class BaiNopService : IBaiNopService
 
         baiNop.TenGocFile = tenChuan;
         baiNop.ContentType = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(100, contentType.Trim().Length)];
-        baiNop.DuLieu = duLieu;
+        if (_storage is { DungObjectStorage: true })
+        {
+            baiNop.FileKey = await _storage.LuuAsync("bai-nop", baiNop.Id, tenChuan, duLieu, baiNop.ContentType, cancellationToken);
+            baiNop.DuLieu = null;
+        }
+        else
+        {
+            baiNop.FileKey = null;
+            baiNop.DuLieu = duLieu;
+        }
         baiNop.NgaySua = DateTime.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
 
@@ -342,12 +354,24 @@ public class BaiNopService : IBaiNopService
 
         await KiemTraQuyenXemAsync(baiNop, cancellationToken);
 
-        if (baiNop.DuLieu is null || baiNop.DuLieu.Length == 0)
+        byte[] duLieu;
+        if (!string.IsNullOrWhiteSpace(baiNop.FileKey))
+        {
+            var tuKho = _storage is { DungObjectStorage: true } ? await _storage.DocAsync(baiNop.FileKey, cancellationToken) : null;
+            duLieu = tuKho ?? throw AppException.NotFound("Không đọc được file bài nộp từ kho lưu trữ.");
+        }
+        else if (baiNop.DuLieu is { Length: > 0 })
+        {
+            duLieu = baiNop.DuLieu;
+        }
+        else
+        {
             throw AppException.NotFound("Bài nộp chưa có file tải lên.");
+        }
 
         return new FileBaiNopResult
         {
-            DuLieu = baiNop.DuLieu,
+            DuLieu = duLieu,
             TenFile = string.IsNullOrWhiteSpace(baiNop.TenGocFile) ? "bai-nop" : baiNop.TenGocFile,
             ContentType = string.IsNullOrWhiteSpace(baiNop.ContentType) ? "application/octet-stream" : baiNop.ContentType
         };
@@ -492,7 +516,7 @@ public class BaiNopService : IBaiNopService
         LaPhienBanHienTai = b.LaPhienBanHienTai,
         TenGocFile = b.TenGocFile,
         UrlFile = b.UrlFile,
-        CoFile = b.DuLieu is { Length: > 0 },
+        CoFile = b.DuLieu is { Length: > 0 } || !string.IsNullOrWhiteSpace(b.FileKey),
         NgayNop = b.NgayNop,
         TrangThaiNop = b.TrangThaiNop,
         TrangThaiDuyet = b.TrangThaiDuyet,
