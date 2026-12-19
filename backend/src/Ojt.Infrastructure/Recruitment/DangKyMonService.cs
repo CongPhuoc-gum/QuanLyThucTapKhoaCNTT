@@ -732,8 +732,12 @@ public class DangKyMonService : IDangKyMonService
 
             if (!theoMaSo.TryGetValue(so, out var hienTai))
             {
-                // Chưa có trong danh mục: đưa vào diện xem trước để tạo mới khi áp dụng (cần chọn loại môn).
+                // Chưa có trong danh mục: chỉ đưa vào diện tạo mới khi là học phần CNTT
+                // (hệ thống là của Khoa Công nghệ số) và chưa có dòng tạo mới nào cùng mã số.
                 if (string.IsNullOrWhiteSpace(dong.TenHocPhan)) continue;
+                var tenChuanHoa = ChuanHoaTieuDe(dong.TenHocPhan);
+                if (!tenChuanHoa.Contains("cntt") && !tenChuanHoa.Contains("congnghethongtin")) continue;
+                if (preview.DanhSach.Any(d => d.TaoMoi && Regex.Replace(d.MaQldtQLDT, "[^0-9]", string.Empty) == so)) continue;
                 preview.DanhSach.Add(new DongXemTruocQldt
                 {
                     MaQldt = dong.MaQldtRaw.Trim(),
