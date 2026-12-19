@@ -35,6 +35,9 @@ public class HoSoCaNhan : BaseEntity, IDeleteAuditable
     /// </summary>
     public byte[]? DuLieuFileCv { get; set; }
 
+    /// <summary>Object key trên MinIO/S3 khi dùng object storage (null khi lưu bytea trong DB).</summary>
+    public string? FileKey { get; set; }
+
     /// <summary>Mảng JSON mã kỹ năng (ky_nang.ma_ky_nang) đính kèm hồ sơ.</summary>
     public string KyNangJson { get; set; } = "[]";
 

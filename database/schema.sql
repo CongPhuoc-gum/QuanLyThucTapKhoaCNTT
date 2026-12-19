@@ -398,6 +398,7 @@ CREATE TABLE ho_so_ca_nhan (
     loai_file_cv VARCHAR(100),
     kich_thuoc_file_cv INT,
     du_lieu_file_cv BYTEA,
+    file_key VARCHAR(500),
     ky_nang TEXT NOT NULL DEFAULT '[]',
     kinh_nghiem TEXT NOT NULL DEFAULT '[]',
     chung_chi TEXT NOT NULL DEFAULT '[]',

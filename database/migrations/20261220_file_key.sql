@@ -4,3 +4,6 @@ ALTER TABLE bieu_mau
 
 ALTER TABLE bai_nop
     ADD COLUMN IF NOT EXISTS file_key VARCHAR(500);
+
+ALTER TABLE ho_so_ca_nhan
+    ADD COLUMN IF NOT EXISTS file_key VARCHAR(500);

@@ -5,6 +5,7 @@ using Ojt.Application.Common;
 using Ojt.Application.Internship.Dtos;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
+using Ojt.Application.Storage;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
@@ -19,12 +20,14 @@ public class HoSoCaNhanService : IHoSoCaNhanService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
+    private readonly IFileStorage? _storage;
 
-    public HoSoCaNhanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit)
+    public HoSoCaNhanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IFileStorage? storage = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
+        _storage = storage;
     }
 
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
@@ -283,7 +286,16 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         hoSo.TenFileCv = ten;
         hoSo.LoaiFileCv = string.IsNullOrWhiteSpace(loaiFile) ? "application/pdf" : loaiFile.Trim();
         hoSo.KichThuocFileCv = duLieu.Length;
-        hoSo.DuLieuFileCv = duLieu;
+        if (_storage is { DungObjectStorage: true })
+        {
+            hoSo.FileKey = await _storage.LuuAsync("cv", hoSo.Id, ten, duLieu, hoSo.LoaiFileCv, cancellationToken);
+            hoSo.DuLieuFileCv = null;
+        }
+        else
+        {
+            hoSo.FileKey = null;
+            hoSo.DuLieuFileCv = duLieu;
+        }
         hoSo.NgaySua = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -308,12 +320,24 @@ public class HoSoCaNhanService : IHoSoCaNhanService
 
         await KiemTraQuyenXemAsync(hoSo, cancellationToken);
 
-        if (hoSo.DuLieuFileCv is not { Length: > 0 })
+        byte[] duLieu;
+        if (!string.IsNullOrWhiteSpace(hoSo.FileKey))
+        {
+            var tuKho = _storage is { DungObjectStorage: true } ? await _storage.DocAsync(hoSo.FileKey, cancellationToken) : null;
+            duLieu = tuKho ?? throw AppException.NotFound("Không đọc được file CV từ kho lưu trữ.");
+        }
+        else if (hoSo.DuLieuFileCv is { Length: > 0 })
+        {
+            duLieu = hoSo.DuLieuFileCv;
+        }
+        else
+        {
             throw AppException.NotFound("Hồ sơ chưa có file CV đính kèm.");
+        }
 
         return new FileCvResult
         {
-            DuLieu = hoSo.DuLieuFileCv,
+            DuLieu = duLieu,
             TenFile = string.IsNullOrWhiteSpace(hoSo.TenFileCv) ? "cv.pdf" : hoSo.TenFileCv,
             LoaiFile = string.IsNullOrWhiteSpace(hoSo.LoaiFileCv) ? "application/pdf" : hoSo.LoaiFileCv
         };
@@ -334,7 +358,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         if (hoSo.MaSinhVien != sv.Id)
             throw AppException.NotFound("Không tìm thấy hồ sơ cá nhân.");
 
-        if (hoSo.DuLieuFileCv is null)
+        if (hoSo.DuLieuFileCv is null && string.IsNullOrWhiteSpace(hoSo.FileKey))
             throw AppException.NotFound("Hồ sơ chưa có file CV đính kèm.");
 
         var truoc = new { hoSo.TenFileCv, hoSo.KichThuocFileCv };
@@ -343,6 +367,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         hoSo.LoaiFileCv = null;
         hoSo.KichThuocFileCv = null;
         hoSo.DuLieuFileCv = null;
+        hoSo.FileKey = null;
         hoSo.NgaySua = DateTime.UtcNow;
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -547,7 +572,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             ViTriMongMuon = hoSo.ViTriMongMuon,
             ThuGioiThieu = hoSo.ThuGioiThieu,
             UrlFileCv = hoSo.UrlFileCv,
-            CoFileCv = hoSo.TenFileCv is not null || hoSo.DuLieuFileCv is { Length: > 0 },
+            CoFileCv = hoSo.TenFileCv is not null || hoSo.DuLieuFileCv is { Length: > 0 } || !string.IsNullOrWhiteSpace(hoSo.FileKey),
             TenFileCv = hoSo.TenFileCv,
             KichThuocFileCv = hoSo.KichThuocFileCv,
             KyNangs = kyNangs,

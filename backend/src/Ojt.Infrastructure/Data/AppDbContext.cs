@@ -636,6 +636,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.LoaiFileCv).HasColumnName("loai_file_cv").HasMaxLength(100);
             e.Property(x => x.KichThuocFileCv).HasColumnName("kich_thuoc_file_cv");
             e.Property(x => x.DuLieuFileCv).HasColumnName("du_lieu_file_cv").HasColumnType("bytea");
+            e.Property(x => x.FileKey).HasColumnName("file_key").HasMaxLength(500);
             e.Property(x => x.KyNangJson).HasColumnName("ky_nang").IsRequired();
             e.Property(x => x.KinhNghiemJson).HasColumnName("kinh_nghiem").IsRequired();
             e.Property(x => x.ChungChiJson).HasColumnName("chung_chi").IsRequired();
