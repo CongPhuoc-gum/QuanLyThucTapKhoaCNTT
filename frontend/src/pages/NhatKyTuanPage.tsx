@@ -411,7 +411,69 @@ export function NhatKyTuanPage() {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maNhatKy" scrollX={1000} emptyText="Chưa có nhật ký nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maNhatKy"
+          scrollX={1000}
+          emptyText="Chưa có nhật ký nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                Tuần {r.tuan} — {r.hoTenSinhVien ?? r.maSinhVien ?? '—'}
+              </div>
+              <div className="ojt-muted">
+                {r.maSoSinhVien ?? ''} · Nộp {formatDateTime(r.ngayNop ?? r.ngayTao)}
+              </div>
+              {r.noiDungCongViec ? <div style={{ marginTop: 4 }}>{r.noiDungCongViec}</div> : null}
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={TRANG_THAI_DUYET_NHAT_KY} value={r.trangThaiDuyet} />
+                <Tag>Mentor: {r.danhGiaMentor ?? '—'}</Tag>
+                <Tag>GV: {r.danhGiaGiangVien ?? '—'}</Tag>
+              </Space>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" onClick={() => setDetail(r)}>
+                  Xem
+                </Button>
+                {hasRole(R.SinhVien) && ['ChoDuyet', 'KhongDuyet'].includes(r.trangThaiDuyet) ? (
+                  <>
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
+                      Sửa
+                    </Button>
+                    <Popconfirm title="Xóa nhật ký?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(r)}>
+                      <Button size="small" danger>
+                        Xóa
+                      </Button>
+                    </Popconfirm>
+                  </>
+                ) : null}
+                {r.trangThaiDuyet === 'ChoDuyet' && laMentorNoiBo ? (
+                  <Button
+                    size="small"
+                    type="primary"
+                    onClick={() => {
+                      actionForm.setFieldsValue({ duyet: true, danhGia: 8 })
+                      setAction({ mode: 'mentor', record: r })
+                    }}
+                  >
+                    Duyệt
+                  </Button>
+                ) : null}
+                {r.trangThaiDuyet === 'ChoDuyet' && hasRole(R.GiangVien) && duocDuyetThay(r) ? (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      actionForm.setFieldsValue({ danhGia: 8, lyDo: 'Mentor chưa duyệt quá 7 ngày' })
+                      setAction({ mode: 'thay', record: r })
+                    }}
+                  >
+                    Duyệt thay
+                  </Button>
+                ) : null}
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

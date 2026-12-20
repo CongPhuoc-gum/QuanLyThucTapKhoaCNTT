@@ -625,7 +625,81 @@ export function NguoiDungPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maNguoiDung" scrollX={1000} emptyText="Chưa có người dùng" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maNguoiDung"
+          scrollX={1000}
+          emptyText="Chưa có người dùng"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.hoTen}</div>
+              <div className="ojt-muted">{r.email}</div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={VAI_TRO} value={r.vaiTro} />
+                {(r.vaiTroPhu ?? '')
+                  .split(',')
+                  .map((v) => v.trim())
+                  .filter(Boolean)
+                  .map((v) => (
+                    <StatusTag key={v} map={VAI_TRO} value={v} />
+                  ))}
+                {r.vaiTro === R.NhanVienDN && r.hoSo?.vaiTroNoiBo ? (
+                  <StatusTag map={VAI_TRO_NOI_BO} value={r.hoSo.vaiTroNoiBo} />
+                ) : null}
+                <StatusTag map={TRANG_THAI_NGUOI_DUNG} value={r.trangThai} />
+              </Space>
+              <div className="ojt-muted" style={{ marginTop: 4 }}>
+                {r.hoSo?.maSoSinhVien ? `MSSV: ${r.hoSo.maSoSinhVien} · ` : ''}
+                {r.hoSo?.maSoGiangVien ? `MSCB: ${r.hoSo.maSoGiangVien} · ` : ''}
+                {r.hoSo?.maSoCanBo ? `MSCB: ${r.hoSo.maSoCanBo} · ` : ''}
+                {r.hoSo?.tenDoanhNghiep ? `${r.hoSo.tenDoanhNghiep} · ` : ''}
+                {r.soDienThoai ?? '—'}
+              </div>
+              <div className="ojt-muted" style={{ fontSize: 12 }}>
+                Cấp: {formatDate(r.ngayCapTaiKhoan)} · {r.phaiDoiMatKhau ? 'Chưa đổi MK' : 'Đã đổi MK'}
+              </div>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
+                  Sửa
+                </Button>
+                {r.trangThai === 'HoatDong' ? (
+                  <Button
+                    size="small"
+                    danger
+                    icon={<LockOutlined />}
+                    onClick={() => {
+                      lockForm.setFieldsValue({ lyDo: '' })
+                      setLockTarget(r)
+                    }}
+                  >
+                    Khóa
+                  </Button>
+                ) : (
+                  <Button size="small" icon={<UnlockOutlined />} onClick={() => void moKhoa(r)}>
+                    Mở khóa
+                  </Button>
+                )}
+                <Popconfirm
+                  title="Đặt lại mật khẩu?"
+                  description="Mật khẩu sẽ trở về mật khẩu mặc định của hệ thống."
+                  okText="Đặt lại"
+                  cancelText="Hủy"
+                  onConfirm={() => void datLaiMatKhau(r)}
+                >
+                  <Button size="small" icon={<KeyOutlined />}>
+                    Đặt lại MK
+                  </Button>
+                </Popconfirm>
+                <Popconfirm title="Xóa tài khoản?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(r)}>
+                  <Button size="small" danger icon={<DeleteOutlined />}>
+                    Xóa
+                  </Button>
+                </Popconfirm>
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

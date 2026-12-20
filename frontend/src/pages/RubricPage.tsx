@@ -305,7 +305,53 @@ export function RubricPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBoRubric" scrollX={1000} emptyText="Chưa có bộ rubric nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maBoRubric"
+          scrollX={1000}
+          emptyText="Chưa có bộ rubric nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.tenBo}</div>
+              <div className="ojt-muted">{r.tenDot ?? r.maDot}</div>
+              <div>
+                {r.soTieuChi} tiêu chí · Tổng {r.tongTrongSo}%
+              </div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={LOAI_RUBRIC} value={r.loai} />
+                <StatusTag map={TRANG_THAI_RUBRIC} value={r.trangThai} />
+                <Tag color={r.daSuDung ? 'purple' : 'default'}>{r.daSuDung ? 'Đã chấm' : 'Chưa dùng'}</Tag>
+              </Space>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" onClick={() => void loadDetail(r)}>
+                  Chi tiết
+                </Button>
+                {canManage ? (
+                  <>
+                    <Button size="small" icon={<EditOutlined />} disabled={r.daSuDung} onClick={() => void openEdit(r)}>
+                      Sửa
+                    </Button>
+                    <Button size="small" icon={<SwapOutlined />} onClick={() => void toggleStatus(r)}>
+                      {r.trangThai === 'DangHoatDong' ? 'Ngưng dùng' : 'Kích hoạt'}
+                    </Button>
+                    <Popconfirm
+                      title="Xóa bộ rubric?"
+                      description="Chỉ xóa được khi chưa có phiếu chấm nào dùng bộ này."
+                      okText="Xóa"
+                      cancelText="Hủy"
+                      onConfirm={() => void remove(r)}
+                    >
+                      <Button size="small" danger icon={<DeleteOutlined />} disabled={r.daSuDung}>
+                        Xóa
+                      </Button>
+                    </Popconfirm>
+                  </>
+                ) : null}
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <Drawer open={Boolean(detail)} title={detail?.tenBo} width={"min(720px, calc(100vw - 32px))"} onClose={() => setDetail(null)}>

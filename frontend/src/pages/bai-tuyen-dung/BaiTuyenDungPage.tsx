@@ -261,7 +261,43 @@ export function BaiTuyenDungPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maBai" scrollX={1000} emptyText="Chưa có bài tuyển dụng nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maBai"
+          scrollX={1000}
+          emptyText="Chưa có bài tuyển dụng nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.tenViTri}</div>
+              <div className="ojt-muted">
+                {r.tenDoanhNghiep ?? r.maDoanhNghiep} · {r.tenDot ?? r.maDot}
+              </div>
+              <div>
+                Còn {r.soLuongConLai}/{r.soLuong} · Hạn nộp: {formatDate(r.hanNopUngTuyen)} · Hồ sơ: {r.soHoSoUngTuyen}
+              </div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={TRANG_THAI_DUYET_BAI} value={r.trangThaiDuyet} />
+                <StatusTag map={TRANG_THAI_TUYEN} value={r.trangThaiTuyen} />
+              </Space>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" onClick={() => setDetail(r)}>
+                  Chi tiết
+                </Button>
+                {r.soHoSoUngTuyen > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_QUAN_LY)) ? (
+                  <Button type="link" size="small" onClick={() => navigate(`/ung-tuyen?maBai=${r.maBai}`)}>
+                    Xem {r.soHoSoUngTuyen} hồ sơ
+                  </Button>
+                ) : null}
+                {hasRole(R.GiangVien, ...R_QUAN_LY) && r.trangThaiDuyet === 'DaDuyet' ? (
+                  <Button size="small" icon={<UserAddOutlined />} onClick={() => setThemBai(r)}>
+                    Thêm sinh viên
+                  </Button>
+                ) : null}
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <BaiTuyenDungDetail

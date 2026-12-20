@@ -360,6 +360,42 @@ export function DeXuatDoanhNghiepPage() {
           rowKey="maDeXuat"
           scrollX={1120}
           emptyText="Chưa có đề xuất doanh nghiệp nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.tenDoanhNghiep}</div>
+              <div className="ojt-muted">
+                MST: {r.maSoThue}
+                {r.soSvDuKien !== null ? ` · Dự kiến ${r.soSvDuKien} SV` : ''} · Người đề xuất:{' '}
+                {r.hoTenNguoiDeXuat ?? '—'}
+              </div>
+              <div>HR: {r.hoTenHr} ({r.emailHr})</div>
+              <div className="ojt-muted">Mentor: {r.emailMentor ?? 'Chưa có email'}</div>
+              <div style={{ marginTop: 6 }}>
+                <StatusTag map={TRANG_THAI_DE_XUAT} value={r.trangThai} />{' '}
+                {r.tenDoanhNghiepDaTao ? <Tag>{r.tenDoanhNghiepDaTao}</Tag> : null}
+              </div>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" icon={<EyeOutlined />} onClick={() => void openDetail(r)}>
+                  Xem
+                </Button>
+                {r.trangThai === 'ChoDuyet' && canDuyet ? (
+                  <Button size="small" type="primary" onClick={() => void openDetail(r)}>
+                    Duyệt ngay
+                  </Button>
+                ) : null}
+                {r.trangThai === 'DaDuyet' && !r.maDoanhNghiep && canQuanLy ? (
+                  <Button size="small" type="primary" onClick={() => void openDetail(r)}>
+                    Tạo DN
+                  </Button>
+                ) : null}
+                {r.trangThai === 'DaDuyet' && r.maDoanhNghiep && canQuanLy ? (
+                  <Button size="small" type="primary" onClick={() => void openDetail(r)}>
+                    Cấp tài khoản
+                  </Button>
+                ) : null}
+              </Space>
+            </div>
+          )}
         />
       </Card>
 

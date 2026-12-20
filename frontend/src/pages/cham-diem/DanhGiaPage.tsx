@@ -263,7 +263,70 @@ export function DanhGiaPage({ loai }: Props) {
           ) : null}
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDanhGia" scrollX={1010} emptyText="Chưa có phiếu chấm nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maDanhGia"
+          scrollX={1010}
+          emptyText="Chưa có phiếu chấm nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.hoTenSinhVien ?? r.maSinhVien}</div>
+              <div className="ojt-muted">
+                {r.maSoSinhVien ?? '—'} · {r.tenDot ?? r.maDot} · {r.tenDoanhNghiep ?? '—'}
+              </div>
+              <div>
+                Rubric: {r.tenBoRubric ?? '—'} ({r.diemChiTiet.length} tiêu chí)
+              </div>
+              <div>
+                Người chấm: {nguoiCham(r)} · {formatDateTime(r.ngayCham)}
+              </div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <Tag color="green">{formatScore(r.diemTong)}</Tag>
+                <StatusTag map={TRANG_THAI_DANH_GIA} value={r.trangThai} />
+              </Space>
+              <Space wrap style={{ marginTop: 8 }}>
+                <Button size="small" onClick={() => setDetail(r)}>
+                  Chi tiết
+                </Button>
+                {canCham && r.trangThai !== 'DaXacNhan' ? (
+                  <Button
+                    size="small"
+                    icon={<EditOutlined />}
+                    onClick={() => {
+                      setEditing(r)
+                      setDetail(null)
+                      setFormOpen(true)
+                    }}
+                  >
+                    Sửa
+                  </Button>
+                ) : null}
+                {canQuanLy ? (
+                  <Button
+                    size="small"
+                    type={r.trangThai === 'DaXacNhan' ? 'default' : 'primary'}
+                    icon={<CheckOutlined />}
+                    onClick={() => {
+                      confirmForm.setFieldsValue({ xacNhan: r.trangThai !== 'DaXacNhan' })
+                      setDetail(null)
+                      setConfirmTarget(r)
+                    }}
+                  >
+                    {r.trangThai === 'DaXacNhan' ? 'Bỏ xác nhận' : 'Xác nhận'}
+                  </Button>
+                ) : null}
+                {canQuanLy && r.trangThai !== 'DaXacNhan' ? (
+                  <Popconfirm title="Xóa phiếu chấm?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(r)}>
+                    <Button size="small" danger icon={<DeleteOutlined />}>
+                      Xóa
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+              </Space>
+            </div>
+          )}
+        />
       </Card>
 
       <Drawer open={Boolean(detail)} title="Chi tiết phiếu chấm" width={700} onClose={() => setDetail(null)}>

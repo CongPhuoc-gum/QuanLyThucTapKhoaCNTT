@@ -272,7 +272,46 @@ export function DonSvPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDon" scrollX={1080} emptyText="Chưa có đơn SV nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maDon"
+          scrollX={1080}
+          emptyText="Chưa có đơn SV nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.hoTenSinhVien ?? '—'}</div>
+              <div className="ojt-muted">{r.maSoSinhVien ?? r.maSinhVien}</div>
+              <div>Đích đến: {r.tenViTriDnMoi ?? r.tenDnMoi ?? r.maBaiDnMoi ?? '—'}</div>
+              <div className="ojt-muted">Lý do: {r.lyDo}</div>
+              <Space wrap style={{ marginTop: 6 }}>
+                <StatusTag map={LOAI_DON_SV} value={r.loaiDon} />
+                <StatusTag map={TRANG_THAI_DON_SV} value={r.trangThai} />
+              </Space>
+              <div className="ojt-muted" style={{ marginTop: 4 }}>
+                Gửi {formatDateTime(r.ngayTao)}
+              </div>
+              {canDuyet && r.trangThai === 'ChoDuyet' ? (
+                <Space wrap style={{ marginTop: 8 }}>
+                  <Popconfirm
+                    title="Duyệt đơn này?"
+                    description="Hệ thống sẽ tạo hồ sơ/phiên ở doanh nghiệp đích và trừ slot tin đích."
+                    okText="Duyệt"
+                    cancelText="Hủy"
+                    onConfirm={() => void duyet(r)}
+                  >
+                    <Button size="small" type="primary" icon={<CheckOutlined />} loading={saving}>
+                      Duyệt
+                    </Button>
+                  </Popconfirm>
+                  <Button size="small" danger icon={<CloseOutlined />} onClick={() => setTuChoiTarget(r)}>
+                    Từ chối
+                  </Button>
+                </Space>
+              ) : null}
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

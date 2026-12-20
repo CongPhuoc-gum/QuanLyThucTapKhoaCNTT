@@ -666,7 +666,59 @@ export function DotOjtPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maDot" scrollX={975} emptyText="Chưa có đợt thực tập nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maDot"
+          scrollX={975}
+          emptyText="Chưa có đợt thực tập nào"
+          renderMobileCard={(r) => (
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.tenDot}</div>
+              <div className="ojt-muted">
+                {r.hocKy} · {r.namHoc} · {r.soBaiTuyenDung} bài tuyển dụng
+              </div>
+              <div>
+                {dayjs(r.ngayBatDau).format('DD/MM/YYYY')} → {dayjs(r.ngayKetThuc).format('DD/MM/YYYY')} · DN{' '}
+                {r.trongSoDiemDoanhNghiep}% / GV {r.trongSoGiangVien}%
+              </div>
+              <div>Hạn ứng tuyển: {r.hanUngTuyen ? dayjs(r.hanUngTuyen).format('DD/MM/YYYY') : '—'}</div>
+              <div style={{ marginTop: 6 }}>
+                <Space wrap>
+                  <Tag color="blue">HKDN {r.soDangKyHocKyDoanhNghiep}</Tag>
+                  <Tag color="purple">TTTN {r.soDangKyThucTapTotNghiep}</Tag>
+                  <StatusTag map={TRANG_THAI_DOT} value={r.trangThai} />
+                </Space>
+              </div>
+              {canManage || canDangKyHocPhan ? (
+                <Space wrap style={{ marginTop: 8 }}>
+                  {canDangKyHocPhan ? (
+                    <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(r)}>
+                      Đăng ký học phần
+                    </Button>
+                  ) : null}
+                  {canManage ? (
+                    <>
+                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
+                        Sửa
+                      </Button>
+                      <Button
+                        size="small"
+                        icon={<SwapOutlined />}
+                        onClick={() => {
+                          setStatusTarget(r)
+                          setStatusValue(undefined)
+                        }}
+                      >
+                        Đổi trạng thái
+                      </Button>
+                    </>
+                  ) : null}
+                </Space>
+              ) : null}
+            </div>
+          )}
+        />
       </Card>
 
       <Modal

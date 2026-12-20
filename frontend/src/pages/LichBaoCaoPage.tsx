@@ -385,7 +385,68 @@ export function LichBaoCaoPage() {
           </Col>
         </Row>
 
-        <DataTable list={list} columns={columns} rowKey="maLich" scrollX={1000} emptyText="Chưa có lịch nộp nào" />
+        <DataTable
+          list={list}
+          columns={columns}
+          rowKey="maLich"
+          scrollX={1000}
+          emptyText="Chưa có lịch nộp nào"
+          renderMobileCard={(r) => {
+            const lichRiengCuaToi = laLichRiengCuaToi(r) && !canManage
+            const bm = r.maBieuMau ? (bieuMaus.data ?? []).find((b) => b.maBieuMau === r.maBieuMau) : undefined
+            return (
+              <div>
+                <div style={{ fontWeight: 600 }}>{r.tieuDe}</div>
+                <div className="ojt-muted">
+                  {r.tenDot ?? r.maDot} · {r.soBaiNop} bài nộp
+                  {r.maGiangVien ? ` · Lịch riêng: ${r.tenGiangVien ?? ''}` : ' · Mốc chung'}
+                </div>
+                <div>
+                  Hạn: {formatDateTime(r.hanNop)}
+                  {dayjs(r.hanNop).isBefore(dayjs()) ? <Tag color="red" style={{ marginLeft: 6 }}>Quá hạn</Tag> : null}
+                </div>
+                <Space wrap style={{ marginTop: 6 }}>
+                  <StatusTag map={LOAI_LICH_BAO_CAO} value={r.loai} />
+                  <Tag color={r.daKhoa ? 'default' : 'green'}>{r.daKhoa ? 'Đã khóa' : 'Đang mở'}</Tag>
+                  <Tag>{r.batBuoc ? 'Bắt buộc' : 'Không bắt buộc'}</Tag>
+                </Space>
+                {bm?.coFile ? (
+                  <div style={{ marginTop: 6 }}>
+                    <Button type="link" size="small" icon={<DownloadOutlined />} style={{ paddingLeft: 0 }} onClick={() => void taiBieuMauCuaLich(r)}>
+                      Tải biểu mẫu
+                    </Button>
+                  </div>
+                ) : null}
+                {canManage ? (
+                  <Space wrap style={{ marginTop: 8 }}>
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)}>
+                      Sửa
+                    </Button>
+                    <Button size="small" icon={r.daKhoa ? <UnlockOutlined /> : <LockOutlined />} onClick={() => void toggleLock(r)}>
+                      {r.daKhoa ? 'Mở khóa' : 'Khóa'}
+                    </Button>
+                    <Popconfirm title="Xóa lịch nộp?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(r)}>
+                      <Button size="small" danger icon={<DeleteOutlined />}>
+                        Xóa
+                      </Button>
+                    </Popconfirm>
+                  </Space>
+                ) : lichRiengCuaToi ? (
+                  <Space wrap style={{ marginTop: 8 }}>
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r, true)}>
+                      Sửa
+                    </Button>
+                    <Popconfirm title="Xóa lịch riêng này?" okText="Xóa" cancelText="Hủy" onConfirm={() => void removeCaNhan(r)}>
+                      <Button size="small" danger icon={<DeleteOutlined />}>
+                        Xóa
+                      </Button>
+                    </Popconfirm>
+                  </Space>
+                ) : null}
+              </div>
+            )
+          }}
+        />
       </Card>
 
       <Modal
