@@ -324,3 +324,14 @@ Hai loại: **Đổi chỗ** (bắt buộc chọn tin đích đang tuyển để
 9. **Pipeline tuyển dụng (HR)**: chế độ xem theo cột trạng thái thay bảng; Mentor thuần không còn menu Bài tuyển dụng (chỉ xem hồ sơ/phiên được gán).
 10. **Nhắc hạn mở rộng**: lịch nộp nhắc 7 ngày + sát hạn 1 ngày (SV); hạn nộp điểm đợt nhắc 7/1 ngày cho GVHD+mentor; mentor được nhắc khi còn nhật ký chờ quá 3 ngày (gộp theo ngày); digest “việc cần xử lý hôm nay” cho GVHD/mentor tối đa 1 lần/ngày/người và chỉ khi còn việc chờ.
 11. **Thống kê doanh nghiệp theo đợt** (trang Doanh nghiệp): bài/hồ sơ/phiên/điểm DN trung bình/số phiếu đã chấm của từng DN trong đợt đã chọn (Giáo vụ/lãnh đạo/trưởng bộ môn).
+
+## 9. Bổ sung 20/12/2026 — triển khai thông báo theo cấp & mail HTML
+
+1. **Triển khai theo đợt** (nút “Triển khai theo đợt” ở trang Thông báo): Trưởng bộ môn gửi cho GVHD của đợt, toàn bộ SV đang thực tập của đợt, Mentor của đợt hoặc nhân viên DN liên kết với đợt; Giảng viên gửi cho **nhóm sinh viên mình hướng dẫn** và **Mentor của các phiên đó** trong đợt đã chọn. Backend kiểm tra phạm vi theo đợt/phiên (GV không gửi chéo được sang nhóm của GV khác); Giáo vụ/Admin giữ luồng gửi theo người/vai trò như cũ.
+2. **Người gửi**: thông báo ghi `MaNguoiGui` (null = hệ thống tự động); người nhận thấy “Từ: …” trên web và trong mail. Mail HTML có header trường/khoa, lời chào theo tên, nút “Mở trong hệ thống OJT” trỏ link tuyệt đối đúng đợt/mốc, footer liên hệ; bản text thuần đi kèm.
+3. **Theo dõi mail**: pixel mở mail + redirect click có ký HMAC hạn 30 ngày; cột Email trên trang Thông báo hiện Đã gửi → Đã mở mail → Đã bấm link; nút **Gửi lại mail** cho từng thông báo; gửi SMTP tự thử lại 3 lần; job nhắc hạn tự dọn thông báo đã xóa mềm quá 30 ngày.
+4. **Link đúng chỗ**: thông báo lịch nộp trỏ `/lich-bao-cao?maDot=…&maLich=…`, hội đồng trỏ `/hoi-dong?maDot=…`, nhắc hạn nộp điểm trỏ `/diem-tong-ket?maDot=…&nhac=…` — các trang đích tự lọc theo đợt từ link. Duyệt hàng loạt chỉ dành cho Mentor duyệt thường; GV duyệt thay xử lý từng nhật ký kèm lý do. Digest của GV chỉ đếm nhật ký đủ điều kiện duyệt thay (≥7 ngày).
+
+## 10. Kế hoạch làm lại các luồng còn dở (21–23/12/2026)
+
+Chi tiết và thứ tự kiểm chứng xem `docs/KEHOACH_NGAY_MAI_2026-12-21.md`: (1) gộp hồ sơ gốc cho CV, (2) phân trang server thật cho hàng đợi/pipeline/trung tâm chấm, (3) hàng đợi gửi mail + thống kê theo dõi theo đợt, (4) nhân bản rubric từ đợt trước, (5) import tài khoản có tiến độ, (6) mẫu lý do duyệt thay nhanh.
