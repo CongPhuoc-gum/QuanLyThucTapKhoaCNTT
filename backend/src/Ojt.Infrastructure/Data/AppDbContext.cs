@@ -1219,6 +1219,8 @@ public class AppDbContext : DbContext, IAppDbContext
 
             e.HasOne(x => x.NguoiDung).WithMany()
                 .HasForeignKey(x => x.MaNguoiDung).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.NguoiGui).WithMany()
+                .HasForeignKey(x => x.MaNguoiGui).OnDelete(DeleteBehavior.Restrict);
         });
 
         ApDungSoftDelete(b);

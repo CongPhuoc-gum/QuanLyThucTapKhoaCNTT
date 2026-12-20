@@ -40,9 +40,14 @@ public class GuiThongBaoRequestValidator : AbstractValidator<GuiThongBaoRequest>
             .WithMessage("Vai trò không hợp lệ.");
 
         RuleFor(x => x)
-            .Must(x => !string.IsNullOrWhiteSpace(x.MaNguoiDung) || !string.IsNullOrWhiteSpace(x.VaiTro))
-            .WithMessage("Phải chọn người nhận cụ thể hoặc vai trò nhận thông báo.")
+            .Must(x => !string.IsNullOrWhiteSpace(x.MaNguoiDung)
+                       || !string.IsNullOrWhiteSpace(x.VaiTro)
+                       || (!string.IsNullOrWhiteSpace(x.MaDot) && !string.IsNullOrWhiteSpace(x.NhomTrienKhai)))
+            .WithMessage("Phải chọn người nhận cụ thể, vai trò nhận, hoặc đợt + nhóm triển khai.")
             .OverridePropertyName("maNguoiDung");
+
+        RuleFor(x => x.MaDot).MaximumLength(36).WithMessage("Mã đợt tối đa 36 ký tự.");
+        RuleFor(x => x.NhomTrienKhai).MaximumLength(30).WithMessage("Nhóm triển khai tối đa 30 ký tự.");
 
         RuleFor(x => x)
             .Must(x => string.IsNullOrWhiteSpace(x.MaNguoiDung) || string.IsNullOrWhiteSpace(x.VaiTro))
