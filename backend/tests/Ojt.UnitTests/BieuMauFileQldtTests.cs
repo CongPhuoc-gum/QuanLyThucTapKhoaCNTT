@@ -596,6 +596,20 @@ public class BieuMauFileQldtTests
         var daCham = await svc.DanhSachAsync(new BaiNopQuery { ChuaCham = false, LaPhienBanHienTai = true });
         Assert.Equal(1, daCham.TotalItems);
     }
+
+    [Fact]
+    public void MailHtml_DungDuocLinkTuyetDoiVaChaoTheoTen()
+    {
+        var html = Ojt.Infrastructure.Notifications.MailHtmlBuilder.Dung(
+            "Nhắc hạn nộp", "Lịch nộp sắp hết hạn.", "/lich-bao-cao?x=1", "https://ojt-ute.vercel.app/", "Phan Công Phước");
+        Assert.Contains("https://ojt-ute.vercel.app/lich-bao-cao?x=1", html);
+        Assert.Contains("Xin chào", html);
+        Assert.Contains("Phan C", html);
+        Assert.Contains("Hệ thống Quản lý Thực tập tốt nghiệp (OJT)", html);
+        Assert.Contains("Mở trong hệ thống OJT", html);
+        Assert.Null(Ojt.Infrastructure.Notifications.MailHtmlBuilder.TaoLinkTuyetDoi("/x", null));
+        Assert.Equal("https://example.com/a", Ojt.Infrastructure.Notifications.MailHtmlBuilder.TaoLinkTuyetDoi("https://example.com/a", "https://ojt-ute.vercel.app"));
+    }
 }
 
 internal sealed class FakeObjectStorage : Ojt.Application.Storage.IFileStorage

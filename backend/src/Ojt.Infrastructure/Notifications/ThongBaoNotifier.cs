@@ -16,12 +16,14 @@ public class ThongBaoNotifier : IThongBaoNotifier
     private readonly IAppDbContext _db;
     private readonly IEmailSender _email;
     private readonly ILogger<ThongBaoNotifier> _logger;
+    private readonly string? PublicBaseUrlCuaUngDung;
 
-    public ThongBaoNotifier(IAppDbContext db, IEmailSender email, ILogger<ThongBaoNotifier> logger)
+    public ThongBaoNotifier(IAppDbContext db, IEmailSender email, ILogger<ThongBaoNotifier> logger, string? publicBaseUrl = null)
     {
         _db = db;
         _email = email;
         _logger = logger;
+        PublicBaseUrlCuaUngDung = publicBaseUrl;
     }
 
     public async Task<ThongBaoResponse?> GuiAsync(
@@ -59,7 +61,9 @@ public class ThongBaoNotifier : IThongBaoNotifier
 
             if (guiMail && !string.IsNullOrWhiteSpace(nguoiDung.Email))
             {
-                var daGui = await _email.GuiAsync(nguoiDung.Email, thongBao.TieuDe, thongBao.NoiDung, cancellationToken);
+                var html = MailHtmlBuilder.Dung(
+                    thongBao.TieuDe, thongBao.NoiDung, thongBao.UrlDiDen, PublicBaseUrlCuaUngDung, nguoiDung.HoTen);
+                var daGui = await _email.GuiHtmlAsync(nguoiDung.Email, thongBao.TieuDe, thongBao.NoiDung, html, cancellationToken);
                 if (daGui)
                 {
                     thongBao.DaGuiMail = true;

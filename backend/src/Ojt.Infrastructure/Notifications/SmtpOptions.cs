@@ -17,4 +17,7 @@ public class SmtpOptions
 
     public string FromEmail { get; set; } = "no-reply@ojt.ute.udn.vn";
     public string FromName { get; set; } = "Hệ thống OJT";
+
+    /// <summary>Domain web công khai để dựng link tuyệt đối trong email (VD https://ojt-ute.vercel.app); trống = dùng FromEmail domain.</summary>
+    public string PublicBaseUrl { get; set; } = string.Empty;
 }

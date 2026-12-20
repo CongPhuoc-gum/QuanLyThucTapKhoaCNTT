@@ -8,4 +8,8 @@ namespace Ojt.Application.Common;
 public interface IEmailSender
 {
     Task<bool> GuiAsync(string denEmail, string tieuDe, string noiDung, CancellationToken cancellationToken = default);
+
+    /// <summary>Gửi email kèm bản HTML (trang trí) — bản text thuần vẫn được tạo từ noiDung cho client không hỗ trợ HTML.</summary>
+    Task<bool> GuiHtmlAsync(string denEmail, string tieuDe, string noiDungText, string noiDungHtml, CancellationToken cancellationToken = default)
+        => GuiAsync(denEmail, tieuDe, noiDungText, cancellationToken);
 }

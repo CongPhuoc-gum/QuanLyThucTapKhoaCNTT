@@ -27,6 +27,23 @@ public class SmtpEmailSender : IEmailSender
         string tieuDe,
         string noiDung,
         CancellationToken cancellationToken = default)
+        => await GuiCoHtmlAsync(denEmail, tieuDe, noiDung, null, null, cancellationToken);
+
+    public async Task<bool> GuiHtmlAsync(
+        string denEmail,
+        string tieuDe,
+        string noiDungText,
+        string noiDungHtml,
+        CancellationToken cancellationToken = default)
+        => await GuiCoHtmlAsync(denEmail, tieuDe, noiDungText, noiDungHtml, _options.PublicBaseUrl, cancellationToken);
+
+    private async Task<bool> GuiCoHtmlAsync(
+        string denEmail,
+        string tieuDe,
+        string noiDung,
+        string? noiDungHtml,
+        string? publicBaseUrl,
+        CancellationToken cancellationToken)
     {
         if (!_options.Enabled)
         {
@@ -47,6 +64,12 @@ public class SmtpEmailSender : IEmailSender
                 BodyEncoding = System.Text.Encoding.UTF8,
                 SubjectEncoding = System.Text.Encoding.UTF8
             };
+            if (!string.IsNullOrWhiteSpace(noiDungHtml))
+            {
+                var htmlView = AlternateView.CreateAlternateViewFromString(
+                    noiDungHtml, System.Text.Encoding.UTF8, "text/html");
+                message.AlternateViews.Add(htmlView);
+            }
             message.To.Add(denEmail);
 
             using var client = new SmtpClient(_options.Host, _options.Port)

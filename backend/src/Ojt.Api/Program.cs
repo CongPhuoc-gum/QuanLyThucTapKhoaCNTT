@@ -215,7 +215,11 @@ builder.Services.AddScoped<IDanhGiaSanPhamService, DanhGiaSanPhamService>();
 builder.Services.AddScoped<IDiemTongKetService, DiemTongKetService>();
 
 // P5 — thông báo, nhật ký hệ thống, job nhắc hạn nộp
-builder.Services.AddScoped<IThongBaoNotifier, ThongBaoNotifier>();
+builder.Services.AddScoped<IThongBaoNotifier>(sp => new ThongBaoNotifier(
+    sp.GetRequiredService<IAppDbContext>(),
+    sp.GetRequiredService<IEmailSender>(),
+    sp.GetRequiredService<ILogger<ThongBaoNotifier>>(),
+    builder.Configuration["Smtp:PublicBaseUrl"]));
 builder.Services.AddScoped<IThongBaoService, ThongBaoService>();
 builder.Services.AddScoped<INhacHanNopService, NhacHanNopService>();
 builder.Services.AddScoped<INhatKyHeThongService, NhatKyHeThongService>();
