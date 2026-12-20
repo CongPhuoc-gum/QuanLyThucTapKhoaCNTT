@@ -126,8 +126,14 @@ public class ThongBaoService : IThongBaoService
         GuiThongBaoRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro))
-            throw AppException.Forbidden("Chỉ giáo vụ hoặc admin được gửi thông báo.");
+        // Triển khai theo đợt: Trưởng bộ môn/Giảng viên (gồm kiêm nhiệm) gửi cho đúng nhóm thuộc đợt/phiên của mình.
+        if (!string.IsNullOrWhiteSpace(request.NhomTrienKhai))
+        {
+            return await GuiTheoDotAsync(request, cancellationToken);
+        }
+
+        if (!VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro) && !_currentUser.CacVaiTro.Any(v => v is VaiTro.TrungBoMon or VaiTro.GiangVien))
+            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc giảng viên được gửi thông báo.");
 
         if (!string.IsNullOrWhiteSpace(request.MaNguoiDung))
         {
@@ -173,6 +179,122 @@ public class ThongBaoService : IThongBaoService
             request.GuiMail,
             cancellationToken);
 
+        return new GuiThongBaoResponse
+        {
+            SoNguoiNhan = daGui,
+            ThongBaos = Array.Empty<ThongBaoResponse>()
+        };
+    }
+
+    /// <summary>
+    /// Triển khai theo đợt: Trưởng bộ môn gửi cho GVHD/SV/mentor/DN của đợt;
+    /// Giảng viên chỉ gửi cho nhóm SV và mentor thuộc các phiên mình hướng dẫn trong đợt đó.
+    /// GiaoVu/Admin giữ toàn quyền như gửi thường.
+    /// </summary>
+    private async Task<GuiThongBaoResponse> GuiTheoDotAsync(GuiThongBaoRequest request, CancellationToken cancellationToken)
+    {
+        var nhom = request.NhomTrienKhai!.Trim();
+        var cacNhomHopLe = new[] { "SinhVienCuaToi", "GiangVienCuaDot", "MentorCuaDot", "SinhVienCuaDot", "NhanVienDnCuaDot" };
+        if (!cacNhomHopLe.Contains(nhom))
+            throw new AppException(
+                "Nhóm triển khai không hợp lệ.",
+                422,
+                new Dictionary<string, string[]> { ["nhomTrienKhai"] = new[] { $"Chỉ nhận: {string.Join(", ", cacNhomHopLe)}." } });
+        if (string.IsNullOrWhiteSpace(request.MaDot))
+            throw new AppException(
+                "Chưa chọn đợt triển khai.",
+                422,
+                new Dictionary<string, string[]> { ["maDot"] = new[] { "Chọn đợt trước khi gửi thông báo theo đợt." } });
+
+        var dotTonTai = await _db.DotOjts.AsNoTracking().AnyAsync(d => d.Id == request.MaDot, cancellationToken);
+        if (!dotTonTai) throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+
+        var laQuanLyDaoTao = _currentUser.CacVaiTro.Any(v => v is VaiTro.GiaoVu or VaiTro.Admin);
+        var laTruongBoMon = _currentUser.CacVaiTro.Contains(VaiTro.TrungBoMon);
+        var laGiangVien = _currentUser.CacVaiTro.Contains(VaiTro.GiangVien);
+        if (!laQuanLyDaoTao && !laTruongBoMon && !laGiangVien)
+            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc giảng viên hướng dẫn được gửi thông báo theo đợt.");
+
+        List<string> nguoiNhan;
+        switch (nhom)
+        {
+            case "SinhVienCuaToi":
+            {
+                if (!laGiangVien && !laQuanLyDaoTao && !laTruongBoMon)
+                    throw AppException.Forbidden("Chỉ giảng viên hướng dẫn mới gửi được cho nhóm sinh viên của mình.");
+                var maGvCuaToi = await _db.GiangViens.AsNoTracking()
+                    .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung).Select(g => (string?)g.Id).FirstOrDefaultAsync(cancellationToken);
+                var q = _db.PhienOjts.AsNoTracking()
+                    .Where(p => p.MaDot == request.MaDot && p.TrangThai == TrangThaiPhienOjt.DangThucTap);
+                if (maGvCuaToi is not null && !laQuanLyDaoTao && !laTruongBoMon)
+                    q = q.Where(p => p.MaGiangVien == maGvCuaToi);
+                else if (!laQuanLyDaoTao && !laTruongBoMon)
+                    q = q.Where(p => false);
+                nguoiNhan = await q
+                    .Select(p => p.SinhVien != null ? p.SinhVien.MaNguoiDung : null)
+                    .Where(x => x != null).Select(x => x!).Distinct().ToListAsync(cancellationToken);
+                break;
+            }
+            case "GiangVienCuaDot":
+            {
+                if (!laTruongBoMon && !laQuanLyDaoTao)
+                    throw AppException.Forbidden("Chỉ Trưởng bộ môn/Giáo vụ mới gửi được cho giảng viên của đợt.");
+                nguoiNhan = await _db.PhienOjts.AsNoTracking()
+                    .Where(p => p.MaDot == request.MaDot && p.MaGiangVien != null)
+                    .Select(p => p.GiangVien != null ? p.GiangVien.MaNguoiDung : null)
+                    .Where(x => x != null).Select(x => x!).Distinct().ToListAsync(cancellationToken);
+                break;
+            }
+            case "MentorCuaDot":
+            {
+                nguoiNhan = await _db.PhienOjts.AsNoTracking()
+                    .Where(p => p.MaDot == request.MaDot && p.MaNhanVien != null)
+                    .Select(p => p.NhanVien != null ? p.NhanVien.MaNguoiDung : null)
+                    .Where(x => x != null).Select(x => x!).Distinct().ToListAsync(cancellationToken);
+                break;
+            }
+            case "NhanVienDnCuaDot":
+            {
+                var cacDn = await _db.PhienOjts.AsNoTracking()
+                    .Where(p => p.MaDot == request.MaDot).Select(p => p.MaDoanhNghiep).Distinct().ToListAsync(cancellationToken);
+                nguoiNhan = cacDn.Count == 0
+                    ? new List<string>()
+                    : await _db.NhanVienDns.AsNoTracking()
+                        .Where(n => cacDn.Contains(n.MaDoanhNghiep) && n.MaNguoiDung != null)
+                        .Select(n => n.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
+                break;
+            }
+            case "SinhVienCuaDot":
+            {
+                if (!laTruongBoMon && !laQuanLyDaoTao)
+                    throw AppException.Forbidden("Chỉ Trưởng bộ môn/Giáo vụ mới gửi được cho toàn bộ sinh viên của đợt.");
+                nguoiNhan = await _db.PhienOjts.AsNoTracking()
+                    .Where(p => p.MaDot == request.MaDot && p.TrangThai == TrangThaiPhienOjt.DangThucTap)
+                    .Select(p => p.SinhVien != null ? p.SinhVien.MaNguoiDung : null)
+                    .Where(x => x != null).Select(x => x!).Distinct().ToListAsync(cancellationToken);
+                break;
+            }
+            default:
+                nguoiNhan = new List<string>();
+                break;
+        }
+
+        nguoiNhan = nguoiNhan.Where(x => x != _currentUser.MaNguoiDung).Distinct().ToList();
+        if (nguoiNhan.Count == 0)
+            throw AppException.NotFound("Nhóm triển khai chưa có người nhận nào trong đợt đã chọn.");
+
+        if (string.IsNullOrWhiteSpace(request.UrlDiDen))
+            request.UrlDiDen = nhom is "MentorCuaDot" or "NhanVienDnCuaDot" ? "/ung-tuyen" : "/tong-quan";
+
+        var daGui = await _notifier.GuiNhieuAsync(
+            nguoiNhan,
+            LoaiSuKienThongBao.HeThong,
+            request.TieuDe,
+            request.NoiDung,
+            request.UrlDiDen,
+            request.GuiMail,
+            cancellationToken,
+            _currentUser.MaNguoiDung);
         return new GuiThongBaoResponse
         {
             SoNguoiNhan = daGui,

@@ -764,6 +764,7 @@ CREATE TABLE dang_ky_mon (
 CREATE TABLE thong_bao (
     ma_thong_bao CHAR(36) PRIMARY KEY,
     ma_nguoi_dung CHAR(36) NOT NULL,
+    ma_nguoi_gui CHAR(36),
     loai_su_kien VARCHAR(40) NOT NULL,
     tieu_de VARCHAR(150) NOT NULL,
     noi_dung VARCHAR(1000) NOT NULL,

@@ -1203,6 +1203,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("ma_thong_bao").HasColumnType("char(36)").ValueGeneratedNever();
             e.Property(x => x.MaNguoiDung).HasColumnName("ma_nguoi_dung").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaNguoiGui).HasColumnName("ma_nguoi_gui").HasColumnType("char(36)");
             e.Property(x => x.LoaiSuKien).HasColumnName("loai_su_kien").HasMaxLength(40).IsRequired();
             e.Property(x => x.TieuDe).HasColumnName("tieu_de").HasMaxLength(150).IsRequired();
             e.Property(x => x.NoiDung).HasColumnName("noi_dung").HasMaxLength(1000).IsRequired();

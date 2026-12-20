@@ -21,6 +21,7 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
@@ -46,7 +47,8 @@ export function DiemTongKetPage() {
     hasRole(R.Admin) ||
     (hasRole(R.GiangVien) && Boolean(record.maGiangVien) && record.maGiangVien === user?.maGiangVien)
 
-  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [searchParams] = useSearchParams()
+  const [maDot, setMaDot] = useState<string | undefined>(() => searchParams.get('maDot') ?? undefined)
   const [xepLoai, setXepLoai] = useState<string | undefined>(undefined)
   const [anNhomW, setAnNhomW] = useState(true)
   const [trangThaiKhoa, setTrangThaiKhoa] = useState<string | undefined>(undefined)

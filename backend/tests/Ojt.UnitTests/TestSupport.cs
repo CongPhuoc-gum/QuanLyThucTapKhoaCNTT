@@ -86,13 +86,15 @@ internal sealed class FakeThongBaoNotifier : IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null)
     {
         DaGui.Add((maNguoiDung, loaiSuKien, tieuDe, urlDiDen));
         return Task.FromResult<ThongBaoResponse?>(new ThongBaoResponse
         {
             MaThongBao = Guid.NewGuid().ToString(),
             MaNguoiDung = maNguoiDung,
+            MaNguoiGui = maNguoiGui,
             LoaiSuKien = loaiSuKien,
             TieuDe = tieuDe,
             NoiDung = noiDung,
@@ -108,12 +110,13 @@ internal sealed class FakeThongBaoNotifier : IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null)
     {
         var soGui = 0;
         foreach (var maNguoiDung in maNguoiDungs.Distinct())
         {
-            await GuiAsync(maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail, cancellationToken);
+            await GuiAsync(maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail, cancellationToken, maNguoiGui);
             soGui++;
         }
 

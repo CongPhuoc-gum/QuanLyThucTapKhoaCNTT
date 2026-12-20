@@ -35,20 +35,30 @@ import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { formatDateTime } from '../lib/format'
 import type { PagedResult } from '../types/api'
-import type { GuiThongBaoKetQua, NguoiDung, ThongBao } from '../types/models'
-import { R_QUAN_LY } from '../layout/navigation'
+import type { DotOjt, GuiThongBaoKetQua, NguoiDung, ThongBao } from '../types/models'
+import { R, R_QUAN_LY } from '../layout/navigation'
+
+const NHOM_TRIEN_KHAI_OPTIONS = [
+  { value: 'SinhVienCuaToi', label: 'Sinh viên của tôi (GVHD của đợt)' },
+  { value: 'GiangVienCuaDot', label: 'Giảng viên hướng dẫn của đợt (TBM)' },
+  { value: 'MentorCuaDot', label: 'Mentor của các phiên trong đợt' },
+  { value: 'SinhVienCuaDot', label: 'Sinh viên đang thực tập của đợt (TBM)' },
+  { value: 'NhanVienDnCuaDot', label: 'Nhân viên DN liên kết với đợt' },
+]
 
 interface GuiThongBaoValues {
-  kieuGui: 'vaiTro' | 'nguoiDung'
+  kieuGui: 'vaiTro' | 'nguoiDung' | 'theoDot'
   vaiTro?: string
   maNguoiDung?: string
+  maDot?: string
+  nhomTrienKhai?: string
   tieuDe: string
   noiDung: string
   urlDiDen?: string
   guiMail: boolean
 }
 
-/** Thông báo trong ứng dụng: hộp thư của tôi + gửi thông báo thủ công (giáo vụ/admin). */
+/** Thông báo trong ứng dụng: hộp thư của tôi + gửi thông báo thủ công (giáo vụ/admin) và triển khai theo đợt (TBM/GVHD). */
 export function ThongBaoPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
@@ -63,6 +73,12 @@ export function ThongBaoPage() {
   const kieuGui = Form.useWatch('kieuGui', form) ?? 'vaiTro'
 
   const canManage = hasRole(...R_QUAN_LY)
+  const canTrienKhai = canManage || hasRole(R.TrungBoMon, R.GiangVien)
+  const dots = useAsync(async () => {
+    if (!sendOpen || kieuGui !== 'theoDot') return [] as DotOjt[]
+    const trang = await http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 })
+    return trang.items
+  }, [sendOpen, kieuGui])
 
   const list = usePagedList<ThongBao>(
     (page, pageSize) =>
@@ -135,6 +151,8 @@ export function ThongBaoPage() {
       const data = await http.post<GuiThongBaoKetQua>('/thong-bao', {
         maNguoiDung: values.kieuGui === 'nguoiDung' ? values.maNguoiDung : undefined,
         vaiTro: values.kieuGui === 'vaiTro' ? values.vaiTro : undefined,
+        maDot: values.kieuGui === 'theoDot' ? values.maDot : undefined,
+        nhomTrienKhai: values.kieuGui === 'theoDot' ? values.nhomTrienKhai : undefined,
         tieuDe: values.tieuDe,
         noiDung: values.noiDung,
         urlDiDen: values.urlDiDen || undefined,
@@ -229,6 +247,18 @@ export function ThongBaoPage() {
             <Button icon={<CheckOutlined />} onClick={() => void markAllRead()}>
               Đánh dấu tất cả đã đọc
             </Button>
+            {canTrienKhai ? (
+              <Button
+                type="primary"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  form.setFieldsValue({ kieuGui: 'theoDot', guiMail: true })
+                  setSendOpen(true)
+                }}
+              >
+                Triển khai theo đợt
+              </Button>
+            ) : null}
             {canManage ? (
               <>
                 <Popconfirm
@@ -321,7 +351,10 @@ export function ThongBaoPage() {
         {detail ? (
           <div>
             <StatusTag map={LOAI_SU_KIEN_THONG_BAO} value={detail.loaiSuKien} />
-            <div style={{ marginTop: 8, color: '#64748b', fontSize: 12 }}>{formatDateTime(detail.ngayTao)}</div>
+            <div style={{ marginTop: 8, color: '#64748b', fontSize: 12 }}>
+              {formatDateTime(detail.ngayTao)}
+              {detail.hoTenNguoiGui ? ` · Từ: ${detail.hoTenNguoiGui}` : ' · Từ: Hệ thống'}
+            </div>
             <div style={{ marginTop: 16, whiteSpace: 'pre-wrap' }}>{detail.noiDung}</div>
           </div>
         ) : null}
@@ -337,13 +370,19 @@ export function ThongBaoPage() {
         onOk={() => form.submit()}
         forceRender
       >
-        <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Gửi cho một người dùng cụ thể hoặc toàn bộ một vai trò." />
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="Gửi cho một người dùng cụ thể, toàn bộ một vai trò, hoặc triển khai theo đợt (TBM gửi cho GVHD/SV/mentor/DN của đợt; GVHD chỉ gửi cho nhóm sinh viên và mentor của mình)."
+        />
         <Form<GuiThongBaoValues> form={form} layout="vertical" onFinish={submitSend} initialValues={{ kieuGui: 'vaiTro', guiMail: true }}>
           <Form.Item name="kieuGui" label="Gửi theo" rules={[{ required: true }]}>
             <Select
               options={[
                 { value: 'vaiTro', label: 'Vai trò' },
                 { value: 'nguoiDung', label: 'Người dùng cụ thể' },
+                { value: 'theoDot', label: 'Theo đợt (TBM/GVHD triển khai)' },
               ]}
             />
           </Form.Item>
@@ -352,6 +391,21 @@ export function ThongBaoPage() {
             <Form.Item name="vaiTro" label="Vai trò nhận" rules={[{ required: true, message: 'Chọn vai trò nhận.' }]}>
               <Select options={VAI_TRO_OPTIONS} placeholder="Chọn vai trò" />
             </Form.Item>
+          ) : kieuGui === 'theoDot' ? (
+            <>
+              <Form.Item name="maDot" label="Đợt triển khai" rules={[{ required: true, message: 'Chọn đợt.' }]}>
+                <Select
+                  showSearch
+                  loading={dots.loading}
+                  placeholder="Chọn đợt thực tập"
+                  optionFilterProp="label"
+                  options={(dots.data ?? []).map((d) => ({ value: d.maDot, label: d.tenDot }))}
+                />
+              </Form.Item>
+              <Form.Item name="nhomTrienKhai" label="Triển khai cho" rules={[{ required: true, message: 'Chọn nhóm nhận.' }]}>
+                <Select options={NHOM_TRIEN_KHAI_OPTIONS} placeholder="Chọn nhóm nhận trong đợt" />
+              </Form.Item>
+            </>
           ) : (
             <Form.Item name="maNguoiDung" label="Người nhận" rules={[{ required: true, message: 'Chọn người nhận.' }]}>
               <Select

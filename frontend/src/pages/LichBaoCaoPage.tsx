@@ -18,6 +18,7 @@ import {
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
@@ -50,7 +51,8 @@ export function LichBaoCaoPage() {
   const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
   const laGiangVien = hasRole(R.GiangVien)
 
-  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [searchParams] = useSearchParams()
+  const [maDot, setMaDot] = useState<string | undefined>(() => searchParams.get('maDot') ?? undefined)
   const [loai, setLoai] = useState<string | undefined>(undefined)
   const [daKhoa, setDaKhoa] = useState<string | undefined>(undefined)
 

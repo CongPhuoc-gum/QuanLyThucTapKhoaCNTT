@@ -24,6 +24,7 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { useAsync } from '../lib/hooks'
@@ -60,7 +61,8 @@ export function HoiDongPage() {
   const canQuanLy = hasRole(...R_TRUONG_BO_MON_ADMIN)
   const laGiangVien = hasRole(R.GiangVien)
 
-  const [maDot, setMaDot] = useState<string | undefined>(undefined)
+  const [searchParams] = useSearchParams()
+  const [maDot, setMaDot] = useState<string | undefined>(() => searchParams.get('maDot') ?? undefined)
   const [saving, setSaving] = useState(false)
   const [daChon, setDaChon] = useState<HoiDong | null>(null)
 

@@ -574,7 +574,9 @@ public class LichBaoCaoService : ILichBaoCaoService
             "Vui lòng xem chi tiết và nộp bài đúng hạn trong mục Lịch báo cáo." +
             (tenBieuMau is null ? "" : $" Biểu mẫu đính kèm: {tenBieuMau}.");
 
-        await _notifier.GuiNhieuAsync(nguoiNhan, LoaiSuKienThongBao.LichBaoCao, tieuDe, noiDung, "/lich-bao-cao", guiMail: true, cancellationToken);
+        await _notifier.GuiNhieuAsync(
+            nguoiNhan, LoaiSuKienThongBao.LichBaoCao, tieuDe, noiDung,
+            $"/lich-bao-cao?maDot={lich.MaDot}&maLich={lich.Id}", guiMail: true, cancellationToken);
     }
 
     private static TimeZoneInfo TimMuiGioVietNam()

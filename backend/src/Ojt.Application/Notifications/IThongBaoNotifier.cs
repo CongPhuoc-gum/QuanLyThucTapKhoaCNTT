@@ -15,7 +15,8 @@ public interface IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null);
 
     Task<int> GuiNhieuAsync(
         IEnumerable<string> maNguoiDungs,
@@ -24,7 +25,8 @@ public interface IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null);
 
     /// <summary>Kiểm tra đã từng gửi cùng loại sự kiện + URL cho người dùng (chống nhắc trùng).</summary>
     Task<bool> DaGuiTruocDoAsync(

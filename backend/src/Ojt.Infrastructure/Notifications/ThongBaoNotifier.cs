@@ -33,7 +33,8 @@ public class ThongBaoNotifier : IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null)
     {
         try
         {
@@ -49,6 +50,7 @@ public class ThongBaoNotifier : IThongBaoNotifier
             var thongBao = new ThongBao
             {
                 MaNguoiDung = maNguoiDung,
+                MaNguoiGui = string.IsNullOrWhiteSpace(maNguoiGui) ? null : maNguoiGui.Trim(),
                 LoaiSuKien = loaiSuKien,
                 TieuDe = CatBatBuoc(tieuDe, 150),
                 NoiDung = CatBatBuoc(noiDung, 1000),
@@ -89,13 +91,14 @@ public class ThongBaoNotifier : IThongBaoNotifier
         string noiDung,
         string? urlDiDen = null,
         bool guiMail = true,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? maNguoiGui = null)
     {
         var soGui = 0;
         foreach (var maNguoiDung in maNguoiDungs.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct())
         {
             var ketQua = await GuiAsync(
-                maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail, cancellationToken);
+                maNguoiDung, loaiSuKien, tieuDe, noiDung, urlDiDen, guiMail, cancellationToken, maNguoiGui);
             if (ketQua is not null) soGui++;
         }
 
@@ -126,6 +129,8 @@ internal static class ThongBaoMapper
     {
         MaThongBao = x.Id,
         MaNguoiDung = x.MaNguoiDung,
+        MaNguoiGui = x.MaNguoiGui,
+        HoTenNguoiGui = x.MaNguoiGui is null ? null : x.NguoiGui?.HoTen,
         LoaiSuKien = x.LoaiSuKien,
         TieuDe = x.TieuDe,
         NoiDung = x.NoiDung,

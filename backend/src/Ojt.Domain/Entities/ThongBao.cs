@@ -11,6 +11,9 @@ public class ThongBao : IDeleteAuditable
     /// <summary>Người nhận thông báo (FK nguoi_dung).</summary>
     public string MaNguoiDung { get; set; } = string.Empty;
 
+    /// <summary>Người gửi thông báo (FK nguoi_dung); null = hệ thống tự động.</summary>
+    public string? MaNguoiGui { get; set; }
+
     /// <summary>Loại sự kiện nghiệp vụ (xem <see cref="Constants.LoaiSuKienThongBao"/>).</summary>
     public string LoaiSuKien { get; set; } = string.Empty;
 
@@ -33,4 +36,6 @@ public class ThongBao : IDeleteAuditable
     public bool DaXoa { get; set; }
 
     public NguoiDung? NguoiDung { get; set; }
+
+    public NguoiDung? NguoiGui { get; set; }
 }

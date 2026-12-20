@@ -1031,6 +1031,8 @@ export interface ThongBao {
   tieuDe: string
   noiDung: string
   urlDiDen: string | null
+  maNguoiGui: string | null
+  hoTenNguoiGui: string | null
   daDoc: boolean
   daGuiMail: boolean
   ngayDoc: string | null

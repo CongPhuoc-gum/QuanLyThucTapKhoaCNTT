@@ -22,6 +22,8 @@ public class ThongBaoResponse
     public string TieuDe { get; set; } = string.Empty;
     public string NoiDung { get; set; } = string.Empty;
     public string? UrlDiDen { get; set; }
+    public string? MaNguoiGui { get; set; }
+    public string? HoTenNguoiGui { get; set; }
     public bool DaDoc { get; set; }
     public bool DaGuiMail { get; set; }
     public DateTime? NgayDoc { get; set; }
@@ -30,11 +32,21 @@ public class ThongBaoResponse
 
 /// <summary>
 /// Giáo vụ/Admin gửi thông báo thủ công cho một người dùng hoặc toàn bộ một vai trò.
-/// Phải truyền đúng một trong hai: MaNguoiDung hoặc VaiTro.
+/// Trưởng bộ môn/Giảng viên gửi theo đợt: truyền MaDot + NhomTrienKhai.
+/// Phải truyền đúng một trong các cách: MaNguoiDung, VaiTro, hoặc (MaDot + NhomTrienKhai).
 /// </summary>
 public class GuiThongBaoRequest
 {
     public string? MaNguoiDung { get; set; }
+
+    /// <summary>Đợt triển khai (khi NhomTrienKhai có giá trị).</summary>
+    public string? MaDot { get; set; }
+
+    /// <summary>
+    /// Nhóm triển khai trong đợt: SinhVienCuaToi | GiangVienCuaDot | MentorCuaDot |
+    /// SinhVienCuaDot | NhanVienDnCuaDot. Bỏ trống = gửi theo MaNguoiDung/VaiTro như cũ.
+    /// </summary>
+    public string? NhomTrienKhai { get; set; }
 
     /// <summary>Một trong 8 vai trò (xem VaiTro).</summary>
     public string? VaiTro { get; set; }

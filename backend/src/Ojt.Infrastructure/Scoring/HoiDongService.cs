@@ -439,7 +439,7 @@ public class HoiDongService : IHoiDongService
                             LoaiSuKienThongBao.HeThong,
                             $"Phân công hội đồng chấm điểm: {hoiDong.TenHoiDong}",
                             $"Bạn được phân công vào hội đồng \"{hoiDong.TenHoiDong}\" gồm {cacSvTheoMuc[i].Count} sinh viên. Vui lòng vào mục Hội đồng chấm điểm để nhập điểm khi được yêu cầu.",
-                            "/hoi-dong",
+                            $"/hoi-dong?maDot={hoiDong.MaDot}",
                             cancellationToken: cancellationToken);
                     }
                     catch

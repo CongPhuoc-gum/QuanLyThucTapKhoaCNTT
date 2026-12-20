@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Ojt.Application.Common;
 using Ojt.Application.Internship;
 using Ojt.Application.Internship.Dtos;
+using Ojt.Application.Notifications.Dtos;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
@@ -609,6 +610,80 @@ public class BieuMauFileQldtTests
         Assert.Contains("Mở trong hệ thống OJT", html);
         Assert.Null(Ojt.Infrastructure.Notifications.MailHtmlBuilder.TaoLinkTuyetDoi("/x", null));
         Assert.Equal("https://example.com/a", Ojt.Infrastructure.Notifications.MailHtmlBuilder.TaoLinkTuyetDoi("https://example.com/a", "https://ojt-ute.vercel.app"));
+    }
+    [Fact]
+    public async Task GuiThongBaoTheoDot_TruongBoMonVaGiangVien_DungPhamVi()
+    {
+        var db = TestSupport.TaoDb();
+        var dot = await ThemDotAsync(db);
+
+        var tbmUser = await TestSupport.ThemNguoiDungAsync(db, "tbm@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var gvUser = await TestSupport.ThemNguoiDungAsync(db, "gvhd@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var gvKhacUser = await TestSupport.ThemNguoiDungAsync(db, "gvkhac@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var svUser = await TestSupport.ThemNguoiDungAsync(db, "sv-dot@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var mentorUser = await TestSupport.ThemNguoiDungAsync(db, "mentor-dot@gmail.com", vaiTro: VaiTro.NhanVienDN);
+
+        var gv = new GiangVien { MaNguoiDung = gvUser.Id, MaSoGiangVien = "GV-DOT" };
+        var gvKhac = new GiangVien { MaNguoiDung = gvKhacUser.Id, MaSoGiangVien = "GV-KHAC" };
+        var mentor = new NhanVienDn { MaNguoiDung = mentorUser.Id, MaDoanhNghiep = "dn-dot", VaiTroNoiBo = VaiTroNoiBo.Mentor };
+        var sinhVien = new SinhVien { MaNguoiDung = svUser.Id, MaSoSinhVien = "SV-DOT" };
+        db.GiangViens.AddRange(gv, gvKhac);
+        db.NhanVienDns.Add(mentor);
+        db.SinhViens.Add(sinhVien);
+        db.PhienOjts.Add(new PhienOjt
+        {
+            MaDot = dot.Id,
+            MaSinhVien = sinhVien.Id,
+            MaDoanhNghiep = "dn-dot",
+            MaGiangVien = gv.Id,
+            MaNhanVien = mentor.Id,
+            TrangThai = TrangThaiPhienOjt.DangThucTap
+        });
+        await db.SaveChangesAsync();
+
+        var notifier = new FakeThongBaoNotifier();
+
+        // Trưởng bộ môn (kiêm nhiệm qua VaiTroPhu) gửi cho GV của đợt.
+        var svcTbm = new Ojt.Infrastructure.Notifications.ThongBaoService(db,
+            new FakeCurrentUser { MaNguoiDung = tbmUser.Id, VaiTro = VaiTro.GiangVien, VaiTroPhu = VaiTro.TrungBoMon }, notifier);
+        var kq1 = await svcTbm.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id,
+            NhomTrienKhai = "GiangVienCuaDot",
+            TieuDe = "Nhắc nộp phiếu điểm",
+            NoiDung = "GVHD nộp phiếu trước thứ Sáu.",
+            GuiMail = true
+        });
+        Assert.Equal(1, kq1.SoNguoiNhan);
+        Assert.Contains(notifier.DaGui, t => t.MaNguoiDung == gvUser.Id);
+
+        // Giảng viên chỉ gửi được cho sinh viên của mình trong đợt.
+        notifier.DaGui.Clear();
+        var svcGv = new Ojt.Infrastructure.Notifications.ThongBaoService(db,
+            new FakeCurrentUser { MaNguoiDung = gvUser.Id, VaiTro = VaiTro.GiangVien }, notifier);
+        var kq2 = await svcGv.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id,
+            NhomTrienKhai = "SinhVienCuaToi",
+            TieuDe = "Nhắc nộp nhật ký",
+            NoiDung = "Nộp nhật ký tuần này trước Chủ nhật.",
+            GuiMail = true
+        });
+        Assert.Equal(1, kq2.SoNguoiNhan);
+        Assert.Contains(notifier.DaGui, t => t.MaNguoiDung == svUser.Id);
+
+        // GV khác (không phụ trách phiên nào của đợt) -> không có người nhận thuộc phạm vi.
+        var svcKhac = new Ojt.Infrastructure.Notifications.ThongBaoService(db,
+            new FakeCurrentUser { MaNguoiDung = gvKhacUser.Id, VaiTro = VaiTro.GiangVien }, notifier);
+        var loi = await Assert.ThrowsAsync<AppException>(() => svcKhac.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id,
+            NhomTrienKhai = "SinhVienCuaToi",
+            TieuDe = "Lạc phạm vi",
+            NoiDung = "Không gửi được.",
+            GuiMail = true
+        }));
+        Assert.Equal(404, loi.StatusCode);
     }
 }
 
