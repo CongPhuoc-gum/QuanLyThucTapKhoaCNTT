@@ -225,9 +225,9 @@ public class ThongBaoService : IThongBaoService
             {
                 if (!laGiangVien && !laQuanLyDaoTao && !laTruongBoMon)
                     throw AppException.Forbidden("Chỉ giảng viên hướng dẫn mới gửi được cho nhóm sinh viên của mình.");
-                var maGvCuaToi = await _db.GiangViens.AsNoTracking()
+                var maGvCuaToi = await _db.GiangViens.AsNoTracking().IgnoreQueryFilters()
                     .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung).Select(g => (string?)g.Id).FirstOrDefaultAsync(cancellationToken);
-                var q = _db.PhienOjts.AsNoTracking()
+                var q = _db.PhienOjts.AsNoTracking().IgnoreQueryFilters()
                     .Where(p => p.MaDot == request.MaDot && p.TrangThai == TrangThaiPhienOjt.DangThucTap);
                 if (maGvCuaToi is not null && !laQuanLyDaoTao && !laTruongBoMon)
                     q = q.Where(p => p.MaGiangVien == maGvCuaToi);
@@ -236,7 +236,7 @@ public class ThongBaoService : IThongBaoService
                 var cacMaSv = await q.Select(p => p.MaSinhVien).Distinct().ToListAsync(cancellationToken);
                 nguoiNhan = cacMaSv.Count == 0
                     ? new List<string>()
-                    : await _db.SinhViens.AsNoTracking()
+                    : await _db.SinhViens.AsNoTracking().IgnoreQueryFilters()
                         .Where(sv => cacMaSv.Contains(sv.Id) && sv.MaNguoiDung != null)
                         .Select(sv => sv.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
                 break;
@@ -245,35 +245,35 @@ public class ThongBaoService : IThongBaoService
             {
                 if (!laTruongBoMon && !laQuanLyDaoTao)
                     throw AppException.Forbidden("Chỉ Trưởng bộ môn/Giáo vụ mới gửi được cho giảng viên của đợt.");
-                var cacMaGv = await _db.PhienOjts.AsNoTracking()
+                var cacMaGv = await _db.PhienOjts.AsNoTracking().IgnoreQueryFilters()
                     .Where(p => p.MaDot == request.MaDot && p.MaGiangVien != null)
                     .Select(p => p.MaGiangVien!).Distinct().ToListAsync(cancellationToken);
                 nguoiNhan = cacMaGv.Count == 0
                     ? new List<string>()
-                    : await _db.GiangViens.AsNoTracking()
+                    : await _db.GiangViens.AsNoTracking().IgnoreQueryFilters()
                         .Where(g => cacMaGv.Contains(g.Id) && g.MaNguoiDung != null)
                         .Select(g => g.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
                 break;
             }
             case "MentorCuaDot":
             {
-                var cacMaMentor = await _db.PhienOjts.AsNoTracking()
+                var cacMaMentor = await _db.PhienOjts.AsNoTracking().IgnoreQueryFilters()
                     .Where(p => p.MaDot == request.MaDot && p.MaNhanVien != null)
                     .Select(p => p.MaNhanVien!).Distinct().ToListAsync(cancellationToken);
                 nguoiNhan = cacMaMentor.Count == 0
                     ? new List<string>()
-                    : await _db.NhanVienDns.AsNoTracking()
+                    : await _db.NhanVienDns.AsNoTracking().IgnoreQueryFilters()
                         .Where(n => cacMaMentor.Contains(n.Id) && n.MaNguoiDung != null)
                         .Select(n => n.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
                 break;
             }
             case "NhanVienDnCuaDot":
             {
-                var cacDn = await _db.PhienOjts.AsNoTracking()
+                var cacDn = await _db.PhienOjts.AsNoTracking().IgnoreQueryFilters()
                     .Where(p => p.MaDot == request.MaDot).Select(p => p.MaDoanhNghiep).Distinct().ToListAsync(cancellationToken);
                 nguoiNhan = cacDn.Count == 0
                     ? new List<string>()
-                    : await _db.NhanVienDns.AsNoTracking()
+                    : await _db.NhanVienDns.AsNoTracking().IgnoreQueryFilters()
                         .Where(n => cacDn.Contains(n.MaDoanhNghiep) && n.MaNguoiDung != null)
                         .Select(n => n.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
                 break;
@@ -282,12 +282,12 @@ public class ThongBaoService : IThongBaoService
             {
                 if (!laTruongBoMon && !laQuanLyDaoTao)
                     throw AppException.Forbidden("Chỉ Trưởng bộ môn/Giáo vụ mới gửi được cho toàn bộ sinh viên của đợt.");
-                var cacMaSvToanDot = await _db.PhienOjts.AsNoTracking()
+                var cacMaSvToanDot = await _db.PhienOjts.AsNoTracking().IgnoreQueryFilters()
                     .Where(p => p.MaDot == request.MaDot && p.TrangThai == TrangThaiPhienOjt.DangThucTap)
                     .Select(p => p.MaSinhVien).Distinct().ToListAsync(cancellationToken);
                 nguoiNhan = cacMaSvToanDot.Count == 0
                     ? new List<string>()
-                    : await _db.SinhViens.AsNoTracking()
+                    : await _db.SinhViens.AsNoTracking().IgnoreQueryFilters()
                         .Where(sv => cacMaSvToanDot.Contains(sv.Id) && sv.MaNguoiDung != null)
                         .Select(sv => sv.MaNguoiDung!).Distinct().ToListAsync(cancellationToken);
                 break;
