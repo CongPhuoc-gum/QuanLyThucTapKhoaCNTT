@@ -8,6 +8,7 @@ using Ojt.Application.DeXuatDoanhNghiep.Dtos;
 using Ojt.Application.Notifications;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Notifications;
 
 namespace Ojt.Infrastructure.Companies;
 
@@ -325,7 +326,10 @@ public class DoanhNghiepService : IDoanhNghiepService
             {
                 try
                 {
-                    await _email.GuiAsync(email, "Thông báo ngừng hợp tác — Hệ thống OJT", noiDung, cancellationToken);
+                    var html = MailHtmlBuilder.Dung(
+                        "Thông báo ngừng hợp tác — Hệ thống OJT", noiDung, "/doanh-nghiep",
+                        _configuration["Smtp:PublicBaseUrl"], nhanVien.NguoiDung?.HoTen);
+                    await _email.GuiHtmlAsync(email, "Thông báo ngừng hợp tác — Hệ thống OJT", noiDung, html, cancellationToken);
                 }
                 catch
                 {
@@ -429,7 +433,8 @@ public class DoanhNghiepService : IDoanhNghiepService
             cancellationToken: cancellationToken);
 
         var daGuiMail = await NhanVienDnAccountHelper.GuiMailTaiKhoanAsync(
-            _email, email, nguoiDung.HoTen, MatKhauMacDinh, doanhNghiep.TenDoanhNghiep, cancellationToken);
+            _email, email, nguoiDung.HoTen, MatKhauMacDinh, doanhNghiep.TenDoanhNghiep, cancellationToken,
+            _configuration["Smtp:PublicBaseUrl"]);
 
         return new ThemNhanVienDnResponse
         {

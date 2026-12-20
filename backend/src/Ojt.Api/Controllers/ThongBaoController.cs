@@ -103,6 +103,16 @@ public class ThongBaoController : ControllerBase
         return Ok(ApiResponse<ThongBaoResponse>.Ok(data, "Đã đánh dấu đã đọc.", TraceId));
     }
 
+    /// <summary>Danh mục mẫu mail nghiệp vụ (chọn mẫu khi gửi thông báo).</summary>
+    [HttpGet("mau-mail")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<MauMailResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> DanhSachMauMail(CancellationToken cancellationToken)
+    {
+        var data = await _service.DanhSachMauMailAsync(cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<MauMailResponse>>.Ok(data, null, TraceId));
+    }
+
     /// <summary>Gửi lại email cho một thông báo của chính người dùng.</summary>
     [HttpPost("{maThongBao}/gui-lai-mail")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]

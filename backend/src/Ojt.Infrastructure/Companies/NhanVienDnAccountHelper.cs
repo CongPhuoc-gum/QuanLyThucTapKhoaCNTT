@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Ojt.Application.Common;
 using Ojt.Domain.Constants;
+using Ojt.Infrastructure.Notifications;
 using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Companies;
@@ -79,20 +80,23 @@ internal static class NhanVienDnAccountHelper
         string hoTen,
         string matKhauMacDinh,
         string tenDoanhNghiep,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? publicBaseUrl = null)
     {
         try
         {
-            return await email.GuiAsync(
-                denEmail,
-                "Tài khoản truy cập hệ thống thực tập OJT",
-                $"Xin chào {hoTen},\n\n"
-                + $"Doanh nghiệp {tenDoanhNghiep} đã được cấp tài khoản trên hệ thống thực tập OJT của Khoa Công nghệ thông tin.\n"
-                + $"Tài khoản đăng nhập: {denEmail}\n"
-                + $"Mật khẩu mặc định: {matKhauMacDinh}\n\n"
-                + "Vui lòng đăng nhập bằng email trên và đổi mật khẩu ngay sau lần đăng nhập đầu tiên tại mục \"Tài khoản của tôi\".\n"
-                + "Nếu xảy ra lỗi đăng nhập, xin liên hệ giáo vụ phụ trách thực tập.",
-                cancellationToken);
+            var mau = MauMailCatalog.TatCa.First(m => m.MaMau == "CapTaiKhoanDn");
+            var dien = new Dictionary<string, string?>
+            {
+                ["{TenNguoiNhan}"] = hoTen,
+                ["{TenDoanhNghiep}"] = tenDoanhNghiep,
+                ["{EmailDangNhap}"] = denEmail,
+                ["{MatKhauMacDinh}"] = matKhauMacDinh
+            };
+            var tieuDe = MauMailCatalog.DienBien(mau.TieuDeMau, dien);
+            var noiDung = MauMailCatalog.DienBien(mau.NoiDungMau, dien);
+            var html = MailHtmlBuilder.Dung(tieuDe, noiDung, "/tai-khoan", publicBaseUrl, hoTen);
+            return await email.GuiHtmlAsync(denEmail, tieuDe, noiDung, html, cancellationToken);
         }
         catch
         {

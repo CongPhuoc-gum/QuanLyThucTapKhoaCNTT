@@ -23,6 +23,9 @@ public interface IThongBaoService
 
     Task XoaAsync(string maThongBao, CancellationToken cancellationToken = default);
 
+    /// <summary>Danh mục mẫu mail nghiệp vụ (dùng cho form gửi thông báo chọn mẫu).</summary>
+    Task<IReadOnlyList<Dtos.MauMailResponse>> DanhSachMauMailAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Gửi lại email cho thông báo của chính người dùng đang đăng nhập.</summary>
     Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default);
 

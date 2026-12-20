@@ -37,7 +37,7 @@ import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { formatDateTime } from '../lib/format'
 import type { PagedResult } from '../types/api'
-import type { DotOjt, GuiThongBaoKetQua, NguoiDung, ThongBao } from '../types/models'
+import type { DotOjt, GuiThongBaoKetQua, MauMail, NguoiDung, ThongBao } from '../types/models'
 import { R, R_QUAN_LY } from '../layout/navigation'
 
 const NHOM_TRIEN_KHAI_OPTIONS = [
@@ -54,6 +54,7 @@ interface GuiThongBaoValues {
   maNguoiDung?: string
   maDot?: string
   nhomTrienKhai?: string
+  maMau?: string
   tieuDe: string
   noiDung: string
   urlDiDen?: string
@@ -100,6 +101,21 @@ export function ThongBaoPage() {
     const result = await http.get<PagedResult<NguoiDung>>('/nguoi-dung', { page: 1, pageSize: 300 })
     return result.items
   }, [sendOpen, kieuGui])
+
+  const mauMails = useAsync(async () => {
+    if (!sendOpen) return [] as MauMail[]
+    return http.get<MauMail[]>('/thong-bao/mau-mail')
+  }, [sendOpen])
+
+  const apDungMau = (maMau: string) => {
+    const mau = (mauMails.data ?? []).find((m) => m.maMau === maMau)
+    if (!mau) return
+    form.setFieldsValue({
+      tieuDe: mau.tieuDeMau,
+      noiDung: mau.noiDungMau,
+      urlDiDen: mau.urlMacDinh ?? undefined,
+    })
+  }
 
   const openDetail = async (item: ThongBao) => {
     setDetail(item)
@@ -441,6 +457,22 @@ export function ThongBaoPage() {
               />
             </Form.Item>
           )}
+
+          <Form.Item
+            name="maMau"
+            label="Mẫu mail nghiệp vụ (chọn để tự điền tiêu đề/nội dung)"
+            extra="Chọn mẫu theo nhu cầu gửi (mời phỏng vấn, nhắc hạn nộp bài, cấp tài khoản…); sửa biến trong ngoặc {} trước khi gửi."
+          >
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn mẫu mail có sẵn…"
+              loading={mauMails.loading}
+              options={(mauMails.data ?? []).map((m) => ({ value: m.maMau, label: `${m.tenMau} (${m.nhomNguoiNhan})` }))}
+              onChange={(v) => v && apDungMau(v)}
+            />
+          </Form.Item>
 
           <Form.Item
             name="tieuDe"

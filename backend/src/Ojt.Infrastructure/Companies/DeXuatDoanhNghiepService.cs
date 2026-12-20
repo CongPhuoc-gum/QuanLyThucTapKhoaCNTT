@@ -7,6 +7,7 @@ using Ojt.Application.DeXuatDoanhNghiep.Dtos;
 using Ojt.Application.Notifications;
 using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
+using Ojt.Infrastructure.Notifications;
 
 namespace Ojt.Infrastructure.Companies;
 
@@ -40,6 +41,8 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
     }
 
     private string MatKhauMacDinh => _configuration["Auth:DefaultPassword"] ?? "Abc123456@";
+
+    private string? _publicBaseUrl => _configuration["Smtp:PublicBaseUrl"];
 
     // Duyệt/từ chối đề xuất: Trưởng bộ môn/Trưởng khoa (kể cả kiêm nhiệm qua CacVaiTro) hoặc Admin.
     private string? VaiTroDuyet => _currentUser.CacVaiTro
@@ -234,14 +237,15 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
         {
             try
             {
-                await _email.GuiAsync(
+                var mauCamOn = MauMailCatalog.TatCa.First(m => m.MaMau == "ThuCamOnDn");
+                var dienCamOn = new Dictionary<string, string?> { ["{TenDoanhNghiep}"] = deXuat.TenDoanhNghiep };
+                var tieuDeCamOn = MauMailCatalog.DienBien(mauCamOn.TieuDeMau, dienCamOn);
+                var noiDungCamOn = MauMailCatalog.DienBien(mauCamOn.NoiDungMau, dienCamOn);
+                await _email.GuiHtmlAsync(
                     deXuat.EmailLienHe,
-                    "Cảm ơn doanh nghiệp — Đề xuất hợp tác thực tập OJT đã được duyệt",
-                    $"Kính gửi {deXuat.TenDoanhNghiep},\n\n"
-                    + "Khoa Công nghệ thông tin cảm ơn doanh nghiệp đã quan tâm và đồng ý hợp tác trong chương trình thực tập (OJT) cho sinh viên. "
-                    + "Đề xuất ghi nhận doanh nghiệp đã được Khoa phê duyệt.\n\n"
-                    + "Giáo vụ sẽ liên hệ để tạo hồ sơ doanh nghiệp trên hệ thống và cấp tài khoản cho đầu mối nhân sự của doanh nghiệp.\n"
-                    + "Trân trọng cảm ơn sự đồng hành của doanh nghiệp.",
+                    tieuDeCamOn,
+                    noiDungCamOn,
+                    MailHtmlBuilder.Dung(tieuDeCamOn, noiDungCamOn, null, _publicBaseUrl, deXuat.TenDoanhNghiep),
                     cancellationToken);
             }
             catch
@@ -593,7 +597,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
             {
                 daGuiMail = await NhanVienDnAccountHelper.GuiMailTaiKhoanAsync(
                     _email, nguoiDung.Email, nguoiDung.HoTen, MatKhauMacDinh,
-                    doanhNghiep.TenDoanhNghiep, cancellationToken);
+                    doanhNghiep.TenDoanhNghiep, cancellationToken, _publicBaseUrl);
             }
 
             ketQua.TaiKhoanDaTao.Add(new TaiKhoanNhanVienDnDaCap

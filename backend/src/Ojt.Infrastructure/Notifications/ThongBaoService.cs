@@ -320,6 +320,9 @@ public class ThongBaoService : IThongBaoService
         };
     }
 
+    public Task<IReadOnlyList<MauMailResponse>> DanhSachMauMailAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(MauMailCatalog.TatCa);
+
     public async Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default)
     {
         var maNguoiDung = MaNguoiDungHienTai();

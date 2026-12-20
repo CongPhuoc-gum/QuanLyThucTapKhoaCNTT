@@ -6,6 +6,7 @@ using Ojt.Application.Notifications;
 using Ojt.Application.Recruitment;
 using Ojt.Application.Recruitment.Dtos;
 using Ojt.Domain.Constants;
+using Ojt.Infrastructure.Notifications;
 using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Recruitment;
@@ -18,19 +19,22 @@ public class UngTuyenService : IUngTuyenService
     private readonly IAuditLogger _audit;
     private readonly IEmailSender _email;
     private readonly IThongBaoNotifier _notifier;
+    private readonly string? _publicBaseUrl;
 
     public UngTuyenService(
         IAppDbContext db,
         ICurrentUser currentUser,
         IAuditLogger audit,
         IEmailSender email,
-        IThongBaoNotifier notifier)
+        IThongBaoNotifier notifier,
+        string? publicBaseUrl = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
         _email = email;
         _notifier = notifier;
+        _publicBaseUrl = publicBaseUrl;
     }
 
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
@@ -420,11 +424,21 @@ public class UngTuyenService : IUngTuyenService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
-        var daGui = await _email.GuiAsync(
+        var mauMoiPv = MauMailCatalog.TatCa.First(m => m.MaMau == "MoiPhongVan");
+        var dienBienMoiPv = new Dictionary<string, string?>
+        {
+            ["{TenViTri}"] = hoSo.BaiTuyenDung?.TenViTri ?? "thực tập",
+            ["{TenDoanhNghiep}"] = hoSo.BaiTuyenDung?.DoanhNghiep?.TenDoanhNghiep ?? "doanh nghiệp",
+            ["{ThoiGian}"] = request.NgayPhongVan.ToString("dd/MM/yyyy HH:mm")
+        };
+        var daGui = await _email.GuiHtmlAsync(
             hoSo.SinhVien!.NguoiDung.Email,
-            "Mời phỏng vấn thực tập",
-            $"Bạn được mời phỏng vấn online cho vị trí {hoSo.BaiTuyenDung?.TenViTri} " +
-            $"vào {request.NgayPhongVan:dd/MM/yyyy HH:mm}.",
+            MauMailCatalog.DienBien(mauMoiPv.TieuDeMau, dienBienMoiPv),
+            MauMailCatalog.DienBien(mauMoiPv.NoiDungMau, dienBienMoiPv),
+            MailHtmlBuilder.Dung(
+                MauMailCatalog.DienBien(mauMoiPv.TieuDeMau, dienBienMoiPv),
+                MauMailCatalog.DienBien(mauMoiPv.NoiDungMau, dienBienMoiPv),
+                $"/ung-tuyen?maBai={hoSo.MaBai}", _publicBaseUrl, hoSo.SinhVien.NguoiDung.HoTen),
             cancellationToken);
 
         // Thông báo trong ứng dụng (email đã gửi ở trên nên không gửi trùng)
@@ -513,10 +527,31 @@ public class UngTuyenService : IUngTuyenService
                 if (tx is not null) await tx.DisposeAsync();
             }
 
-            daGui = await _email.GuiAsync(
+            var mauDat = MauMailCatalog.TatCa.First(m => m.MaMau == "KetQuaPhongVan_Dat");
+            var tenMentorDat = string.IsNullOrWhiteSpace(hoSo.MaMentor)
+                ? "mentor phụ trách"
+                : await _db.NhanVienDns.AsNoTracking()
+                    .Where(n => n.Id == hoSo.MaMentor)
+                    .Select(n => n.NguoiDung != null ? n.NguoiDung.HoTen : null)
+                    .FirstOrDefaultAsync(cancellationToken) ?? "mentor phụ trách";
+            var tenDnDat = await _db.DoanhNghieps.AsNoTracking()
+                .Where(d => d.Id == hoSo.BaiTuyenDung!.MaDoanhNghiep)
+                .Select(d => d.TenDoanhNghiep).FirstOrDefaultAsync(cancellationToken) ?? "doanh nghiệp";
+            var dienDat = new Dictionary<string, string?>
+            {
+                ["{TenNguoiNhan}"] = hoSo.SinhVien!.NguoiDung.HoTen,
+                ["{TenViTri}"] = tenViTri,
+                ["{TenDoanhNghiep}"] = tenDnDat,
+                ["{TenMentor}"] = tenMentorDat
+            };
+            daGui = await _email.GuiHtmlAsync(
                 hoSo.SinhVien!.NguoiDung.Email,
-                "Kết quả phỏng vấn thực tập",
-                $"Chúc mừng! Bạn đã được tiếp nhận vào vị trí {tenViTri}.",
+                MauMailCatalog.DienBien(mauDat.TieuDeMau, dienDat),
+                MauMailCatalog.DienBien(mauDat.NoiDungMau, dienDat),
+                MailHtmlBuilder.Dung(
+                    MauMailCatalog.DienBien(mauDat.TieuDeMau, dienDat),
+                    MauMailCatalog.DienBien(mauDat.NoiDungMau, dienDat),
+                    "/phien-ojt", _publicBaseUrl, hoSo.SinhVien.NguoiDung.HoTen),
                 cancellationToken);
 
             await _notifier.GuiAsync(
@@ -562,11 +597,26 @@ public class UngTuyenService : IUngTuyenService
             soLuongConLai = bai?.SoLuongConLai ?? 0;
             phienBan = bai?.PhienBan ?? 0;
 
-            daGui = await _email.GuiAsync(
+            var mauKhong = MauMailCatalog.TatCa.First(m => m.MaMau == "KetQuaPhongVan_Khong");
+            var tenDnKhong = await _db.DoanhNghieps.AsNoTracking()
+                .Where(d => d.Id == hoSo.BaiTuyenDung!.MaDoanhNghiep)
+                .Select(d => d.TenDoanhNghiep).FirstOrDefaultAsync(cancellationToken) ?? "doanh nghiệp";
+            var dienKhong = new Dictionary<string, string?>
+            {
+                ["{TenNguoiNhan}"] = hoSo.SinhVien!.NguoiDung.HoTen,
+                ["{TenViTri}"] = tenViTri,
+                ["{TenDoanhNghiep}"] = tenDnKhong
+            };
+            daGui = await _email.GuiHtmlAsync(
                 hoSo.SinhVien!.NguoiDung.Email,
-                "Kết quả phỏng vấn thực tập",
-                $"Rất tiếc, bạn chưa được tiếp nhận vào vị trí {tenViTri}." +
-                (string.IsNullOrWhiteSpace(hoSo.LyDoTuChoi) ? "" : $" Lý do: {hoSo.LyDoTuChoi}"),
+                MauMailCatalog.DienBien(mauKhong.TieuDeMau, dienKhong),
+                MauMailCatalog.DienBien(mauKhong.NoiDungMau, dienKhong) +
+                    (string.IsNullOrWhiteSpace(hoSo.LyDoTuChoi) ? "" : $"\nLý do: {hoSo.LyDoTuChoi}"),
+                MailHtmlBuilder.Dung(
+                    MauMailCatalog.DienBien(mauKhong.TieuDeMau, dienKhong),
+                    MauMailCatalog.DienBien(mauKhong.NoiDungMau, dienKhong) +
+                        (string.IsNullOrWhiteSpace(hoSo.LyDoTuChoi) ? "" : $"\nLý do: {hoSo.LyDoTuChoi}"),
+                    "/bang-tin", _publicBaseUrl, hoSo.SinhVien.NguoiDung.HoTen),
                 cancellationToken);
 
             await _notifier.GuiAsync(

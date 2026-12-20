@@ -5,6 +5,16 @@ namespace Ojt.Infrastructure.Notifications;
 /// <summary>Dựng bản HTML cho email thông báo (layout bảng tương thích Outlook/Gmail, header trường, nút mở web, footer).</summary>
 public static class MailHtmlBuilder
 {
+    /// <summary>
+    /// Các đoạn trông như thông tin đăng nhập/mật khẩu trong nội dung mail — chỉ giữ lại khi đúng là
+    /// mẫu mail cấp tài khoản (MẫuMail.CapTaiKhoan); các luồng khác tự động che để tránh lộ mật khẩu qua mail thường.
+    /// </summary>
+    public static bool NoiDungChuaThongTinNhap(string noiDung)
+    {
+        if (string.IsNullOrWhiteSpace(noiDung)) return false;
+        var khoa = System.Text.RegularExpressions.Regex.Replace(noiDung.ToLowerInvariant(), @"[^a-z0-9]", string.Empty);
+        return khoa.Contains("matkhau") || khoa.Contains("dangnhap") || khoa.Contains("password") || khoa.Contains("taikhoan");
+    }
     public static string Dung(string tieuDe, string noiDung, string? urlDiDen, string? publicBaseUrl, string? tenNguoiNhan = null, string? tokenTheoDoi = null)
     {
         var linkTuyetDoi = TaoLinkTuyetDoi(urlDiDen, publicBaseUrl);

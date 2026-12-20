@@ -340,6 +340,17 @@ public class BieuMauFileQldtTests
     }
 
     [Fact]
+    public void MauMailCatalog_DienBienDungVaCoMauChinh()
+    {
+        Assert.Contains(Ojt.Infrastructure.Notifications.MauMailCatalog.TatCa, m => m.MaMau == "MoiPhongVan");
+        Assert.Contains(Ojt.Infrastructure.Notifications.MauMailCatalog.TatCa, m => m.MaMau == "CapTaiKhoanDn");
+        var noiDung = Ojt.Infrastructure.Notifications.MauMailCatalog.DienBien(
+            "Xin chào {TenNguoiNhan}, vị trí {TenViTri}",
+            new Dictionary<string, string?> { ["{TenNguoiNhan}"] = "An", ["{TenViTri}"] = "Backend" });
+        Assert.Equal("Xin chào An, vị trí Backend", noiDung);
+    }
+
+    [Fact]
     public async Task BaiNop_UploadVaTaiFile_DungDataScope()
     {
         var db = TestSupport.TaoDb();

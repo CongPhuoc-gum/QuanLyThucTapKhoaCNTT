@@ -1041,6 +1041,16 @@ export interface ThongBao {
   ngayTao: string
 }
 
+export interface MauMail {
+  maMau: string
+  tenMau: string
+  nhomNguoiNhan: string
+  tieuDeMau: string
+  noiDungMau: string
+  urlMacDinh: string | null
+  bienDung: string[]
+}
+
 export interface GuiThongBaoKetQua {
   soNguoiNhan: number
   thongBaos: ThongBao[]

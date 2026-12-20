@@ -91,7 +91,7 @@ Ojt.Domain ← Ojt.Application ← Ojt.Infrastructure ← Ojt.Api
   - `Middleware/ExceptionHandlingMiddleware` → response envelope + map lỗi 401/403/404/409/422/423/500.
   - `Middleware/MustChangePasswordMiddleware` → chặn API khi `phai_doi_mat_khau = true`.
   - `Filters/ValidationFilter` → chạy FluentValidation cho mọi action.
-- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**376 test** phủ auth/tài khoản, import Excel, P2–P3, đăng ký học phần theo đợt, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5 mở rộng (hạn nộp điểm/nhật ký quá hạn/digest), HR/Mentor doanh nghiệp, biểu mẫu file thật + nhân bản theo đợt, import/đồng bộ QLDT, thống kê DN theo đợt, file bài nộp, lưu trữ MinIO (fake storage)).
+- `tests/Ojt.UnitTests`: xUnit + EF Core InMemory (**380 test** phủ auth/tài khoản, import Excel, P2–P3, đăng ký học phần theo đợt, hồ sơ cá nhân (CV)/chấm điểm bài nộp, rubric/chấm điểm/xếp loại P4, thông báo/audit/nhắc hạn P5 mở rộng (hạn nộp điểm/nhật ký quá hạn/digest), HR/Mentor doanh nghiệp, biểu mẫu file thật + nhân bản theo đợt, import/đồng bộ QLDT, thống kê DN theo đợt, file bài nộp, lưu trữ MinIO (fake storage), mẫu mail nghiệp vụ + token theo dõi mở/click mail).
 - Chạy: `dotnet run --project src\Ojt.Api --urls "http://localhost:5080"`; test: `dotnet test`.
 
 ### Frontend (`frontend/`)
