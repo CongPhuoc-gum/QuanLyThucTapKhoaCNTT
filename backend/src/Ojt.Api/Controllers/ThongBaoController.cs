@@ -84,9 +84,9 @@ public class ThongBaoController : ControllerBase
             TraceId));
     }
 
-    /// <summary>Giáo vụ/Admin gửi thông báo thủ công cho một người hoặc một vai trò.</summary>
+    /// <summary>Gửi thông báo thủ công: Giáo vụ/Admin theo người/vai trò; Trưởng bộ môn/Giảng viên triển khai theo đợt/phạm vi của mình.</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.GiangVien}")]
     [ProducesResponseType(typeof(ApiResponse<GuiThongBaoResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

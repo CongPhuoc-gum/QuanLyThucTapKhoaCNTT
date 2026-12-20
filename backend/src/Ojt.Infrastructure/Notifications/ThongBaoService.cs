@@ -31,7 +31,9 @@ public class ThongBaoService : IThongBaoService
         var page = query.Page < 1 ? 1 : query.Page;
         var pageSize = query.PageSize < 1 ? 20 : Math.Min(query.PageSize, 200);
 
-        var q = _db.ThongBaos.AsNoTracking().Where(x => x.MaNguoiDung == maNguoiDung);
+        var q = _db.ThongBaos.AsNoTracking()
+            .Include(x => x.NguoiGui)
+            .Where(x => x.MaNguoiDung == maNguoiDung);
 
         if (query.DaDoc.HasValue)
             q = q.Where(x => x.DaDoc == query.DaDoc.Value);
@@ -67,6 +69,7 @@ public class ThongBaoService : IThongBaoService
     {
         var maNguoiDung = MaNguoiDungHienTai();
         var thongBao = await _db.ThongBaos.AsNoTracking()
+            .Include(x => x.NguoiGui)
             .FirstOrDefaultAsync(x => x.Id == maThongBao && x.MaNguoiDung == maNguoiDung, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy thông báo.");
 
@@ -87,7 +90,7 @@ public class ThongBaoService : IThongBaoService
         CancellationToken cancellationToken = default)
     {
         var maNguoiDung = MaNguoiDungHienTai();
-        var thongBao = await _db.ThongBaos
+        var thongBao = await _db.ThongBaos.Include(x => x.NguoiGui)
             .FirstOrDefaultAsync(x => x.Id == maThongBao && x.MaNguoiDung == maNguoiDung, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy thông báo.");
 
