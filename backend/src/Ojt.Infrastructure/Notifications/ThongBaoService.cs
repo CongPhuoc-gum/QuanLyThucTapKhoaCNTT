@@ -320,6 +320,42 @@ public class ThongBaoService : IThongBaoService
         };
     }
 
+    public async Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default)
+    {
+        var maNguoiDung = MaNguoiDungHienTai();
+        var coTonTai = await _db.ThongBaos.AsNoTracking()
+            .AnyAsync(x => x.Id == maThongBao && x.MaNguoiDung == maNguoiDung, cancellationToken);
+        if (!coTonTai) throw AppException.NotFound("Không tìm thấy thông báo.");
+        var daGui = await _notifier.GuiLaiMailAsync(maThongBao, cancellationToken);
+        if (!daGui) throw new AppException("Không gửi lại được email. Kiểm tra cấu hình SMTP rồi thử lại.", 502);
+    }
+
+    public async Task<string?> GhiNhanMoMailAsync(string maThongBao, CancellationToken cancellationToken = default)
+    {
+        var thongBao = await _db.ThongBaos.FirstOrDefaultAsync(x => x.Id == maThongBao, cancellationToken);
+        if (thongBao is null) return null;
+        if (thongBao.NgayMoMail is null)
+        {
+            thongBao.NgayMoMail = DateTime.UtcNow;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        return thongBao.UrlDiDen;
+    }
+
+    public async Task<string?> GhiNhanClickMailAsync(string maThongBao, string? publicBaseUrl, CancellationToken cancellationToken = default)
+    {
+        var thongBao = await _db.ThongBaos.FirstOrDefaultAsync(x => x.Id == maThongBao, cancellationToken);
+        if (thongBao is null) return null;
+        if (thongBao.NgayClickMail is null)
+        {
+            thongBao.NgayClickMail = DateTime.UtcNow;
+            thongBao.NgayMoMail ??= DateTime.UtcNow;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        if (string.IsNullOrWhiteSpace(thongBao.UrlDiDen)) return null;
+        return MailHtmlBuilder.TaoLinkTuyetDoi(thongBao.UrlDiDen, publicBaseUrl) ?? thongBao.UrlDiDen;
+    }
+
     public async Task XoaAsync(string maThongBao, CancellationToken cancellationToken = default)
     {
         var maNguoiDung = MaNguoiDungHienTai();

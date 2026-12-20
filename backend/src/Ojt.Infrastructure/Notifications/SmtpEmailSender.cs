@@ -53,6 +53,10 @@ public class SmtpEmailSender : IEmailSender
             return false;
         }
 
+        // Thử tối đa 3 lần với giãn cách tăng dần (SMTP lỗi tạm thời như timeout/bận kết nối thường tự hồi).
+        const int soLanThuToiDa = 3;
+        for (var lanThu = 1; lanThu <= soLanThuToiDa; lanThu++)
+        {
         try
         {
             using var message = new MailMessage
@@ -84,14 +88,28 @@ public class SmtpEmailSender : IEmailSender
 
             await client.SendMailAsync(message, cancellationToken);
 
-            _logger.LogInformation("[Email] Đã gửi tới {Email}: {TieuDe}.", denEmail, tieuDe);
+            if (lanThu > 1)
+                _logger.LogInformation("[Email] Đã gửi tới {Email} ở lần thử {LanThu}: {TieuDe}.", denEmail, lanThu, tieuDe);
+            else
+                _logger.LogInformation("[Email] Đã gửi tới {Email}: {TieuDe}.", denEmail, tieuDe);
             return true;
         }
         catch (Exception ex)
         {
             // Không log nội dung email (AGENTS.md mục 9)
-            _logger.LogWarning(ex, "[Email] Gửi thất bại tới {Email}: {TieuDe}.", denEmail, tieuDe);
-            return false;
+            if (lanThu < soLanThuToiDa)
+            {
+                _logger.LogWarning(ex, "[Email] Gửi thất bại lần {LanThu}/{MaxLan} tới {Email}, sẽ thử lại: {TieuDe}.", lanThu, soLanThuToiDa, denEmail, tieuDe);
+                try { await Task.Delay(TimeSpan.FromSeconds(lanThu * 2), cancellationToken); }
+                catch (OperationCanceledException) { return false; }
+            }
+            else
+            {
+                _logger.LogWarning(ex, "[Email] Gửi thất bại sau {MaxLan} lần tới {Email}: {TieuDe}.", soLanThuToiDa, denEmail, tieuDe);
+                return false;
+            }
         }
+        }
+        return false;
     }
 }

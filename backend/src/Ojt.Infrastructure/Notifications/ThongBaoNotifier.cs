@@ -17,13 +17,15 @@ public class ThongBaoNotifier : IThongBaoNotifier
     private readonly IEmailSender _email;
     private readonly ILogger<ThongBaoNotifier> _logger;
     private readonly string? PublicBaseUrlCuaUngDung;
+    private readonly string? KhoaBiMatTheoDoi;
 
-    public ThongBaoNotifier(IAppDbContext db, IEmailSender email, ILogger<ThongBaoNotifier> logger, string? publicBaseUrl = null)
+    public ThongBaoNotifier(IAppDbContext db, IEmailSender email, ILogger<ThongBaoNotifier> logger, string? publicBaseUrl = null, string? khoaBiMatTheoDoi = null)
     {
         _db = db;
         _email = email;
         _logger = logger;
         PublicBaseUrlCuaUngDung = publicBaseUrl;
+        KhoaBiMatTheoDoi = khoaBiMatTheoDoi;
     }
 
     public async Task<ThongBaoResponse?> GuiAsync(
@@ -63,8 +65,11 @@ public class ThongBaoNotifier : IThongBaoNotifier
 
             if (guiMail && !string.IsNullOrWhiteSpace(nguoiDung.Email))
             {
+                var tokenTheoDoi = string.IsNullOrWhiteSpace(PublicBaseUrlCuaUngDung) || KhoaBiMatTheoDoi is null
+                    ? null
+                    : MailTrackingToken.Tao(thongBao.Id, KhoaBiMatTheoDoi, DateTime.UtcNow.AddDays(30));
                 var html = MailHtmlBuilder.Dung(
-                    thongBao.TieuDe, thongBao.NoiDung, thongBao.UrlDiDen, PublicBaseUrlCuaUngDung, nguoiDung.HoTen);
+                    thongBao.TieuDe, thongBao.NoiDung, thongBao.UrlDiDen, PublicBaseUrlCuaUngDung, nguoiDung.HoTen, tokenTheoDoi);
                 var daGui = await _email.GuiHtmlAsync(nguoiDung.Email, thongBao.TieuDe, thongBao.NoiDung, html, cancellationToken);
                 if (daGui)
                 {
@@ -116,6 +121,49 @@ public class ThongBaoNotifier : IThongBaoNotifier
                  && x.UrlDiDen == urlDiDen,
             cancellationToken);
 
+    /// <summary>Gửi lại email cho một thông báo cụ thể (nút “Gửi lại mail”); chỉ khi thông báo đã có trong DB.</summary>
+    public async Task<bool> GuiLaiMailAsync(string maThongBao, CancellationToken cancellationToken = default)
+    {
+        var thongBao = await _db.ThongBaos.AsNoTracking()
+            .Include(x => x.NguoiDung)
+            .FirstOrDefaultAsync(x => x.Id == maThongBao, cancellationToken);
+        if (thongBao is null || thongBao.NguoiDung is null || string.IsNullOrWhiteSpace(thongBao.NguoiDung.Email))
+            return false;
+
+        var tokenTheoDoi = string.IsNullOrWhiteSpace(PublicBaseUrlCuaUngDung) || KhoaBiMatTheoDoi is null
+            ? null
+            : MailTrackingToken.Tao(thongBao.Id, KhoaBiMatTheoDoi, DateTime.UtcNow.AddDays(30));
+        var html = MailHtmlBuilder.Dung(
+            thongBao.TieuDe, thongBao.NoiDung, thongBao.UrlDiDen, PublicBaseUrlCuaUngDung, thongBao.NguoiDung.HoTen, tokenTheoDoi);
+        var daGui = await _email.GuiHtmlAsync(thongBao.NguoiDung.Email, thongBao.TieuDe, thongBao.NoiDung, html, cancellationToken);
+        if (daGui)
+        {
+            var tracked = await _db.ThongBaos.FirstOrDefaultAsync(x => x.Id == thongBao.Id, cancellationToken);
+            if (tracked is not null)
+            {
+                tracked.DaGuiMail = true;
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        return daGui;
+    }
+
+    /// <summary>Dọn thông báo đã xóa mềm quá thời hạn lưu giữ (30 ngày) — tránh bảng phình vô hạn.</summary>
+    public async Task<int> LapThoiHanLuuTruAsync(CancellationToken cancellationToken = default)
+    {
+        var moc = DateTime.UtcNow.AddDays(-30);
+        var cacId = await _db.ThongBaos.IgnoreQueryFilters()
+            .Where(x => x.DaXoa && x.NgayTao <= moc)
+            .Select(x => x.Id)
+            .ToListAsync(cancellationToken);
+        if (cacId.Count == 0) return 0;
+        var danhSach = await _db.ThongBaos.IgnoreQueryFilters()
+            .Where(x => cacId.Contains(x.Id)).ToListAsync(cancellationToken);
+        _db.ThongBaos.RemoveRange(danhSach);
+        await _db.SaveChangesAsync(cancellationToken);
+        return danhSach.Count;
+    }
+
     private static string? Cat(string? value, int max)
         => value is null || value.Length <= max ? value : value[..max];
 
@@ -137,6 +185,8 @@ internal static class ThongBaoMapper
         UrlDiDen = x.UrlDiDen,
         DaDoc = x.DaDoc,
         DaGuiMail = x.DaGuiMail,
+        NgayMoMail = x.NgayMoMail,
+        NgayClickMail = x.NgayClickMail,
         NgayDoc = x.NgayDoc,
         NgayTao = x.NgayTao
     };

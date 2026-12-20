@@ -123,6 +123,12 @@ internal sealed class FakeThongBaoNotifier : IThongBaoNotifier
         return soGui;
     }
 
+    public Task<bool> GuiLaiMailAsync(string maThongBao, CancellationToken cancellationToken = default)
+        => Task.FromResult(DaGui.Any(t => t.TieuDe == maThongBao));
+
+    public Task<int> LapThoiHanLuuTruAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult(0);
+
     public Task<bool> DaGuiTruocDoAsync(
         string maNguoiDung,
         string loaiSuKien,

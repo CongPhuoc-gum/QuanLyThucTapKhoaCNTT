@@ -29,6 +29,12 @@ public class ThongBao : IDeleteAuditable
     /// <summary>Đã gửi email thành công hay chưa (MailHog/SMTP).</summary>
     public bool DaGuiMail { get; set; }
 
+    /// <summary>Thời điểm người nhận mở email (pixel theo dõi) lần đầu.</summary>
+    public DateTime? NgayMoMail { get; set; }
+
+    /// <summary>Thời điểm người nhận bấm link trong email lần đầu.</summary>
+    public DateTime? NgayClickMail { get; set; }
+
     public DateTime? NgayDoc { get; set; }
 
     public DateTime NgayTao { get; set; } = DateTime.UtcNow;

@@ -22,4 +22,13 @@ public interface IThongBaoService
     Task<GuiThongBaoResponse> GuiAsync(GuiThongBaoRequest request, CancellationToken cancellationToken = default);
 
     Task XoaAsync(string maThongBao, CancellationToken cancellationToken = default);
+
+    /// <summary>Gửi lại email cho thông báo của chính người dùng đang đăng nhập.</summary>
+    Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default);
+
+    /// <summary>Ghi nhận mở email từ pixel theo dõi (token đã ký ở tầng controller); trả URL đích nếu có.</summary>
+    Task<string?> GhiNhanMoMailAsync(string maThongBao, CancellationToken cancellationToken = default);
+
+    /// <summary>Ghi nhận click link trong email (token đã ký ở tầng controller); trả URL đích tuyệt đối.</summary>
+    Task<string?> GhiNhanClickMailAsync(string maThongBao, string? publicBaseUrl, CancellationToken cancellationToken = default);
 }

@@ -5,6 +5,7 @@ using Ojt.Application.Common;
 using Ojt.Application.Notifications;
 using Ojt.Application.Notifications.Dtos;
 using Ojt.Domain.Constants;
+using Ojt.Infrastructure.Notifications;
 
 namespace Ojt.Api.Controllers;
 
@@ -19,11 +20,42 @@ public class ThongBaoController : ControllerBase
 {
     private readonly IThongBaoService _service;
     private readonly INhacHanNopService _nhacHanNop;
+    private readonly IConfiguration _configuration;
 
-    public ThongBaoController(IThongBaoService service, INhacHanNopService nhacHanNop)
+    public ThongBaoController(IThongBaoService service, INhacHanNopService nhacHanNop, IConfiguration configuration)
     {
         _service = service;
         _nhacHanNop = nhacHanNop;
+        _configuration = configuration;
+    }
+
+    private string? KhoaTheoDoi => _configuration["Jwt:Key"];
+    private string? PublicBaseUrl => _configuration["Smtp:PublicBaseUrl"];
+
+    private static readonly byte[] PixelTrongSuot = { 71, 73, 70, 56, 57, 97, 1, 0, 1, 0, 128, 1, 0, 0, 0, 0, 255, 255, 255, 33, 249, 4, 1, 0, 0, 0, 0, 44, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 68, 1, 0, 59 };
+
+    /// <summary>Pixel 1x1 ghi nhận mở email (token đã ký, không cần đăng nhập).</summary>
+    [HttpGet("px/{token}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> MoMailPixel(string token, CancellationToken cancellationToken)
+    {
+        if (MailTrackingToken.HopLeVaChuaHetHan(token, KhoaTheoDoi ?? string.Empty, out var maThongBao))
+            await _service.GhiNhanMoMailAsync(maThongBao, cancellationToken);
+        return File(PixelTrongSuot, "image/gif");
+    }
+
+    /// <summary>Redirect ghi nhận click trong email rồi chuyển tới trang đích tuyệt đối.</summary>
+    [HttpGet("click/{token}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ClickMail(string token, CancellationToken cancellationToken)
+    {
+        if (MailTrackingToken.HopLeVaChuaHetHan(token, KhoaTheoDoi ?? string.Empty, out var maThongBao))
+        {
+            var dich = await _service.GhiNhanClickMailAsync(maThongBao, PublicBaseUrl, cancellationToken);
+            if (!string.IsNullOrWhiteSpace(dich)) return Redirect(dich);
+        }
+        var trangChu = string.IsNullOrWhiteSpace(PublicBaseUrl) ? "/" : PublicBaseUrl.Trim().TrimEnd('/');
+        return Redirect(trangChu);
     }
 
     private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
@@ -69,6 +101,18 @@ public class ThongBaoController : ControllerBase
     {
         var data = await _service.DanhDauDaDocAsync(maThongBao, cancellationToken);
         return Ok(ApiResponse<ThongBaoResponse>.Ok(data, "Đã đánh dấu đã đọc.", TraceId));
+    }
+
+    /// <summary>Gửi lại email cho một thông báo của chính người dùng.</summary>
+    [HttpPost("{maThongBao}/gui-lai-mail")]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> GuiLaiMail(string maThongBao, CancellationToken cancellationToken)
+    {
+        await _service.GuiLaiMailCuaToiAsync(maThongBao, cancellationToken);
+        return Ok(ApiResponse<object>.Ok(null!, "Đã gửi lại email.", TraceId));
     }
 
     /// <summary>Đánh dấu tất cả thông báo của người dùng là đã đọc.</summary>

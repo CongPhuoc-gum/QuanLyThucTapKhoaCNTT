@@ -328,6 +328,18 @@ public class BieuMauFileQldtTests
     }
 
     [Fact]
+    public void MailTrackingToken_KyVaKiemTraDungSai()
+    {
+        var token = Ojt.Infrastructure.Notifications.MailTrackingToken.Tao("tb-1", "khoa-bi-mat-test", DateTime.UtcNow.AddDays(1));
+        Assert.True(Ojt.Infrastructure.Notifications.MailTrackingToken.HopLeVaChuaHetHan(token, "khoa-bi-mat-test", out var ma));
+        Assert.Equal("tb-1", ma);
+        Assert.False(Ojt.Infrastructure.Notifications.MailTrackingToken.HopLeVaChuaHetHan(token, "khoa-sai", out _));
+        Assert.False(Ojt.Infrastructure.Notifications.MailTrackingToken.HopLeVaChuaHetHan(token + "x", "khoa-bi-mat-test", out _));
+        var hetHan = Ojt.Infrastructure.Notifications.MailTrackingToken.Tao("tb-1", "khoa-bi-mat-test", DateTime.UtcNow.AddMinutes(-1));
+        Assert.False(Ojt.Infrastructure.Notifications.MailTrackingToken.HopLeVaChuaHetHan(hetHan, "khoa-bi-mat-test", out _));
+    }
+
+    [Fact]
     public async Task BaiNop_UploadVaTaiFile_DungDataScope()
     {
         var db = TestSupport.TaoDb();

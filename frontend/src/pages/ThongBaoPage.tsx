@@ -1,6 +1,7 @@
 import {
   CheckOutlined,
   DeleteOutlined,
+  MailOutlined,
   PlusOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
@@ -20,6 +21,7 @@ import {
   Select,
   Space,
   Switch,
+  Tag,
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
@@ -202,9 +204,14 @@ export function ThongBaoPage() {
       },
       {
         title: 'Email',
-        dataIndex: 'daGuiMail',
-        width: 100,
-        render: (value: boolean) => (value ? 'Đã gửi' : '—'),
+        key: 'emailTrangThai',
+        width: 150,
+        render: (_, record) => {
+          if (!record.daGuiMail) return '—'
+          if (record.ngayClickMail) return <Tag color="green">Đã bấm link</Tag>
+          if (record.ngayMoMail) return <Tag color="blue">Đã mở mail</Tag>
+          return <Tag>Đã gửi</Tag>
+        },
       },
       {
         title: '',
@@ -226,6 +233,20 @@ export function ThongBaoPage() {
                 }}
               />
             )}
+            <Button
+              size="small"
+              icon={<MailOutlined />}
+              title="Gửi lại email"
+              onClick={async () => {
+                try {
+                  await http.post(`/thong-bao/${record.maThongBao}/gui-lai-mail`)
+                  message.success('Đã gửi lại email.')
+                  list.reload()
+                } catch (err) {
+                  message.error(toApiError(err).message)
+                }
+              }}
+            />
             <Popconfirm title="Xóa thông báo này?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
               <Button size="small" danger icon={<DeleteOutlined />} />
             </Popconfirm>

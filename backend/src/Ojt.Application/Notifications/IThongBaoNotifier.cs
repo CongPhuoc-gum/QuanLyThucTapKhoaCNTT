@@ -28,6 +28,12 @@ public interface IThongBaoNotifier
         CancellationToken cancellationToken = default,
         string? maNguoiGui = null);
 
+    /// <summary>Gửi lại email cho một thông báo cụ thể (đã có trong DB); false nếu không gửi được.</summary>
+    Task<bool> GuiLaiMailAsync(string maThongBao, CancellationToken cancellationToken = default);
+
+    /// <summary>Dọn thông báo đã xóa mềm quá 30 ngày; trả số bản ghi đã xóa cứng.</summary>
+    Task<int> LapThoiHanLuuTruAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Kiểm tra đã từng gửi cùng loại sự kiện + URL cho người dùng (chống nhắc trùng).</summary>
     Task<bool> DaGuiTruocDoAsync(
         string maNguoiDung,

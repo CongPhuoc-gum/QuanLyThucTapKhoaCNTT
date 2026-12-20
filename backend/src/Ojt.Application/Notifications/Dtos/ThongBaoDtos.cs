@@ -26,6 +26,8 @@ public class ThongBaoResponse
     public string? HoTenNguoiGui { get; set; }
     public bool DaDoc { get; set; }
     public bool DaGuiMail { get; set; }
+    public DateTime? NgayMoMail { get; set; }
+    public DateTime? NgayClickMail { get; set; }
     public DateTime? NgayDoc { get; set; }
     public DateTime NgayTao { get; set; }
 }

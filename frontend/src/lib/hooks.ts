@@ -136,6 +136,27 @@ export function useAsync<T>(load: () => Promise<T>, deps: unknown[] = []): Async
   return { data, loading, error, reload }
 }
 
+/**
+ * Tải toàn bộ bản ghi theo phân trang server (lặp trang cho tới khi đủ tổng),
+ * thay cho việc lấy một trang lớn rồi cắt âm thầm ở 100–200 dòng.
+ * `loadPage` nhận (page, pageSize) và trả PagedResult như các API danh sách.
+ */
+export async function taiHetTheoTrang<T>(
+  loadPage: (page: number, pageSize: number) => Promise<PagedResult<T>>,
+  pageSize = 200,
+  maxBanGhi = 2000,
+): Promise<{ items: T[]; totalItems: number; daCatBot: boolean }> {
+  const tatCa: T[] = []
+  let total = 0
+  for (let page = 1; ; page++) {
+    const trang = await loadPage(page, pageSize)
+    total = trang.totalItems
+    tatCa.push(...trang.items)
+    if (tatCa.length >= total || trang.items.length === 0 || tatCa.length >= maxBanGhi) break
+  }
+  return { items: tatCa.slice(0, maxBanGhi), totalItems: total, daCatBot: total > maxBanGhi }
+}
+
 /** Debounce một giá trị (dùng cho ô tìm kiếm). */
 export function useDebounced<T>(value: T, delay = 400): T {
   const [debounced, setDebounced] = useState(value)

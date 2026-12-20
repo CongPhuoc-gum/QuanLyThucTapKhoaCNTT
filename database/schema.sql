@@ -771,6 +771,8 @@ CREATE TABLE thong_bao (
     url_di_den VARCHAR(255),
     da_doc BOOLEAN NOT NULL DEFAULT FALSE,
     da_gui_mail BOOLEAN NOT NULL DEFAULT FALSE,
+    ngay_mo_mail TIMESTAMPTZ,
+    ngay_click_mail TIMESTAMPTZ,
     ngay_doc TIMESTAMPTZ,
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE

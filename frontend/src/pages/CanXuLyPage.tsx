@@ -21,7 +21,7 @@ import { StatusTag } from '../components/StatusTag'
 import { LOAI_DON_SV, TRANG_THAI_DUYET_NHAT_KY } from '../constants/labels'
 import { taiFileApi } from '../lib/download'
 import { formatDateTime } from '../lib/format'
-import { useAsync } from '../lib/hooks'
+import { taiHetTheoTrang, useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
@@ -61,45 +61,36 @@ export function CanXuLyPage() {
 
   const nhatKys = useAsync(async () => {
     if (!laMentor && !laGiangVien) return [] as NhatKyTuan[]
-    const trang = await http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', {
-      page: 1,
-      pageSize: 100,
-      trangThaiDuyet: 'ChoDuyet',
-    })
+    const trang = await taiHetTheoTrang((page, pageSize) =>
+      http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', { page, pageSize, trangThaiDuyet: 'ChoDuyet' }),
+    )
     setTongNhatKy(trang.totalItems)
     return trang.items
   }, [laMentor, laGiangVien])
 
   const baiNops = useAsync(async () => {
     if (!laMentor && !laGiangVien) return [] as BaiNop[]
-    const trang = await http.get<PagedResult<BaiNop>>('/bai-nop', {
-      page: 1,
-      pageSize: 100,
-      laPhienBanHienTai: true,
-      chuaCham: true,
-    })
+    const trang = await taiHetTheoTrang((page, pageSize) =>
+      http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, laPhienBanHienTai: true, chuaCham: true }),
+    )
     setTongBaiNop(trang.totalItems)
     return trang.items
   }, [laMentor, laGiangVien])
 
   const dons = useAsync(async () => {
     if (!laGiangVien && !laGiaoVu && !laCanBo) return [] as DonSv[]
-    const trang = await http.get<PagedResult<DonSv>>('/don-sv', {
-      page: 1,
-      pageSize: 100,
-      trangThai: 'ChoDuyet',
-    })
+    const trang = await taiHetTheoTrang((page, pageSize) =>
+      http.get<PagedResult<DonSv>>('/don-sv', { page, pageSize, trangThai: 'ChoDuyet' }),
+    )
     setTongDon(trang.totalItems)
     return trang.items
   }, [laGiangVien, laGiaoVu, laCanBo])
 
   const hoSos = useAsync(async () => {
     if (!laHr) return [] as HoSoUngTuyen[]
-    const trang = await http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', {
-      page: 1,
-      pageSize: 100,
-      trangThai: 'ChoDuyet',
-    })
+    const trang = await taiHetTheoTrang((page, pageSize) =>
+      http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', { page, pageSize, trangThai: 'ChoDuyet' }),
+    )
     setTongHoSo(trang.totalItems)
     return trang.items
   }, [laHr])
@@ -335,7 +326,7 @@ export function CanXuLyPage() {
     (tongHoSo ?? hoSos.data?.length ?? 0)
 
   const canhBaoVuotMoc = (tong: number | undefined, daTai: number, ten: string) =>
-    tong !== undefined && tong > daTai ? (
+    tong !== undefined && tong > 2000 ? (
       <Alert
         type="warning"
         showIcon

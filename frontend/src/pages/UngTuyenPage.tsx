@@ -31,7 +31,7 @@ import { StatusTag } from '../components/StatusTag'
 import { HINH_THUC_PHONG_VAN, TRANG_THAI_UNG_TUYEN, optionsOf } from '../constants/labels'
 import { taiFileApi } from '../lib/download'
 import { formatDate, formatDateTime, toIso } from '../lib/format'
-import { useAsync, usePagedList } from '../lib/hooks'
+import { taiHetTheoTrang, useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
@@ -154,13 +154,10 @@ export function UngTuyenPage() {
   const [cheDoXem, setCheDoXem] = useState<'bang' | 'pipeline'>('bang')
   const pipeline = useAsync(async () => {
     if (cheDoXem !== 'pipeline' || !laHr) return { items: [] as HoSoUngTuyen[], totalItems: 0, page: 1, pageSize: 200, totalPages: 0 }
-    const trang = await http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', {
-      page: 1,
-      pageSize: 200,
-      maBai,
-      tuKhoa: tuKhoa || undefined,
-    })
-    return trang
+    const trang = await taiHetTheoTrang((page, pageSize) =>
+      http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', { page, pageSize, maBai, tuKhoa: tuKhoa || undefined }),
+    )
+    return { items: trang.items, totalItems: trang.totalItems, page: 1, pageSize: 200, totalPages: 0 }
   }, [cheDoXem, laHr, maBai, tuKhoa])
 
   const loadMentors = async () => {
@@ -413,12 +410,12 @@ export function UngTuyenPage() {
           ) : null}
         </Row>
 
-        {cheDoXem === 'pipeline' && laHr && pipeline.data && pipeline.data.totalItems > 200 ? (
+        {cheDoXem === 'pipeline' && laHr && pipeline.data && pipeline.data.totalItems > 2000 ? (
           <Alert
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message={`Tổng ${pipeline.data.totalItems} hồ sơ — pipeline chỉ hiển thị 200 hồ sơ gần nhất; dùng bộ lọc để thu hẹp hoặc chuyển sang chế độ Bảng.`}
+            message={`Tổng ${pipeline.data.totalItems} hồ sơ — pipeline đã tải tối đa 2.000 hồ sơ gần nhất; dùng bộ lọc để thu hẹp hoặc chuyển sang chế độ Bảng.`}
           />
         ) : null}
         {cheDoXem === 'pipeline' && laHr ? (

@@ -5,7 +5,7 @@ namespace Ojt.Infrastructure.Notifications;
 /// <summary>Dựng bản HTML cho email thông báo (layout bảng tương thích Outlook/Gmail, header trường, nút mở web, footer).</summary>
 public static class MailHtmlBuilder
 {
-    public static string Dung(string tieuDe, string noiDung, string? urlDiDen, string? publicBaseUrl, string? tenNguoiNhan = null)
+    public static string Dung(string tieuDe, string noiDung, string? urlDiDen, string? publicBaseUrl, string? tenNguoiNhan = null, string? tokenTheoDoi = null)
     {
         var linkTuyetDoi = TaoLinkTuyetDoi(urlDiDen, publicBaseUrl);
         var loiChao = string.IsNullOrWhiteSpace(tenNguoiNhan)
@@ -25,6 +25,11 @@ public static class MailHtmlBuilder
               <p style="margin:8px 0 0;color:#5b6b7f;font-size:12px;word-break:break-all;">Hoặc mở liên kết: {WebUtility.HtmlEncode(linkTuyetDoi)}</p>
               """;
 
+        // Pixel theo dõi mở mail + link chuyển hướng ghi nhận click (chỉ khi có token và PublicBaseUrl).
+        var pixel = string.IsNullOrWhiteSpace(tokenTheoDoi) || string.IsNullOrWhiteSpace(publicBaseUrl)
+            ? string.Empty
+            : $"<img src=\"{WebUtility.HtmlEncode(publicBaseUrl.Trim().TrimEnd('/') + "/api/v1/thong-bao/px/" + tokenTheoDoi)}\" width=\"1\" height=\"1\" alt=\"\" style=\"display:none;\">";
+
         return $$"""
         <!doctype html>
         <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -40,7 +45,7 @@ public static class MailHtmlBuilder
                   <h1 style="margin:0 0 14px;font-size:19px;color:#123a63;">{{WebUtility.HtmlEncode(tieuDe)}}</h1>
                   <p style="margin:0 0 12px;line-height:1.55;color:#243447;">{{loiChao}}</p>
                   {{string.Join("", cacDoan)}}
-                  {{nutBam}}
+                  {{nutBam}}{{pixel}}
                 </td></tr>
                 <tr><td style="padding:14px 24px;background:#f4f7fb;border-top:1px solid #dbe4ef;color:#5b6b7f;font-size:12px;line-height:1.6;">
                   Email này được gửi tự động từ Hệ thống OJT. Vui lòng không trả lời trực tiếp email này;<br>

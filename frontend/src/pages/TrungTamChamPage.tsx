@@ -18,7 +18,7 @@ import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { TRANG_THAI_DANH_GIA } from '../constants/labels'
 import { formatDateTime } from '../lib/format'
-import { useAsync } from '../lib/hooks'
+import { taiHetTheoTrang, useAsync } from '../lib/hooks'
 import { http } from '../lib/http'
 import type { PagedResult } from '../types/api'
 import type { BoRubric, DiemTongKet, DotOjt, HoiDong, PhieuDanhGia, PhienOjt } from '../types/models'
@@ -49,14 +49,14 @@ export function TrungTamChamPage() {
   const chiTiet = useAsync(async () => {
     if (!maDot || !phien) return null
     const [dnTrang, gvTrang, tongTrang, hoiDongs, rubricTrang] = await Promise.all([
-      http
-        .get<PagedResult<PhieuDanhGia>>('/danh-gia-thuc-tap', { page: 1, pageSize: 200, maDot })
+      taiHetTheoTrang((page, pageSize) => http.get<PagedResult<PhieuDanhGia>>('/danh-gia-thuc-tap', { page, pageSize, maDot }))
+        .then((r) => ({ items: r.items, totalItems: r.totalItems } as PagedResult<PhieuDanhGia>))
         .catch(() => null),
-      http
-        .get<PagedResult<PhieuDanhGia>>('/danh-gia-san-pham', { page: 1, pageSize: 200, maDot })
+      taiHetTheoTrang((page, pageSize) => http.get<PagedResult<PhieuDanhGia>>('/danh-gia-san-pham', { page, pageSize, maDot }))
+        .then((r) => ({ items: r.items, totalItems: r.totalItems } as PagedResult<PhieuDanhGia>))
         .catch(() => null),
-      http
-        .get<PagedResult<DiemTongKet>>('/diem-tong-ket', { page: 1, pageSize: 200, maDot })
+      taiHetTheoTrang((page, pageSize) => http.get<PagedResult<DiemTongKet>>('/diem-tong-ket', { page, pageSize, maDot }))
+        .then((r) => ({ items: r.items, totalItems: r.totalItems } as PagedResult<DiemTongKet>))
         .catch(() => null),
       laDoanhNghiep ? Promise.resolve([] as HoiDong[]) : http.get<HoiDong[]>('/hoi-dong', { maDot }).catch(() => [] as HoiDong[]),
       http
@@ -73,7 +73,7 @@ export function TrungTamChamPage() {
       h.danhSachSinhVien.some((sv) => sv.maSinhVien === phien.maSinhVien),
     ) ?? null
     const svTrongHoiDong = hoiDong?.danhSachSinhVien.find((sv) => sv.maSinhVien === phien.maSinhVien) ?? null
-    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong, rubricDn, rubricGv, tongVuotMoc: [dnTrang, gvTrang, tongTrang].some((t) => (t?.totalItems ?? 0) > 200) }
+    return { phieuDn, phieuGv, diemTong, hoiDong, svTrongHoiDong, rubricDn, rubricGv, tongVuotMoc: [dnTrang, gvTrang, tongTrang].some((t) => (t?.totalItems ?? 0) > 2000) }
   }, [maDot, maPhien])
 
   const soDauDiemDaCo = [
@@ -172,7 +172,7 @@ export function TrungTamChamPage() {
                 type="warning"
                 showIcon
                 style={{ marginTop: 8 }}
-                message="Đợt có hơn 200 bản ghi — tìm phiên theo danh sách tải về có thể thiếu phiếu nằm ngoài 200 bản ghi đầu; mở trang chấm tương ứng để xem đầy đủ."
+                message="Đợt có hơn 2.000 bản ghi ở một đầu điểm — tìm phiên theo danh sách tải về có thể thiếu phiếu; mở trang chấm tương ứng để xem đầy đủ."
               />
             ) : null}
             {chiTiet.data ? (

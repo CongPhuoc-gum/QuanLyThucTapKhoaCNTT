@@ -94,6 +94,7 @@ public class NhacHanNopService : INhacHanNopService
         await NhacHanNopDiemAsync(ketQua, now, denHan, cancellationToken);
         await NhacNhatKyQuaHanChoMentorAsync(ketQua, now, cancellationToken);
         await GuiDigestViecCanXuLyAsync(ketQua, now, cancellationToken);
+        await _notifier.LapThoiHanLuuTruAsync(cancellationToken);
 
         _logger.LogInformation(
             "[Nhắc hạn nộp] {SoLich} lịch sắp hết hạn, đã gửi {DaGui} thông báo, bỏ qua {BoQua}; hạn điểm {SoDot} đợt; mentor nhật ký {SoMentor}; digest {SoDigest}.",

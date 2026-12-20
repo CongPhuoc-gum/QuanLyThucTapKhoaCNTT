@@ -1210,6 +1210,8 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.UrlDiDen).HasColumnName("url_di_den").HasMaxLength(255);
             e.Property(x => x.DaDoc).HasColumnName("da_doc");
             e.Property(x => x.DaGuiMail).HasColumnName("da_gui_mail");
+            e.Property(x => x.NgayMoMail).HasColumnName("ngay_mo_mail");
+            e.Property(x => x.NgayClickMail).HasColumnName("ngay_click_mail");
             e.Property(x => x.NgayDoc).HasColumnName("ngay_doc");
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");
