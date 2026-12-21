@@ -4,6 +4,7 @@ using Ojt.Application.Common;
 using Ojt.Application.Notifications;
 using Ojt.Application.Notifications.Dtos;
 using Ojt.Domain.Constants;
+using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Notifications;
 
@@ -95,6 +96,7 @@ public class NhacHanNopService : INhacHanNopService
         await NhacNhatKyQuaHanChoMentorAsync(ketQua, now, cancellationToken);
         await GuiDigestViecCanXuLyAsync(ketQua, now, cancellationToken);
         await _notifier.LapThoiHanLuuTruAsync(cancellationToken);
+        await GuiLaiMailTrongHangDoiAsync(cancellationToken);
 
         _logger.LogInformation(
             "[Nhắc hạn nộp] {SoLich} lịch sắp hết hạn, đã gửi {DaGui} thông báo, bỏ qua {BoQua}; hạn điểm {SoDot} đợt; mentor nhật ký {SoMentor}; digest {SoDigest}.",
@@ -102,6 +104,51 @@ public class NhacHanNopService : INhacHanNopService
             ketQua.SoDotSapHetHanNopDiem, ketQua.SoMentorDuocNhacNhatKy, ketQua.SoDigestDaGui);
 
         return ketQua;
+    }
+
+    /// <summary>
+    /// Gửi lại các mail trong hàng đợi bền vững: tối đa 50 mail/lượt, giãn cách tăng dần theo số lần thử,
+    /// quá 5 lần đánh dấu thất bại (Giáo vụ gửi lại bằng tay). Thành công thì cập nhật cả thông báo nguồn.
+    /// </summary>
+    private async Task GuiLaiMailTrongHangDoiAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            var now = DateTime.UtcNow;
+            var danhSach = await _db.HangDoiMails.AsNoTracking()
+                .Where(h => h.TrangThai == TrangThaiHangDoiMail.ChoDuyet
+                            && (h.LanThuTiepTheo == null || h.LanThuTiepTheo <= now))
+                .OrderBy(h => h.NgayTao)
+                .Take(50)
+                .ToListAsync(cancellationToken);
+            if (danhSach.Count == 0) return;
+
+            foreach (var hang in danhSach)
+            {
+                var daGui = await _notifier.GuiLaiMailHangDoiAsync(hang, cancellationToken);
+                if (!daGui)
+                {
+                    hang.SoLanThu++;
+                    hang.LoiCuoi = "Gửi từ hàng đợi thất bại (SMTP bận/lỗi tạm thời).";
+                    if (hang.SoLanThu >= 5) hang.TrangThai = TrangThaiHangDoiMail.DaThatBai;
+                    else hang.LanThuTiepTheo = now.AddMinutes(Math.Pow(2, hang.SoLanThu) * 5);
+                    var tracked = await _db.HangDoiMails.FirstOrDefaultAsync(h => h.Id == hang.Id, cancellationToken);
+                    if (tracked is not null)
+                    {
+                        tracked.SoLanThu = hang.SoLanThu;
+                        tracked.TrangThai = hang.TrangThai;
+                        tracked.LanThuTiepTheo = hang.LanThuTiepTheo;
+                        tracked.LoiCuoi = hang.LoiCuoi;
+                        tracked.NgaySua = DateTime.UtcNow;
+                        await _db.SaveChangesAsync(cancellationToken);
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "[Hàng đợi mail] Lượt gửi lại thất bại toàn cục, sẽ thử lại ở chu kỳ sau.");
+        }
     }
 
     private string NgayVietNam(DateTime utcNow)

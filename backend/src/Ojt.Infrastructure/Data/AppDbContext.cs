@@ -62,6 +62,7 @@ public class AppDbContext : DbContext, IAppDbContext
 
     // P5 - thong bao
     public DbSet<ThongBao> ThongBaos => Set<ThongBao>();
+    public DbSet<HangDoiMail> HangDoiMails => Set<HangDoiMail>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -1223,6 +1224,29 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaNguoiDung).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.NguoiGui).WithMany()
                 .HasForeignKey(x => x.MaNguoiGui).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<HangDoiMail>(e =>
+        {
+            e.ToTable("hang_doi_mail");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_hang_doi").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.MaThongBao).HasColumnName("ma_thong_bao").HasColumnType("char(36)");
+            e.Property(x => x.DenEmail).HasColumnName("den_email").HasMaxLength(150).IsRequired();
+            e.Property(x => x.TieuDe).HasColumnName("tieu_de").HasMaxLength(150).IsRequired();
+            e.Property(x => x.NoiDung).HasColumnName("noi_dung").HasMaxLength(1000).IsRequired();
+            e.Property(x => x.UrlDiDen).HasColumnName("url_di_den").HasMaxLength(255);
+            e.Property(x => x.TenNguoiNhan).HasColumnName("ten_nguoi_nhan").HasMaxLength(150);
+            e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();
+            e.Property(x => x.SoLanThu).HasColumnName("so_lan_thu").IsRequired();
+            e.Property(x => x.LanThuTiepTheo).HasColumnName("lan_thu_tiep_theo");
+            e.Property(x => x.NgayGuiThanhCong).HasColumnName("ngay_gui_thanh_cong");
+            e.Property(x => x.LoiCuoi).HasColumnName("loi_cuoi").HasMaxLength(500);
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+
+            e.HasIndex(x => new { x.TrangThai, x.LanThuTiepTheo });
         });
 
         ApDungSoftDelete(b);

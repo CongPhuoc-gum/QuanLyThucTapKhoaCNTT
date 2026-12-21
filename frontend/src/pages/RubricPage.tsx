@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -73,6 +73,35 @@ export function RubricPage() {
       setDetail(data)
     } catch (err) {
       message.error(toApiError(err).message)
+    }
+  }
+
+  const [cloneOpen, setCloneOpen] = useState(false)
+  const [cloneTarget, setCloneTarget] = useState<BoRubric | null>(null)
+  const [cloneDotDich, setCloneDotDich] = useState<string | undefined>(undefined)
+  const [cloneSaving, setCloneSaving] = useState(false)
+
+  const moNhanBan = (record: BoRubric) => {
+    setCloneTarget(record)
+    setCloneDotDich(dots.data?.[0]?.maDot)
+    setCloneOpen(true)
+  }
+
+  const nhanBan = async () => {
+    if (!cloneTarget) return
+    setCloneSaving(true)
+    try {
+      await http.post('/rubrics/nhan-ban', {
+        maBoRubricNguon: cloneTarget.maBoRubric,
+        maDotDich: cloneDotDich || undefined,
+      })
+      message.success('Đã nhân bản bộ rubric (bản nháp). Mở chi tiết để sửa trọng số rồi kích hoạt.')
+      setCloneOpen(false)
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setCloneSaving(false)
     }
   }
 
@@ -230,6 +259,12 @@ export function RubricPage() {
             <>
               <Button
                 size="small"
+                icon={<CopyOutlined />}
+                title="Nhân bản sang đợt khác (bản nháp)"
+                onClick={() => moNhanBan(record)}
+              />
+              <Button
+                size="small"
                 icon={<EditOutlined />}
                 disabled={record.daSuDung}
                 onClick={() => void openEdit(record)}
@@ -327,6 +362,11 @@ export function RubricPage() {
                 <Button size="small" onClick={() => void loadDetail(r)}>
                   Chi tiết
                 </Button>
+                {canManage ? (
+                  <Button size="small" icon={<CopyOutlined />} onClick={() => moNhanBan(r)}>
+                    Nhân bản
+                  </Button>
+                ) : null}
                 {canManage ? (
                   <>
                     <Button size="small" icon={<EditOutlined />} disabled={r.daSuDung} onClick={() => void openEdit(r)}>
@@ -501,6 +541,31 @@ export function RubricPage() {
             )}
           </Form.List>
         </Form>
+      </Modal>
+
+      <Modal
+        title={`Nhân bản bộ rubric — ${cloneTarget?.tenBo ?? ''}`}
+        open={cloneOpen}
+        okText="Nhân bản (bản nháp)"
+        cancelText="Hủy"
+        confirmLoading={cloneSaving}
+        onCancel={() => setCloneOpen(false)}
+        onOk={() => void nhanBan()}
+        destroyOnHidden
+      >
+        <div style={{ marginBottom: 12 }}>
+          Chọn đợt đích. Bản nhân bản ở trạng thái **tạm ngưng** — sửa trọng số/tên rồi kích hoạt khi dùng để chấm.
+        </div>
+        <Select
+          showSearch
+          optionFilterProp="label"
+          placeholder="Chọn đợt đích"
+          style={{ width: '100%' }}
+          value={cloneDotDich}
+          onChange={setCloneDotDich}
+          loading={dots.loading}
+          options={(dots.data ?? []).map((d) => ({ value: d.maDot, label: d.tenDot }))}
+        />
       </Modal>
     </div>
   )

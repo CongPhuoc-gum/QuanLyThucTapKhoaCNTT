@@ -62,6 +62,7 @@ public interface IAppDbContext
 
     // P5 — thông báo
     DbSet<ThongBao> ThongBaos { get; }
+    DbSet<HangDoiMail> HangDoiMails { get; }
 
     /// <summary>Dùng để mở transaction khi trừ slot tuyển dụng (P2.5).</summary>
     DatabaseFacade Database { get; }

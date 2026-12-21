@@ -529,6 +529,7 @@ public static class TenBang
     public const string DotThanhPhanDiem = "dot_thanh_phan_diem";
     public const string BieuMau = "bieu_mau";
     public const string MucBieuMau = "muc_bieu_mau";
+    public const string HangDoiMail = "hang_doi_mail";
     public const string DiemThanhPhan = "diem_thanh_phan";
     public const string HoiDong = "hoi_dong";
     public const string HoiDongThanhVien = "hoi_dong_thanh_vien";
@@ -573,6 +574,14 @@ public static class LoaiSuKienThongBao
         MoiPhongVan, KetQuaPhongVan, BaiTuyenDungDuyet, BaiTuyenDungTraVe,
         NhatKyDuyet, NhatKyKhongDuyet, NhatKyDuyetThay, NhacHanNop, CongBoDiem, LichBaoCao, HeThong
     };
+}
+
+/// <summary>Trạng thái hàng đợi gửi mail.</summary>
+public static class TrangThaiHangDoiMail
+{
+    public const string ChoDuyet = "ChoDuyet";
+    public const string GuiThanhCong = "GuiThanhCong";
+    public const string DaThatBai = "DaThatBai";
 }
 
 /// <summary>Giới hạn nghiệp vụ P5.</summary>

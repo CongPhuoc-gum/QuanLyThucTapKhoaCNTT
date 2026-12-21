@@ -21,7 +21,7 @@ import { StatusTag } from '../components/StatusTag'
 import { LOAI_DON_SV, TRANG_THAI_DUYET_NHAT_KY } from '../constants/labels'
 import { taiFileApi } from '../lib/download'
 import { formatDateTime } from '../lib/format'
-import { taiHetTheoTrang, useAsync } from '../lib/hooks'
+import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { R, R_QUAN_LY } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
@@ -54,46 +54,35 @@ export function CanXuLyPage() {
   const laGiaoVu = hasRole(...R_QUAN_LY)
   const laCanBo = hasRole(R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa)
 
-  const [tongNhatKy, setTongNhatKy] = useState<number | undefined>(undefined)
-  const [tongBaiNop, setTongBaiNop] = useState<number | undefined>(undefined)
-  const [tongDon, setTongDon] = useState<number | undefined>(undefined)
-  const [tongHoSo, setTongHoSo] = useState<number | undefined>(undefined)
-
-  const nhatKys = useAsync(async () => {
-    if (!laMentor && !laGiangVien) return [] as NhatKyTuan[]
-    const trang = await taiHetTheoTrang((page, pageSize) =>
-      http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', { page, pageSize, trangThaiDuyet: 'ChoDuyet' }),
-    )
-    setTongNhatKy(trang.totalItems)
-    return trang.items
-  }, [laMentor, laGiangVien])
-
-  const baiNops = useAsync(async () => {
-    if (!laMentor && !laGiangVien) return [] as BaiNop[]
-    const trang = await taiHetTheoTrang((page, pageSize) =>
-      http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, laPhienBanHienTai: true, chuaCham: true }),
-    )
-    setTongBaiNop(trang.totalItems)
-    return trang.items
-  }, [laMentor, laGiangVien])
-
-  const dons = useAsync(async () => {
-    if (!laGiangVien && !laGiaoVu && !laCanBo) return [] as DonSv[]
-    const trang = await taiHetTheoTrang((page, pageSize) =>
-      http.get<PagedResult<DonSv>>('/don-sv', { page, pageSize, trangThai: 'ChoDuyet' }),
-    )
-    setTongDon(trang.totalItems)
-    return trang.items
-  }, [laGiangVien, laGiaoVu, laCanBo])
-
-  const hoSos = useAsync(async () => {
-    if (!laHr) return [] as HoSoUngTuyen[]
-    const trang = await taiHetTheoTrang((page, pageSize) =>
-      http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', { page, pageSize, trangThai: 'ChoDuyet' }),
-    )
-    setTongHoSo(trang.totalItems)
-    return trang.items
-  }, [laHr])
+  // Phân trang server thật cho cả 4 hàng đợi (không tải hết rồi cắt ở máy).
+  const nhatKys = usePagedList<NhatKyTuan>(
+    (page, pageSize) =>
+      laMentor || laGiangVien
+        ? http.get<PagedResult<NhatKyTuan>>('/nhat-ky-tuan', { page, pageSize, trangThaiDuyet: 'ChoDuyet' })
+        : Promise.resolve({ items: [], page, pageSize, totalItems: 0, totalPages: 0 }),
+    [laMentor, laGiangVien],
+  )
+  const baiNops = usePagedList<BaiNop>(
+    (page, pageSize) =>
+      laMentor || laGiangVien
+        ? http.get<PagedResult<BaiNop>>('/bai-nop', { page, pageSize, laPhienBanHienTai: true, chuaCham: true })
+        : Promise.resolve({ items: [], page, pageSize, totalItems: 0, totalPages: 0 }),
+    [laMentor, laGiangVien],
+  )
+  const dons = usePagedList<DonSv>(
+    (page, pageSize) =>
+      laGiangVien || laGiaoVu || laCanBo
+        ? http.get<PagedResult<DonSv>>('/don-sv', { page, pageSize, trangThai: 'ChoDuyet' })
+        : Promise.resolve({ items: [], page, pageSize, totalItems: 0, totalPages: 0 }),
+    [laGiangVien, laGiaoVu, laCanBo],
+  )
+  const hoSos = usePagedList<HoSoUngTuyen>(
+    (page, pageSize) =>
+      laHr
+        ? http.get<PagedResult<HoSoUngTuyen>>('/ung-tuyen', { page, pageSize, trangThai: 'ChoDuyet' })
+        : Promise.resolve({ items: [], page, pageSize, totalItems: 0, totalPages: 0 }),
+    [laHr],
+  )
 
   const [duocChon, setDuocChon] = useState<React.Key[]>([])
   const [dangDuyetHangLoat, setDangDuyetHangLoat] = useState(false)
@@ -125,7 +114,7 @@ export function CanXuLyPage() {
 
   const duyetHangLoat = async () => {
     if (duocChon.length === 0) return
-    const cacBanGhi = (nhatKys.data ?? []).filter((b) => duocChon.includes(b.maNhatKy))
+    const cacBanGhi = nhatKys.items.filter((b) => duocChon.includes(b.maNhatKy))
     setDangDuyetHangLoat(true)
     let thanhCong = 0
     const loi: string[] = []
@@ -320,20 +309,7 @@ export function CanXuLyPage() {
   ]
 
   const tongChoXuLy =
-    (tongNhatKy ?? nhatKys.data?.length ?? 0) +
-    (tongBaiNop ?? baiNops.data?.length ?? 0) +
-    (tongDon ?? dons.data?.length ?? 0) +
-    (tongHoSo ?? hoSos.data?.length ?? 0)
-
-  const canhBaoVuotMoc = (tong: number | undefined, daTai: number, ten: string) =>
-    tong !== undefined && tong > 2000 ? (
-      <Alert
-        type="warning"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message={`Hàng đợi ${ten} còn ${tong} việc nhưng hệ thống chỉ tải ${daTai} việc gần nhất — xử lý các việc đang hiển thị trước.`}
-      />
-    ) : null
+    nhatKys.total + baiNops.total + dons.total + hoSos.total
 
   return (
     <div>
@@ -351,28 +327,28 @@ export function CanXuLyPage() {
         {laMentor || laGiangVien ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Nhật ký chờ duyệt" value={tongNhatKy ?? nhatKys.data?.length ?? 0} />
+              <Statistic title="Nhật ký chờ duyệt" value={nhatKys.total} />
             </Card>
           </Col>
         ) : null}
         {laMentor || laGiangVien ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Bài nộp chưa chấm" value={tongBaiNop ?? baiNops.data?.length ?? 0} />
+              <Statistic title="Bài nộp chưa chấm" value={baiNops.total} />
             </Card>
           </Col>
         ) : null}
         {laGiangVien || laGiaoVu || laCanBo ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Đơn SV chờ duyệt" value={tongDon ?? dons.data?.length ?? 0} />
+              <Statistic title="Đơn SV chờ duyệt" value={dons.total} />
             </Card>
           </Col>
         ) : null}
         {laHr ? (
           <Col xs={12} md={6}>
             <Card>
-              <Statistic title="Hồ sơ ứng tuyển mới" value={tongHoSo ?? hoSos.data?.length ?? 0} />
+              <Statistic title="Hồ sơ ứng tuyển mới" value={hoSos.total} />
             </Card>
           </Col>
         ) : null}
@@ -384,7 +360,7 @@ export function CanXuLyPage() {
 
       {laMentor || laGiangVien ? (
         <Card
-          title={`Nhật ký tuần chờ duyệt (${nhatKys.data?.length ?? 0})`}
+          title={`Nhật ký tuần chờ duyệt (${nhatKys.total})`}
           style={{ marginBottom: 16 }}
           extra={
             laMentor ? (
@@ -403,13 +379,18 @@ export function CanXuLyPage() {
           }
         >
           {nhatKys.error ? <Alert type="error" showIcon message={nhatKys.error} /> : null}
-          {canhBaoVuotMoc(tongNhatKy, nhatKys.data?.length ?? 0, 'nhật ký')}
           <Table<NhatKyTuan>
             rowKey="maNhatKy"
             columns={cotNhatKy}
-            dataSource={nhatKys.data ?? []}
+            dataSource={nhatKys.items}
             loading={nhatKys.loading}
-            pagination={{ pageSize: 20, showSizeChanger: true }}
+            pagination={{
+              current: nhatKys.page,
+              pageSize: nhatKys.pageSize,
+              total: nhatKys.total,
+              showSizeChanger: true,
+              onChange: (page, pageSize) => { nhatKys.setPage(page); nhatKys.setPageSize(pageSize) },
+            }}
             scroll={{ x: 'max-content' }}
             rowSelection={{
               selectedRowKeys: duocChon,
@@ -422,15 +403,20 @@ export function CanXuLyPage() {
       ) : null}
 
       {laMentor || laGiangVien ? (
-        <Card title={`Bài nộp chưa chấm điểm (${baiNops.data?.length ?? 0})`} style={{ marginBottom: 16 }}>
+        <Card title={`Bài nộp chưa chấm điểm (${baiNops.total})`} style={{ marginBottom: 16 }}>
           {baiNops.error ? <Alert type="error" showIcon message={baiNops.error} /> : null}
-          {canhBaoVuotMoc(tongBaiNop, baiNops.data?.length ?? 0, 'bài nộp chưa chấm')}
           <Table<BaiNop>
             rowKey="maBaiNop"
             columns={cotBaiNop}
-            dataSource={baiNops.data ?? []}
+            dataSource={baiNops.items}
             loading={baiNops.loading}
-            pagination={{ pageSize: 20, showSizeChanger: true }}
+            pagination={{
+              current: baiNops.page,
+              pageSize: baiNops.pageSize,
+              total: baiNops.total,
+              showSizeChanger: true,
+              onChange: (page, pageSize) => { baiNops.setPage(page); baiNops.setPageSize(pageSize) },
+            }}
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có bài nộp nào chưa chấm' }}
           />
@@ -438,15 +424,20 @@ export function CanXuLyPage() {
       ) : null}
 
       {laGiangVien || laGiaoVu || laCanBo ? (
-        <Card title={`Đơn của sinh viên chờ duyệt (${dons.data?.length ?? 0})`} style={{ marginBottom: 16 }}>
+        <Card title={`Đơn của sinh viên chờ duyệt (${dons.total})`} style={{ marginBottom: 16 }}>
           {dons.error ? <Alert type="error" showIcon message={dons.error} /> : null}
-          {canhBaoVuotMoc(tongDon, dons.data?.length ?? 0, 'đơn sinh viên')}
           <Table<DonSv>
             rowKey="maDon"
             columns={cotDon}
-            dataSource={dons.data ?? []}
+            dataSource={dons.items}
             loading={dons.loading}
-            pagination={{ pageSize: 20, showSizeChanger: true }}
+            pagination={{
+              current: dons.page,
+              pageSize: dons.pageSize,
+              total: dons.total,
+              showSizeChanger: true,
+              onChange: (page, pageSize) => { dons.setPage(page); dons.setPageSize(pageSize) },
+            }}
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có đơn nào đang chờ duyệt' }}
           />
@@ -454,15 +445,20 @@ export function CanXuLyPage() {
       ) : null}
 
       {laHr ? (
-        <Card title={`Hồ sơ ứng tuyển mới (${hoSos.data?.length ?? 0})`}>
+        <Card title={`Hồ sơ ứng tuyển mới (${hoSos.total})`}>
           {hoSos.error ? <Alert type="error" showIcon message={hoSos.error} /> : null}
-          {canhBaoVuotMoc(tongHoSo, hoSos.data?.length ?? 0, 'hồ sơ ứng tuyển')}
           <Table<HoSoUngTuyen>
             rowKey="maHoSo"
             columns={cotHoSo}
-            dataSource={hoSos.data ?? []}
+            dataSource={hoSos.items}
             loading={hoSos.loading}
-            pagination={{ pageSize: 20, showSizeChanger: true }}
+            pagination={{
+              current: hoSos.page,
+              pageSize: hoSos.pageSize,
+              total: hoSos.total,
+              showSizeChanger: true,
+              onChange: (page, pageSize) => { hoSos.setPage(page); hoSos.setPageSize(pageSize) },
+            }}
             scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có hồ sơ ứng tuyển mới nào' }}
           />

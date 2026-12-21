@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Ojt.Application.Common;
 using Ojt.Application.Notifications;
 using Ojt.Application.Notifications.Dtos;
+using Ojt.Domain.Constants;
 using Ojt.Domain.Entities;
 
 namespace Ojt.Infrastructure.Notifications;
@@ -76,6 +77,24 @@ public class ThongBaoNotifier : IThongBaoNotifier
                     thongBao.DaGuiMail = true;
                     await _db.SaveChangesAsync(cancellationToken);
                 }
+                else
+                {
+                    // SMTP lỗi tạm thời: xếp hàng đợi bền vững để job nền gửi lại, không mất mail.
+                    await _db.HangDoiMails.AddAsync(new HangDoiMail
+                    {
+                        MaThongBao = thongBao.Id,
+                        DenEmail = nguoiDung.Email,
+                        TieuDe = thongBao.TieuDe,
+                        NoiDung = thongBao.NoiDung,
+                        UrlDiDen = thongBao.UrlDiDen,
+                        TenNguoiNhan = nguoiDung.HoTen,
+                        TrangThai = TrangThaiHangDoiMail.ChoDuyet,
+                        SoLanThu = 1,
+                        LanThuTiepTheo = DateTime.UtcNow.AddMinutes(5),
+                        LoiCuoi = "Gửi trực tiếp thất bại, chờ job nền gửi lại."
+                    }, cancellationToken);
+                    await _db.SaveChangesAsync(cancellationToken);
+                }
             }
 
             return ThongBaoMapper.Map(thongBao);
@@ -121,6 +140,37 @@ public class ThongBaoNotifier : IThongBaoNotifier
                  && x.UrlDiDen == urlDiDen,
             cancellationToken);
 
+    public async Task<bool> GuiLaiMailHangDoiAsync(object hangDoiMailObj, CancellationToken cancellationToken = default)
+    {
+        if (hangDoiMailObj is not HangDoiMail hang) return false;
+        var tokenTheoDoi = string.IsNullOrWhiteSpace(PublicBaseUrlCuaUngDung) || KhoaBiMatTheoDoi is null || string.IsNullOrWhiteSpace(hang.MaThongBao)
+            ? null
+            : MailTrackingToken.Tao(hang.MaThongBao, KhoaBiMatTheoDoi, DateTime.UtcNow.AddDays(30));
+        var html = MailHtmlBuilder.Dung(hang.TieuDe, hang.NoiDung, hang.UrlDiDen, PublicBaseUrlCuaUngDung, hang.TenNguoiNhan, tokenTheoDoi);
+        var daGui = await _email.GuiHtmlAsync(hang.DenEmail, hang.TieuDe, hang.NoiDung, html, cancellationToken);
+        if (!daGui) return false;
+
+        var tracked = await _db.HangDoiMails.FirstOrDefaultAsync(h => h.Id == hang.Id, cancellationToken);
+        if (tracked is not null)
+        {
+            tracked.TrangThai = TrangThaiHangDoiMail.GuiThanhCong;
+            tracked.NgayGuiThanhCong = DateTime.UtcNow;
+            tracked.NgaySua = DateTime.UtcNow;
+            tracked.LoiCuoi = null;
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        if (!string.IsNullOrWhiteSpace(hang.MaThongBao))
+        {
+            var thongBao = await _db.ThongBaos.FirstOrDefaultAsync(x => x.Id == hang.MaThongBao, cancellationToken);
+            if (thongBao is not null && !thongBao.DaGuiMail)
+            {
+                thongBao.DaGuiMail = true;
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+        }
+        return true;
+    }
+
     /// <summary>Gửi lại email cho một thông báo cụ thể (nút “Gửi lại mail”); chỉ khi thông báo đã có trong DB.</summary>
     public async Task<bool> GuiLaiMailAsync(string maThongBao, CancellationToken cancellationToken = default)
     {
@@ -146,6 +196,23 @@ public class ThongBaoNotifier : IThongBaoNotifier
             }
         }
         return daGui;
+    }
+
+    public async Task XepHangMailAsync(string? maThongBao, string denEmail, string tieuDe, string noiDung, string? urlDiDen, string? tenNguoiNhan, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(denEmail)) return;
+        _db.HangDoiMails.Add(new HangDoiMail
+        {
+            MaThongBao = maThongBao,
+            DenEmail = denEmail.Trim(),
+            TieuDe = CatBatBuoc(tieuDe, 150),
+            NoiDung = CatBatBuoc(noiDung, 1000),
+            UrlDiDen = Cat(urlDiDen, 255),
+            TenNguoiNhan = Cat(tenNguoiNhan, 150),
+            TrangThai = TrangThaiHangDoiMail.ChoDuyet,
+            SoLanThu = 0
+        });
+        await _db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>Dọn thông báo đã xóa mềm quá thời hạn lưu giữ (30 ngày) — tránh bảng phình vô hạn.</summary>

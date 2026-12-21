@@ -12,6 +12,8 @@ public interface IRubricService
 
     Task<BoRubricResponse> TaoAsync(TaoBoRubricRequest request, CancellationToken cancellationToken = default);
 
+    Task<BoRubricResponse> NhanBanAsync(NhanBanBoRubricRequest request, CancellationToken cancellationToken = default);
+
     Task<BoRubricResponse> SuaAsync(string maBoRubric, SuaBoRubricRequest request, CancellationToken cancellationToken = default);
 
     Task<BoRubricResponse> DoiTrangThaiAsync(string maBoRubric, DoiTrangThaiBoRubricRequest request, CancellationToken cancellationToken = default);

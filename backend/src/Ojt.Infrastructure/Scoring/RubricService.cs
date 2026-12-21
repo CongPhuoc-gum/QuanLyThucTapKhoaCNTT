@@ -157,6 +157,61 @@ public class RubricService : IRubricService
         return await ChiTietAsync(bo.Id, cancellationToken);
     }
 
+    public async Task<BoRubricResponse> NhanBanAsync(NhanBanBoRubricRequest request, CancellationToken cancellationToken = default)
+    {
+        YeuCauQuanLyDaoTao();
+
+        var nguon = await _db.BoRubrics.AsNoTracking()
+            .Include(x => x.TieuChis)
+            .FirstOrDefaultAsync(x => x.Id == request.MaBoRubricNguon, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy bộ rubric nguồn.");
+
+        var maDotDich = string.IsNullOrWhiteSpace(request.MaDotDich) ? nguon.MaDot : request.MaDotDich.Trim();
+        var dotDich = await _db.DotOjts.AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == maDotDich, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đợt đích.");
+        if (dotDich.TrangThai == TrangThaiDotOjt.DaKhoa)
+            throw AppException.Conflict("Đợt đích đã khóa, không thể nhân bản bộ rubric.");
+
+        var tenMoi = string.IsNullOrWhiteSpace(request.TenBoMoi)
+            ? (nguon.TenBo.Length + 12 <= 150 ? $"{nguon.TenBo} (bản nháp)" : nguon.TenBo[..138] + " (bản nháp)")
+            : request.TenBoMoi.Trim();
+
+        var banSao = new BoRubric
+        {
+            MaDot = dotDich.Id,
+            Loai = nguon.Loai,
+            TenBo = tenMoi,
+            MoTa = nguon.MoTa,
+            TrangThai = TrangThaiBoRubric.NgungHoatDong,
+            NguoiTao = _currentUser.MaNguoiDung
+        };
+        foreach (var tc in nguon.TieuChis.OrderBy(t => t.ThuTu))
+        {
+            banSao.TieuChis.Add(new TieuChiRubric
+            {
+                MaBoRubric = banSao.Id,
+                TenTieuChi = tc.TenTieuChi,
+                MoTa = tc.MoTa,
+                TrongSo = tc.TrongSo,
+                ThuTu = tc.ThuTu
+            });
+        }
+
+        _db.BoRubrics.Add(banSao);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Them, TenBang.BoRubric, banSao.Id,
+            moTa: $"Nhân bản bộ rubric {nguon.TenBo} sang đợt {dotDich.TenDot} (bản nháp)",
+            giaTriMoi: new { banSao.MaDot, banSao.Loai, banSao.TenBo, banSao.TrangThai, MaBoNguon = nguon.Id },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(banSao.Id, cancellationToken);
+    }
+
     public async Task<BoRubricResponse> SuaAsync(string maBoRubric, SuaBoRubricRequest request, CancellationToken cancellationToken = default)
     {
         YeuCauQuanLyDaoTao();

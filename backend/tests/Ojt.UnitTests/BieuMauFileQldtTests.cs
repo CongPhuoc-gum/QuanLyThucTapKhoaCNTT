@@ -708,6 +708,48 @@ public class BieuMauFileQldtTests
         }));
         Assert.Equal(404, loi.StatusCode);
     }
+    [Fact]
+    public async Task NhanBanRubric_SangDotKhacLaBanNhapGiuNguyenTieuChi()
+    {
+        var db = TestSupport.TaoDb();
+        var dotNguon = await ThemDotAsync(db);
+        var dotDich = new DotOjt
+        {
+            TenDot = "Đợt đích nhân bản",
+            HocKy = "HK1",
+            NamHoc = "2027-2028",
+            NgayBatDau = new DateOnly(2027, 8, 1),
+            NgayKetThuc = new DateOnly(2027, 12, 31)
+        };
+        db.DotOjts.Add(dotDich);
+        await db.SaveChangesAsync();
+
+        var svc = new Ojt.Infrastructure.Scoring.RubricService(db, GiaoVu(), new FakeAuditLogger());
+        var nguon = await svc.TaoAsync(new Ojt.Application.Scoring.Dtos.TaoBoRubricRequest
+        {
+            MaDot = dotNguon.Id,
+            Loai = "DN",
+            TenBo = "Rubric DN mẫu",
+            TieuChis = new List<Ojt.Application.Scoring.Dtos.TieuChiRubricRequest>
+            {
+                new() { TenTieuChi = "Thái độ", TrongSo = 40 },
+                new() { TenTieuChi = "Chuyên môn", TrongSo = 60 }
+            }
+        });
+
+        var banSao = await svc.NhanBanAsync(new Ojt.Application.Scoring.Dtos.NhanBanBoRubricRequest
+        {
+            MaBoRubricNguon = nguon.MaBoRubric,
+            MaDotDich = dotDich.Id
+        });
+
+        Assert.Equal(dotDich.Id, banSao.MaDot);
+        Assert.Equal(TrangThaiBoRubric.NgungHoatDong, banSao.TrangThai);
+        Assert.Equal(2, banSao.SoTieuChi);
+        Assert.Equal(100, banSao.TongTrongSo);
+        Assert.Contains("bản nháp", banSao.TenBo);
+        Assert.NotEqual(nguon.MaBoRubric, banSao.MaBoRubric);
+    }
 }
 
 internal sealed class FakeObjectStorage : Ojt.Application.Storage.IFileStorage

@@ -68,6 +68,20 @@ public class SuaBoRubricRequest
     public List<TieuChiRubricRequest>? TieuChis { get; set; }
 }
 
+/// <summary>Nhân bản bộ rubric từ một bộ có sẵn sang đợt (mặc định trạng thái Nháp để sửa trọng số).</summary>
+public class NhanBanBoRubricRequest
+{
+    [Required(ErrorMessage = "Bộ rubric nguồn không được để trống.")]
+    public string MaBoRubricNguon { get; set; } = string.Empty;
+
+    /// <summary>Đợt đích; bỏ trống = nhân bản vào chính đợt của bộ nguồn (tạo bản nháp thứ hai).</summary>
+    public string? MaDotDich { get; set; }
+
+    /// <summary>Đặt tên mới cho bản nhân bản (bỏ trống = tên cũ + " (bản nháp)").</summary>
+    [MaxLength(150, ErrorMessage = "Tên bộ rubric tối đa 150 ký tự.")]
+    public string? TenBoMoi { get; set; }
+}
+
 /// <summary>Bật / tạm ngưng bộ rubric.</summary>
 public class DoiTrangThaiBoRubricRequest
 {

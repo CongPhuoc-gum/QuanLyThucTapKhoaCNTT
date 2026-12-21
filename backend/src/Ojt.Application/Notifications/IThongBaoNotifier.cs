@@ -28,6 +28,12 @@ public interface IThongBaoNotifier
         CancellationToken cancellationToken = default,
         string? maNguoiGui = null);
 
+    /// <summary>Gửi một mục hàng đợi mail (dùng cho job nền); cập nhật trạng thái khi thành công.</summary>
+    Task<bool> GuiLaiMailHangDoiAsync(object hangDoiMail, CancellationToken cancellationToken = default);
+
+    /// <summary>Xếp một mail vào hàng đợi gửi bền vững (job nền sẽ gửi lại khi SMTP hồi phục).</summary>
+    Task XepHangMailAsync(string? maThongBao, string denEmail, string tieuDe, string noiDung, string? urlDiDen, string? tenNguoiNhan, CancellationToken cancellationToken = default);
+
     /// <summary>Gửi lại email cho một thông báo cụ thể (đã có trong DB); false nếu không gửi được.</summary>
     Task<bool> GuiLaiMailAsync(string maThongBao, CancellationToken cancellationToken = default);
 

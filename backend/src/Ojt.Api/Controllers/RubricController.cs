@@ -63,6 +63,22 @@ public class RubricController : ControllerBase
             ApiResponse<BoRubricResponse>.Ok(data, "Tạo bộ rubric thành công.", TraceId));
     }
 
+    /// <summary>Nhân bản bộ rubric sang đợt đích ở trạng thái nháp (tạm ngưng) để sửa trọng số.</summary>
+    [HttpPost("nhan-ban")]
+    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> NhanBan([FromBody] NhanBanBoRubricRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.NhanBanAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<BoRubricResponse>.Ok(data, "Đã nhân bản bộ rubric (bản nháp).", TraceId));
+    }
+
     /// <summary>Sửa tên/mô tả; nếu gửi danh sách tiêu chí thì thay toàn bộ (chỉ khi chưa dùng để chấm).</summary>
     [HttpPut("{maBoRubric}")]
     [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
