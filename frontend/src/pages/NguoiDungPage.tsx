@@ -23,6 +23,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Progress,
   Row,
   Select,
   Space,
@@ -34,7 +35,7 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
@@ -393,26 +394,60 @@ export function NguoiDungPage() {
     setImportKetQua(null)
   }
 
+  const [importTienDo, setImportTienDo] = useState<{ daGui: number; tong: number } | null>(null)
+  const importHuyRef = useRef(false)
+
   const submitImport = async () => {
     if (!importFile || !dongHopLe.length) {
       message.error('Chưa có dòng hợp lệ để import.')
       return
     }
+    // Import theo lô 100 dòng/lần để hiển thị tiến độ và hủy được giữa chừng;
+    // backend vẫn báo kết quả từng lô, frontend gộp thành một báo cáo cuối.
+    const KICH_THUOC_LO = 100
+    importHuyRef.current = false
     setSaving(true)
+    setImportTienDo({ daGui: 0, tong: dongHopLe.length })
+    let thanhCong = 0
+    let thatBai = 0
+    let boQua = 0
+    const loiGop: string[] = []
+    const daBoQuaGop: string[] = []
     try {
-      const data = await http.post<ImportKetQua>(
-        '/nguoi-dung/import',
-        {
-          tenFile: importFile.ten,
-          danhSach: dongHopLe.map(taoPayloadNguoiDung),
-          boQuaDaTonTai,
-        },
-        // Import vài trăm dòng có thể lâu hơn 30 giây mặc định; backend đã gộp lô
-        // nhưng vẫn cần thời gian mạng khi API và database khác region.
-        { timeout: 180_000 },
-      )
+      for (let i = 0; i < dongHopLe.length; i += KICH_THUOC_LO) {
+        if (importHuyRef.current) {
+          message.warning(`Đã hủy import sau ${i} dòng đầu. Phần đã nhập được giữ nguyên.`)
+          break
+        }
+        const lo = dongHopLe.slice(i, i + KICH_THUOC_LO)
+        const data = await http.post<ImportKetQua>(
+          '/nguoi-dung/import',
+          {
+            tenFile: importFile.ten,
+            danhSach: lo.map(taoPayloadNguoiDung),
+            boQuaDaTonTai,
+          },
+          { timeout: 180_000 },
+        )
+        thanhCong += data.thanhCong
+        thatBai += data.thatBai
+        boQua += data.boQua
+        loiGop.push(...data.loi)
+        daBoQuaGop.push(...data.daBoQua)
+        setImportTienDo({ daGui: Math.min(dongHopLe.length, i + KICH_THUOC_LO), tong: dongHopLe.length })
+      }
+      const data: ImportKetQua = {
+        maLanImport: '',
+        tongSoDong: dongHopLe.length,
+        thanhCong,
+        thatBai,
+        boQua,
+        loi: loiGop,
+        daBoQua: daBoQuaGop,
+      }
       setImportKetQua(data)
       setImportDaGui(dongHopLe)
+      setImportTienDo(null)
       if (data.thanhCong > 0) {
         const boQua = data.boQua > 0 ? `, bỏ qua ${data.boQua} tài khoản đã có` : ''
         message.success(`Import xong: ${data.thanhCong} thành công, ${data.thatBai} lỗi${boQua}`)
@@ -1036,11 +1071,27 @@ export function NguoiDungPage() {
       >
         {!importKetQua ? (
           <>
+            {importTienDo ? (
+              <div style={{ marginBottom: 12 }}>
+                <Progress
+                  percent={importTienDo.tong > 0 ? Math.round((importTienDo.daGui / importTienDo.tong) * 100) : 0}
+                  status="active"
+                />
+                <Space wrap>
+                  <span className="ojt-muted">
+                    Đang import: {importTienDo.daGui}/{importTienDo.tong} dòng (theo lô 100 dòng)...
+                  </span>
+                  <Button size="small" danger onClick={() => { importHuyRef.current = true }}>
+                    Hủy import
+                  </Button>
+                </Space>
+              </div>
+            ) : null}
             <Alert
               type="info"
               showIcon
               style={{ marginBottom: 12 }}
-              message="Quy trình: tải file mẫu → điền dữ liệu → tải file lên → kiểm tra → import"
+              message="Quy trình: tải file mẫu → điền dữ liệu → tải file lên → kiểm tra → import (theo lô 100 dòng, có tiến độ và hủy được)"
               description={
                 <span>
                   Mỗi dòng là một tài khoản. Cột có dấu (*) là bắt buộc; hồ sơ điền theo vai trò. Tối đa{' '}

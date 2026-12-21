@@ -604,9 +604,31 @@ export function NhatKyTuanPage() {
           </Form.Item>
 
           {action?.mode === 'thay' ? (
-            <Form.Item name="lyDo" label="Lý do duyệt thay" rules={[{ required: true, message: 'Nhập lý do.' }]}>
-              <Input.TextArea rows={2} maxLength={500} showCount />
-            </Form.Item>
+            <>
+              <Form.Item label="Lý do nhanh">
+                <Select
+                  allowClear
+                  placeholder="Chọn lý do có sẵn (hoặc nhập tay bên dưới)"
+                  options={[
+                    { value: 'Mentor chưa duyệt quá 7 ngày', label: 'Mentor chưa duyệt quá 7 ngày' },
+                    { value: 'Mentor cần GV xác nhận thay', label: 'Mentor cần GV xác nhận thay' },
+                    { value: 'Sinh viên sắp hết hạn nộp báo cáo', label: 'Sinh viên sắp hết hạn nộp báo cáo' },
+                  ]}
+                  onChange={(v) => v && actionForm.setFieldValue('lyDo', v)}
+                />
+              </Form.Item>
+              {action.record ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message={`Nhật ký nộp ${formatDateTime(action.record.ngayNop ?? action.record.ngayTao)} — đã chờ ${dayjs().diff(dayjs(action.record.ngayNop ?? action.record.ngayTao), 'day')} ngày (quá mốc mentor 7 ngày).`}
+                />
+              ) : null}
+              <Form.Item name="lyDo" label="Lý do duyệt thay" rules={[{ required: true, message: 'Nhập lý do.' }]}>
+                <Input.TextArea rows={2} maxLength={500} showCount />
+              </Form.Item>
+            </>
           ) : (
             <Form.Item name="nhanXet" label="Nhận xét">
               <Input.TextArea rows={3} maxLength={500} showCount />
