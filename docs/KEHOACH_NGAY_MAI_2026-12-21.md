@@ -91,3 +91,14 @@ lỗi từng dòng chỉ thấy sau khi xong hết.
 | 22/12 sáng | Mục 4 (nhân bản rubric) + Mục 6 (mẫu lý do duyệt thay) | Tạo đợt mới có rubric nháp từ đợt trước; duyệt thay 2 chạm |
 | 22/12 chiều | Mục 3 (hàng đợi mail + thống kê) | Tắt SMTP tạm thời → mail vào hàng đợi → bật lại tự gửi; thẻ thống kê đúng số |
 | 23/12 | Mục 5 (import có tiến độ) + rà soát responsive cuối | Import 300 dòng có tiến độ, lỗi từng dòng rõ; 390px không tràn |
+
+---
+
+## Ket qua thuc hien (21/12/2026)
+
+- Muc 1 (gop ho so goc cho CV): DA LAM (commit 2ee2742) — CV chi con la ban xuat theo vi tri, snapshot tu dong tu ho so ca nhan khi luu.
+- Muc 2 (phan trang server): DA LAM MOT PHAN — hang doi viec can xu ly da chuyen sang usePagedList that (4 bang phan trang server); Pipeline va Trung tam cham diem van tai het theo trang (toi da 2.000) kem canh bao ro rang.
+- Muc 3 (hang doi mail): DA LAM — bang hang_doi_mail + job nen gui lai (gian cach tang dan, toi da 5 lan) + retry 3 lan luc gui truc tiep + pixel mo/click + nut gui lai mail.
+- Muc 4 (nhan ban rubric): DA LAM (commit 2f8eca1) — nut Nhan ban o trang Rubric, ban sao o trang thai tap ngung de sua trong so.
+- Muc 5 (import co tien do): DA LAM (commit 830cd05) — import theo lo 100 dong co thanh tien do va nut Huy, bao cao gop cuoi cung.
+- Muc 6 (mau ly do duyet thay): DA LAM (commit 830cd05) — chon nhanh ly do + hien thi so ngay qua han mentor ngay tren modal.
