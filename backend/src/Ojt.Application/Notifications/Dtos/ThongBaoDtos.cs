@@ -74,6 +74,39 @@ public class SoChuaDocResponse
     public int SoChuaDoc { get; set; }
 }
 
+/// <summary>Gửi mail theo mẫu nghiệp vụ tới một người nhận cụ thể (trang Gửi mail riêng).</summary>
+public class GuiMailTheoMauRequest
+{
+    /// <summary>Mã mẫu trong MauMailCatalog (bắt buộc).</summary>
+    [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Chưa chọn mẫu mail.")]
+    public string MaMau { get; set; } = string.Empty;
+
+    /// <summary>Người nhận (tài khoản hệ thống) — lấy email từ hồ sơ người dùng.</summary>
+    public string? MaNguoiDung { get; set; }
+
+    /// <summary>Email nhận trực tiếp khi không chọn người dùng hệ thống (VD đầu mối DN ngoài).</summary>
+    [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Email nhận không hợp lệ.")]
+    public string? EmailNhan { get; set; }
+
+    /// <summary>Họ tên người nhận hiển thị trong lời chào (tùy chọn).</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(150, ErrorMessage = "Tên người nhận tối đa 150 ký tự.")]
+    public string? TenNguoiNhan { get; set; }
+
+    /// <summary>Tiêu đề đã điền biến (bắt buộc).</summary>
+    [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Tiêu đề không được để trống.")]
+    [System.ComponentModel.DataAnnotations.MaxLength(150, ErrorMessage = "Tiêu đề tối đa 150 ký tự.")]
+    public string TieuDe { get; set; } = string.Empty;
+
+    /// <summary>Nội dung text thuần đã điền biến (bắt buộc).</summary>
+    [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Nội dung không được để trống.")]
+    [System.ComponentModel.DataAnnotations.MaxLength(2000, ErrorMessage = "Nội dung tối đa 2.000 ký tự.")]
+    public string NoiDung { get; set; } = string.Empty;
+
+    /// <summary>Đường dẫn đích trong hệ thống để gắn nút mở web (tùy chọn).</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(255, ErrorMessage = "Đường dẫn tối đa 255 ký tự.")]
+    public string? UrlDiDen { get; set; }
+}
+
 /// <summary>Kết quả chạy job nhắc hạn (lịch nộp, hạn nộp điểm, nhật ký quá hạn, digest việc buổi sáng).</summary>
 public class NhacHanNopResponse
 {

@@ -14,6 +14,7 @@ import {
   FormOutlined,
   FolderOpenOutlined,
   IdcardOutlined,
+  MailOutlined,
   ProfileOutlined,
   ReadOutlined,
   SafetyCertificateOutlined,
@@ -88,6 +89,12 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/tong-quan', label: 'Tổng quan', icon: <DashboardOutlined />, roles: [] },
       { path: '/thong-bao', label: 'Thông báo', icon: <BellOutlined />, roles: [] },
+      {
+        path: '/gui-mail',
+        label: 'Gửi mail',
+        icon: <MailOutlined />,
+        roles: [R.GiaoVu, R.TrungBoMon, R.Admin],
+      },
     ],
   },
   {

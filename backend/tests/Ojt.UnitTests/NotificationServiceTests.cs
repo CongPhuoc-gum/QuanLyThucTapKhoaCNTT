@@ -452,6 +452,78 @@ public class NotificationServiceTests
     }
 
     // -------------------------------------------------------------------
+    // Gửi mail theo mẫu (trang Gửi mail riêng)
+    // -------------------------------------------------------------------
+    [Fact]
+    public async Task GuiMailTheoMau_ToiNguoiDungHeThong_TaoThongBaoVaGuiMail()
+    {
+        var db = TestSupport.TaoDb();
+        var giaoVu = await TestSupport.ThemNguoiDungAsync(db, "gv@ute.udn.vn", vaiTro: VaiTro.GiaoVu);
+        var sv = await TestSupport.ThemNguoiDungAsync(db, "sv@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+        var email = new FakeEmailSender();
+        var service = new ThongBaoService(
+            db,
+            new FakeCurrentUser { MaNguoiDung = giaoVu.Id, VaiTro = VaiTro.GiaoVu },
+            new ThongBaoNotifier(db, email, NullLogger<ThongBaoNotifier>.Instance),
+            email);
+
+        var ketQua = await service.GuiMailTheoMauAsync(new GuiMailTheoMauRequest
+        {
+            MaMau = "CongBoDiem",
+            MaNguoiDung = sv.Id,
+            TieuDe = "Đã công bố điểm đợt HK2",
+            NoiDung = "Điểm tổng kết đợt HK2 đã được công bố."
+        });
+
+        Assert.Equal(1, ketQua.SoNguoiNhan);
+        Assert.True(ketQua.ThongBaos[0].DaGuiMail);
+        Assert.Contains("sv@sv.ute.udn.vn", email.DaGui);
+    }
+
+    [Fact]
+    public async Task GuiMailTheoMau_EmailTrucTiep_NhanVienDnNgoai()
+    {
+        var db = TestSupport.TaoDb();
+        var tbm = await TestSupport.ThemNguoiDungAsync(db, "tbm@ute.udn.vn", vaiTro: VaiTro.TrungBoMon);
+        var email = new FakeEmailSender();
+        var service = new ThongBaoService(
+            db,
+            new FakeCurrentUser { MaNguoiDung = tbm.Id, VaiTro = VaiTro.TrungBoMon },
+            new ThongBaoNotifier(db, email, NullLogger<ThongBaoNotifier>.Instance),
+            email);
+
+        var ketQua = await service.GuiMailTheoMauAsync(new GuiMailTheoMauRequest
+        {
+            MaMau = "ThuCamOnDn",
+            EmailNhan = "hr@congty.example",
+            TenNguoiNhan = "HR",
+            TieuDe = "Cảm ơn doanh nghiệp",
+            NoiDung = "Kính gửi Công ty ABC, cảm ơn đã hợp tác."
+        });
+
+        Assert.Equal(1, ketQua.SoNguoiNhan);
+        Assert.True(ketQua.ThongBaos[0].DaGuiMail);
+        Assert.Contains("hr@congty.example", email.DaGui);
+    }
+
+    [Fact]
+    public async Task GuiMailTheoMau_VaiTroKhongHopLe_403()
+    {
+        var db = TestSupport.TaoDb();
+        var service = TaoService(db, new FakeCurrentUser { VaiTro = VaiTro.SinhVien });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.GuiMailTheoMauAsync(new GuiMailTheoMauRequest
+        {
+            MaMau = "ThuCamOnDn",
+            EmailNhan = "hr@congty.example",
+            TieuDe = "Cảm ơn",
+            NoiDung = "Nội dung"
+        }));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
+    // -------------------------------------------------------------------
     // Helper
     // -------------------------------------------------------------------
     private static ThongBaoService TaoService(AppDbContext db, ICurrentUser currentUser)

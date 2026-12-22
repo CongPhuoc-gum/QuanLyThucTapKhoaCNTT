@@ -1,4 +1,4 @@
-import { ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { MailOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -21,13 +21,14 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { NHOM_PHAN_CONG, TRANG_THAI_TUYEN, TRANG_THAI_YEU_CAU_SLOT } from '../constants/labels'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
+import { R, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type {
   BaiTuyenDung,
@@ -56,7 +57,10 @@ interface DuLieuDot {
 export function PhanCongPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
+  const navigate = useNavigate()
   const canGhi = hasRole(...R_TRUONG_BO_MON_ADMIN)
+  const canGuiMail = hasRole(R.GiaoVu, R.TrungBoMon, R.Admin)
+
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [tuKhoa, setTuKhoa] = useState('')
@@ -314,6 +318,32 @@ export function PhanCongPage() {
       dataIndex: 'trangThai',
       width: 150,
       render: (value: string) => <StatusTag map={TRANG_THAI_YEU_CAU_SLOT} value={value} />,
+    },
+    {
+      title: 'Thao tác',
+      key: 'thaoTac',
+      width: 170,
+      render: (_, record) =>
+        record.trangThai === 'DaChapNhan' && canGuiMail ? (
+          <Button
+            size="small"
+            icon={<MailOutlined />}
+            onClick={() => {
+              const tenDot =
+                (dots.data ?? []).find((d) => d.maDot === record.maDot)?.tenDot ?? record.maDot
+              const params = new URLSearchParams({
+                maMau: 'CamOnMoThemSlot',
+                bien_TenDoanhNghiep: record.tenDoanhNghiep ?? '',
+                bien_TenViTri: record.tenViTri ?? '',
+                bien_SoLuong: String(record.soLuongThemThucTe ?? record.soLuongCanThem),
+                bien_TenDot: tenDot,
+              })
+              navigate(`/gui-mail?${params.toString()}`)
+            }}
+          >
+            Gửi thư cảm ơn
+          </Button>
+        ) : null,
     },
   ]
 

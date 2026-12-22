@@ -26,6 +26,9 @@ public interface IThongBaoService
     /// <summary>Danh mục mẫu mail nghiệp vụ (dùng cho form gửi thông báo chọn mẫu).</summary>
     Task<IReadOnlyList<Dtos.MauMailResponse>> DanhSachMauMailAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Gửi mail HTML theo mẫu nghiệp vụ từ trang Gửi mail riêng (Giáo vụ/Admin).</summary>
+    Task<GuiThongBaoResponse> GuiMailTheoMauAsync(GuiMailTheoMauRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>Gửi lại email cho thông báo của chính người dùng đang đăng nhập.</summary>
     Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default);
 

@@ -40,7 +40,9 @@ flowchart TD
     M8 --> X3[Người nhận: chuông web + mail HTML<br/>theo dõi mở/click]
 ```
 
-**Giáo vụ KHÔNG có:** Phân công đợt (chỉ TBM/Admin), tạo hội đồng (chỉ TBM/Admin), chấm điểm (chỉ GV/Mentor), duyệt nhật ký (Mentor/GV).
+**Giáo vụ KHÔNG có:** Phân công đợt (chỉ TBM/Admin), tạo hội đồng (chỉ TBM/Admin), chấm điểm (chỉ GV/Mentor), duyệt nhật ký (Mentor/GV), tạo đợt/duyệt bài/cấp tài khoản DN/biểu mẫu/phiếu chấm (đã chuyển TBM/Admin — Giáo vụ đổi đợt/duyệt bị 403 ở backend).
+
+**Cập nhật Gửi mail (22/12):** Giáo vụ chỉ còn gửi thông báo + cấp/đặt lại mật khẩu. Trang riêng **Gửi mail** (`/gui-mail`, Giáo vụ/TBM/Admin): chọn mẫu (Thư cảm ơn DN, Cảm ơn mở thêm chỉ tiêu, thông báo SV/GV…), điền biến, gửi tới người dùng hệ thống hoặc email trực tiếp. Nút “Gửi thư cảm ơn” ở Đề xuất DN (sau duyệt) và Yêu cầu mở thêm chỉ tiêu (sau DN đồng ý) mở trang này đã điền sẵn.
 
 ## 3. Sinh viên (SinhVien)
 

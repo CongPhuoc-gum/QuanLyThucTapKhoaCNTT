@@ -65,6 +65,14 @@ public static class MauMailCatalog
         },
         new()
         {
+            MaMau = "CamOnMoThemSlot", TenMau = "Cảm ơn mở thêm chỉ tiêu tuyển dụng", NhomNguoiNhan = "DoanhNghiep",
+            TieuDeMau = "Cảm ơn doanh nghiệp đã mở thêm chỉ tiêu — {TenViTri}",
+            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ thông tin cảm ơn doanh nghiệp đã đồng ý mở thêm {SoLuong} chỉ tiêu cho vị trí {TenViTri} (đợt {TenDot}). Sự hợp tác này tạo thêm cơ hội thực tập quý giá cho sinh viên Khoa.\n\nTrân trọng cảm ơn doanh nghiệp.",
+            UrlMacDinh = "/bai-tuyen-dung",
+            BienDung = new() { "{TenDoanhNghiep}", "{TenViTri}", "{SoLuong}", "{TenDot}" }
+        },
+        new()
+        {
             MaMau = "KhoaTaiKhoan", TenMau = "Thông báo khóa tài khoản", NhomNguoiNhan = "CaNhan",
             TieuDeMau = "Thông báo về tài khoản hệ thống OJT",
             NoiDungMau = "Xin chào {TenNguoiNhan}, tài khoản của bạn tạm thời không đăng nhập được do: {LyDo}. Vui lòng liên hệ giáo vụ Khoa để được hỗ trợ.",

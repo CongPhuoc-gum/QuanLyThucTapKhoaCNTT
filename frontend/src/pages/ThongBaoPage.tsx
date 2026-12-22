@@ -40,6 +40,8 @@ import type { PagedResult } from '../types/api'
 import type { DotOjt, GuiThongBaoKetQua, MauMail, NguoiDung, ThongBao } from '../types/models'
 import { R, R_QUAN_LY } from '../layout/navigation'
 
+// Gửi mail theo mẫu nghiệp vụ nằm ở trang riêng /gui-mail (menu Gửi mail).
+
 const NHOM_TRIEN_KHAI_OPTIONS = [
   { value: 'SinhVienCuaToi', label: 'Sinh viên của tôi (GVHD của đợt)' },
   { value: 'GiangVienCuaDot', label: 'Giảng viên hướng dẫn của đợt (TBM)' },
@@ -284,6 +286,11 @@ export function ThongBaoPage() {
             <Button icon={<CheckOutlined />} onClick={() => void markAllRead()}>
               Đánh dấu tất cả đã đọc
             </Button>
+            {hasRole(R.GiaoVu, R.TrungBoMon, R.Admin) ? (
+              <Button icon={<MailOutlined />} onClick={() => navigate('/gui-mail')}>
+                Gửi mail theo mẫu
+              </Button>
+            ) : null}
             {canTrienKhai ? (
               <Button
                 type="primary"

@@ -12,12 +12,17 @@ public class ThongBaoService : IThongBaoService
     private readonly IAppDbContext _db;
     private readonly ICurrentUser _currentUser;
     private readonly IThongBaoNotifier _notifier;
+    private readonly IEmailSender? _email;
+    private readonly string? _publicBaseUrl;
 
-    public ThongBaoService(IAppDbContext db, ICurrentUser currentUser, IThongBaoNotifier notifier)
+    public ThongBaoService(IAppDbContext db, ICurrentUser currentUser, IThongBaoNotifier notifier,
+        IEmailSender? email = null, string? publicBaseUrl = null)
     {
         _db = db;
         _currentUser = currentUser;
         _notifier = notifier;
+        _email = email;
+        _publicBaseUrl = publicBaseUrl;
     }
 
     private string MaNguoiDungHienTai()
@@ -322,6 +327,96 @@ public class ThongBaoService : IThongBaoService
 
     public Task<IReadOnlyList<MauMailResponse>> DanhSachMauMailAsync(CancellationToken cancellationToken = default)
         => Task.FromResult(MauMailCatalog.TatCa);
+
+    /// <summary>
+    /// Gửi mail HTML theo mẫu nghiệp vụ từ trang Gửi mail riêng: tới tài khoản hệ thống
+    /// (tạo thông báo + gửi mail qua notifier) hoặc tới email trực tiếp (DN ngoài chưa có tài khoản).
+    /// Chỉ Giáo vụ / Trưởng bộ môn / Admin (gồm kiêm nhiệm).
+    /// </summary>
+    public async Task<GuiThongBaoResponse> GuiMailTheoMauAsync(
+        GuiMailTheoMauRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.GiaoVu or VaiTro.Admin or VaiTro.TrungBoMon))
+            throw AppException.Forbidden("Chỉ giáo vụ, Trưởng bộ môn hoặc Admin được gửi mail từ trang Gửi mail.");
+
+        static AppException Loi422(string noiDung, string truong)
+            => new(noiDung, 422, new Dictionary<string, string[]> { [truong] = new[] { noiDung } });
+
+        var maMau = request.MaMau?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(maMau) || !MauMailCatalog.TatCa.Any(m => string.Equals(m.MaMau, maMau, StringComparison.OrdinalIgnoreCase)))
+            throw Loi422("Mẫu mail không hợp lệ. Hãy chọn một mẫu trong danh mục Gửi mail.", "maMau");
+
+        var tieuDe = request.TieuDe?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(tieuDe))
+            throw Loi422("Tiêu đề không được để trống.", "tieuDe");
+        var noiDung = request.NoiDung?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(noiDung))
+            throw Loi422("Nội dung không được để trống.", "noiDung");
+
+        var coNguoiDung = !string.IsNullOrWhiteSpace(request.MaNguoiDung);
+        var coEmailTiep = !string.IsNullOrWhiteSpace(request.EmailNhan);
+        if (coNguoiDung == coEmailTiep)
+            throw Loi422("Hãy chọn đúng một cách nhận: người dùng hệ thống hoặc email trực tiếp.", "maNguoiDung");
+
+        if (coNguoiDung)
+        {
+            var tonTai = await _db.NguoiDungs.AsNoTracking()
+                .AnyAsync(x => x.Id == request.MaNguoiDung, cancellationToken);
+            if (!tonTai)
+                throw AppException.NotFound("Không tìm thấy người nhận trong hệ thống.");
+
+            var ketQua = await _notifier.GuiAsync(
+                request.MaNguoiDung!,
+                LoaiSuKienThongBao.HeThong,
+                tieuDe,
+                noiDung,
+                request.UrlDiDen,
+                guiMail: true,
+                cancellationToken,
+                _currentUser.MaNguoiDung);
+            if (ketQua is null)
+                throw new AppException("Không gửi được mail. Kiểm tra cấu hình SMTP rồi thử lại.", 502);
+
+            return new GuiThongBaoResponse { SoNguoiNhan = 1, ThongBaos = new[] { ketQua } };
+        }
+
+        var emailNhan = request.EmailNhan!.Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(emailNhan, @"^[^@\s]+@[^@\s]+\.[^@\s]+$"))
+            throw Loi422("Email nhận không hợp lệ.", "emailNhan");
+
+        var html = MailHtmlBuilder.Dung(tieuDe, noiDung, request.UrlDiDen, _publicBaseUrl, request.TenNguoiNhan);
+        var daGui = false;
+        if (_email is not null)
+        {
+            try { daGui = await _email.GuiHtmlAsync(emailNhan, tieuDe, noiDung, html, cancellationToken); }
+            catch { daGui = false; }
+        }
+        if (!daGui)
+        {
+            // SMTP lỗi tạm thời: xếp hàng đợi bền vững để job nền gửi lại, không mất mail cảm ơn.
+            await _notifier.XepHangMailAsync(null, emailNhan, tieuDe, noiDung, request.UrlDiDen, request.TenNguoiNhan, cancellationToken);
+        }
+
+        return new GuiThongBaoResponse
+        {
+            SoNguoiNhan = 1,
+            ThongBaos = new[]
+            {
+                new ThongBaoResponse
+                {
+                    MaThongBao = string.Empty,
+                    MaNguoiDung = string.Empty,
+                    LoaiSuKien = LoaiSuKienThongBao.HeThong,
+                    TieuDe = tieuDe,
+                    NoiDung = noiDung,
+                    UrlDiDen = request.UrlDiDen,
+                    DaGuiMail = daGui,
+                    NgayTao = DateTime.UtcNow
+                }
+            }
+        };
+    }
 
     public async Task GuiLaiMailCuaToiAsync(string maThongBao, CancellationToken cancellationToken = default)
     {

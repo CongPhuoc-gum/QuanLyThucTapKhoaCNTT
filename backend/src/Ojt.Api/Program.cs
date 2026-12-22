@@ -221,7 +221,12 @@ builder.Services.AddScoped<IThongBaoNotifier>(sp => new ThongBaoNotifier(
     sp.GetRequiredService<ILogger<ThongBaoNotifier>>(),
     builder.Configuration["Smtp:PublicBaseUrl"],
     builder.Configuration["Jwt:Key"]));
-builder.Services.AddScoped<IThongBaoService, ThongBaoService>();
+builder.Services.AddScoped<IThongBaoService>(sp => new ThongBaoService(
+    sp.GetRequiredService<IAppDbContext>(),
+    sp.GetRequiredService<ICurrentUser>(),
+    sp.GetRequiredService<IThongBaoNotifier>(),
+    sp.GetService<IEmailSender>(),
+    builder.Configuration["Smtp:PublicBaseUrl"]));
 builder.Services.AddScoped<INhacHanNopService, NhacHanNopService>();
 builder.Services.AddScoped<INhatKyHeThongService, NhatKyHeThongService>();
 builder.Services.AddHostedService<NhacHanNopHostedService>();

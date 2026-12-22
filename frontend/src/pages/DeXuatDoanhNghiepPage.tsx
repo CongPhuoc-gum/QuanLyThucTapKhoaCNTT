@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, EyeOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CheckOutlined, CloseOutlined, EyeOutlined, MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -22,6 +22,7 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
@@ -61,10 +62,24 @@ interface DeXuatFormValues {
 export function DeXuatDoanhNghiepPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
+  const navigate = useNavigate()
 
   const canCreate = hasRole(R.GiangVien, ...R_VAN_HANH)
   const canDuyet = hasRole(...R_DUYET_TO_TRINH)
   const canQuanLy = hasRole(...R_VAN_HANH)
+  const canGuiMail = hasRole(R.GiaoVu, R.TrungBoMon, R.Admin)
+
+  /** Mở trang Gửi mail với mẫu thư cảm ơn DN đã duyệt điền sẵn (email HR đầu mối). */
+  const moGuiMailCamOn = (record: DeXuatDoanhNghiep) => {
+    const params = new URLSearchParams({
+      maMau: 'ThuCamOnDn',
+      bien_TenDoanhNghiep: record.tenDoanhNghiep,
+    })
+    const email = record.emailLienHe || record.emailHr
+    if (email) params.set('emailNhan', email)
+    if (record.hoTenHr) params.set('tenNguoiNhan', record.hoTenHr)
+    navigate(`/gui-mail?${params.toString()}`)
+  }
 
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
   const [tuKhoa, setTuKhoa] = useState('')
@@ -303,6 +318,11 @@ export function DeXuatDoanhNghiepPage() {
               Cấp tài khoản
             </Button>
           ) : null}
+          {record.trangThai === 'DaDuyet' && canGuiMail ? (
+            <Button size="small" icon={<MailOutlined />} onClick={() => moGuiMailCamOn(record)}>
+              Gửi thư cảm ơn
+            </Button>
+          ) : null}
         </Space>
       ),
     },
@@ -391,6 +411,11 @@ export function DeXuatDoanhNghiepPage() {
                 {r.trangThai === 'DaDuyet' && r.maDoanhNghiep && canQuanLy ? (
                   <Button size="small" type="primary" onClick={() => void openDetail(r)}>
                     Cấp tài khoản
+                  </Button>
+                ) : null}
+                {r.trangThai === 'DaDuyet' && canGuiMail ? (
+                  <Button size="small" icon={<MailOutlined />} onClick={() => moGuiMailCamOn(r)}>
+                    Gửi thư cảm ơn
                   </Button>
                 ) : null}
               </Space>
@@ -539,6 +564,11 @@ export function DeXuatDoanhNghiepPage() {
                     Tạo doanh nghiệp
                   </Button>
                 </Popconfirm>
+              ) : null}
+              {canGuiMail && detail.trangThai === 'DaDuyet' ? (
+                <Button icon={<MailOutlined />} onClick={() => moGuiMailCamOn(detail)}>
+                  Gửi thư cảm ơn doanh nghiệp
+                </Button>
               ) : null}
               {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep && !daCapTrongPhien ? (
                 <Popconfirm

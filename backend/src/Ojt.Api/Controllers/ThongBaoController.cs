@@ -153,6 +153,25 @@ public class ThongBaoController : ControllerBase
             ApiResponse<GuiThongBaoResponse>.Ok(data, $"Đã gửi thông báo cho {data.SoNguoiNhan} người.", TraceId));
     }
 
+    /// <summary>Gửi mail HTML theo mẫu nghiệp vụ từ trang Gửi mail riêng (giáo vụ/Trưởng bộ môn/Admin).</summary>
+    [HttpPost("gui-mail")]
+    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon}")]
+    [ProducesResponseType(typeof(ApiResponse<GuiThongBaoResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status502BadGateway)]
+    public async Task<IActionResult> GuiMailTheoMau([FromBody] GuiMailTheoMauRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.GuiMailTheoMauAsync(request, cancellationToken);
+        var daGuiMail = data.ThongBaos.Count == 0 || data.ThongBaos[0].DaGuiMail;
+        var message = daGuiMail
+            ? "Đã gửi mail."
+            : "Mail chưa gửi được ngay (SMTP lỗi) — đã xếp hàng đợi, hệ thống sẽ tự gửi lại.";
+        return Ok(ApiResponse<GuiThongBaoResponse>.Ok(data, message, TraceId));
+    }
+
     /// <summary>Chạy job nhắc hạn nộp báo cáo trước 3 ngày (giáo vụ/admin).</summary>
     [HttpPost("nhac-han-nop")]
     [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
