@@ -332,6 +332,10 @@ Hai loại: **Đổi chỗ** (bắt buộc chọn tin đích đang tuyển để
 3. **Theo dõi mail**: pixel mở mail + redirect click có ký HMAC hạn 30 ngày; cột Email trên trang Thông báo hiện Đã gửi → Đã mở mail → Đã bấm link; nút **Gửi lại mail** cho từng thông báo; gửi SMTP tự thử lại 3 lần; job nhắc hạn tự dọn thông báo đã xóa mềm quá 30 ngày.
 4. **Link đúng chỗ**: thông báo lịch nộp trỏ `/lich-bao-cao?maDot=…&maLich=…`, hội đồng trỏ `/hoi-dong?maDot=…`, nhắc hạn nộp điểm trỏ `/diem-tong-ket?maDot=…&nhac=…` — các trang đích tự lọc theo đợt từ link. Duyệt hàng loạt chỉ dành cho Mentor duyệt thường; GV duyệt thay xử lý từng nhật ký kèm lý do. Digest của GV chỉ đếm nhật ký đủ điều kiện duyệt thay (≥7 ngày).
 
-## 10. Kế hoạch làm lại các luồng còn dở (21–23/12/2026)
+## 10. Sơ đồ luồng theo actor (bản vẽ 22/12/2026)
+
+Xem `docs/LUONG_ACTOR_SODO_2026-12-22.md`: luồng tổng theo đợt + sơ đồ riêng cho Giáo vụ, Sinh viên, HR, Mentor, Giảng viên, Trưởng bộ môn và Lãnh đạo (đối chiếu menu production + quyền backend).
+
+## 11. Kế hoạch làm lại các luồng còn dở (21–23/12/2026)
 
 Chi tiết và thứ tự kiểm chứng xem `docs/KEHOACH_NGAY_MAI_2026-12-21.md`: (1) gộp hồ sơ gốc cho CV, (2) phân trang server thật cho hàng đợi/pipeline/trung tâm chấm, (3) hàng đợi gửi mail + thống kê theo dõi theo đợt, (4) nhân bản rubric từ đợt trước, (5) import tài khoản có tiến độ, (6) mẫu lý do duyệt thay nhanh.
