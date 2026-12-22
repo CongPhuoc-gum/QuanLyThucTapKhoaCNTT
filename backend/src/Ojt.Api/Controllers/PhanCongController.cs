@@ -27,7 +27,7 @@ public class PhanCongController : ControllerBase
 
     /// <summary>Danh sách SV của đợt chia 3 nhóm đã có việc / đang xử lý / chưa có việc.</summary>
     [HttpGet("sinh-vien")]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PhanCongSinhVienResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -40,7 +40,7 @@ public class PhanCongController : ControllerBase
 
     /// <summary>Tin đủ điều kiện random + tin không PV đã hết slot (để xin thêm chỉ tiêu).</summary>
     [HttpGet("tin-random")]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<TinRandomResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -119,7 +119,7 @@ public class PhanCongController : ControllerBase
 
     /// <summary>Danh sách yêu cầu mở thêm chỉ tiêu của đợt (TBM/Lãnh đạo/Admin/Giáo vụ xem tiến độ).</summary>
     [HttpGet("/api/v1/dot/{maDot}/yeu-cau-them-slot")]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<List<YeuCauThemSlotResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

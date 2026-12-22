@@ -41,7 +41,7 @@ public class DonSvController : ControllerBase
 
     /// <summary>Danh sách đơn (SV chỉ thấy đơn của mình; TBM/Trưởng khoa/Admin/Giáo vụ thấy tất cả).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<DonSvResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -53,7 +53,7 @@ public class DonSvController : ControllerBase
 
     /// <summary>Chi tiết một đơn (SV xem đơn người khác → 404).</summary>
     [HttpGet("{maDon}")]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DonSvResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

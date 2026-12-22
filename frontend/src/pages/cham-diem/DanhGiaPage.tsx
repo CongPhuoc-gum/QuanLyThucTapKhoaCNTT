@@ -27,7 +27,7 @@ import { TRANG_THAI_DANH_GIA, optionsOf } from '../../constants/labels'
 import { formatDateTime, formatScore } from '../../lib/format'
 import { useAsync, usePagedList } from '../../lib/hooks'
 import { http, toApiError } from '../../lib/http'
-import { R, R_QUAN_LY } from '../../layout/navigation'
+import { R, R_VAN_HANH } from '../../layout/navigation'
 import type { PagedResult } from '../../types/api'
 import type { DotOjt, PhieuDanhGia } from '../../types/models'
 import { PhieuChamModal } from './PhieuChamModal'
@@ -60,7 +60,7 @@ export function DanhGiaPage({ loai }: Props) {
   const { message } = AntdApp.useApp()
 
   const canCham = hasRole(...cauHinh.vaiTroCham)
-  const canQuanLy = hasRole(...R_QUAN_LY)
+  const canQuanLy = hasRole(...R_VAN_HANH)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)

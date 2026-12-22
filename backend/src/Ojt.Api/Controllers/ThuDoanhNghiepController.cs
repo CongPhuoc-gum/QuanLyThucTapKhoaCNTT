@@ -56,7 +56,7 @@ public class ThuDoanhNghiepController : ControllerBase
 
     /// <summary>Lịch sử thư của doanh nghiệp (50 bản ghi mới nhất).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.TrungBoMon},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<List<LichSuThuDnResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

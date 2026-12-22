@@ -132,7 +132,7 @@ public class HoSoCaNhanController : ControllerBase
 
     /// <summary>Giảng viên/giáo vụ tìm sinh viên để thêm vào bài tuyển dụng.</summary>
     [HttpGet("sinh-vien")]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<List<SinhVienChonResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> TimSinhVien([FromQuery] string? tuKhoa, CancellationToken cancellationToken)

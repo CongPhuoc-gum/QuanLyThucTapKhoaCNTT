@@ -28,7 +28,7 @@ public class BaiNopController : ControllerBase
 
     /// <summary>Danh sách bài nộp (đã áp DataScope theo vai trò; lãnh đạo không xem bài nộp).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<BaiNopResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -40,7 +40,7 @@ public class BaiNopController : ControllerBase
 
     /// <summary>Chi tiết một bài nộp (lãnh đạo không xem bài nộp).</summary>
     [HttpGet("{maBaiNop}")]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiNopResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -93,7 +93,7 @@ public class BaiNopController : ControllerBase
 
     /// <summary>Tải xuống file bài nộp (DataScope như xem chi tiết; lãnh đạo không xem bài nộp).</summary>
     [HttpGet("{maBaiNop}/file")]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> TaiFile(string maBaiNop, CancellationToken cancellationToken)

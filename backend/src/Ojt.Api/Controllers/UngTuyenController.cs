@@ -116,7 +116,7 @@ public class UngTuyenController : ControllerBase
 
     /// <summary>HR gán mentor phụ trách cho hồ sơ đã lọc.</summary>
     [HttpPatch("{maHoSo}/gan-mentor")]
-    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<HoSoUngTuyenResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -130,7 +130,7 @@ public class UngTuyenController : ControllerBase
 
     /// <summary>Danh sách mentor của doanh nghiệp (dùng cho hộp chọn gán mentor).</summary>
     [HttpGet("mentor")]
-    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<List<NhanVienDnResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> DanhSachMentor([FromQuery] string? maDoanhNghiep, CancellationToken cancellationToken)

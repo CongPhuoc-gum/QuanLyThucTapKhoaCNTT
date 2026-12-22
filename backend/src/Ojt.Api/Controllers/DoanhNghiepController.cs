@@ -36,7 +36,7 @@ public class DoanhNghiepController : ControllerBase
 
     /// <summary>Thống kê hoạt động của từng doanh nghiệp trong một đợt (giáo vụ/lãnh đạo/trưởng bộ môn).</summary>
     [HttpGet("thong-ke")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa}")]
     [ProducesResponseType(typeof(ApiResponse<ThongKeDnTheoDotResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

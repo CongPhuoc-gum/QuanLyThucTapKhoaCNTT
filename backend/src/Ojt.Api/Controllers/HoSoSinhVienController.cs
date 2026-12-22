@@ -73,7 +73,7 @@ public class HoSoSinhVienController : ControllerBase
 
     /// <summary>Giáo vụ xác minh hoặc từ chối chứng chỉ ngoại ngữ.</summary>
     [HttpPatch("chung-chi/{maChungChi}/xac-minh")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<ChungChiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

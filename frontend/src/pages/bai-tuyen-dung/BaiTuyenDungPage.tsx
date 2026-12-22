@@ -18,7 +18,7 @@ import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN, optionsOf } from '../../constan
 import { formatDate } from '../../lib/format'
 import { useAsync, usePagedList } from '../../lib/hooks'
 import { http, toApiError } from '../../lib/http'
-import { R, R_QUAN_LY } from '../../layout/navigation'
+import { R, R_VAN_HANH } from '../../layout/navigation'
 import type { PagedResult } from '../../types/api'
 import type { BaiTuyenDung, DotOjt } from '../../types/models'
 import { BaiTuyenDungDetail } from './BaiTuyenDungDetail'
@@ -122,7 +122,7 @@ export function BaiTuyenDungPage() {
       width: 90,
       align: 'center',
       render: (value: number, record) =>
-        value > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_QUAN_LY)) ? (
+        value > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_VAN_HANH)) ? (
           <Button type="link" size="small" onClick={() => navigate(`/ung-tuyen?maBai=${record.maBai}`)}>
             {value}
           </Button>
@@ -138,13 +138,13 @@ export function BaiTuyenDungPage() {
       render: (_, record) => {
         const isOwner = laHrDn && user?.maDoanhNghiep === record.maDoanhNghiep
         const editable = isOwner && ['ChoDuyet', 'TraVe'].includes(record.trangThaiDuyet)
-        const deletable = hasRole(...R_QUAN_LY) || isOwner
+        const deletable = hasRole(...R_VAN_HANH) || isOwner
         const coTheThemSinhVien =
-          hasRole(R.GiangVien, ...R_QUAN_LY) && record.trangThaiDuyet === 'DaDuyet'
+          hasRole(R.GiangVien, ...R_VAN_HANH) && record.trangThaiDuyet === 'DaDuyet'
         const coTheDong =
           record.trangThaiDuyet === 'DaDuyet' &&
           record.trangThaiTuyen === 'DangTuyen' &&
-          (hasRole(...R_QUAN_LY) || (isOwner && record.soLuongConLai <= 0))
+          (hasRole(...R_VAN_HANH) || (isOwner && record.soLuongConLai <= 0))
         return (
           <Space>
             <Button size="small" onClick={() => setDetail(record)}>
@@ -162,7 +162,7 @@ export function BaiTuyenDungPage() {
               <Popconfirm
                 title="Đóng bài tuyển dụng?"
                 description={
-                  hasRole(...R_QUAN_LY)
+                  hasRole(...R_VAN_HANH)
                     ? 'Sinh viên sẽ không còn thấy bài này (dùng khi bài sai nội dung/spam).'
                     : 'Bài đã tuyển đủ số lượng nên có thể đóng.'
                 }
@@ -284,12 +284,12 @@ export function BaiTuyenDungPage() {
                 <Button size="small" onClick={() => setDetail(r)}>
                   Chi tiết
                 </Button>
-                {r.soHoSoUngTuyen > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_QUAN_LY)) ? (
+                {r.soHoSoUngTuyen > 0 && (hasRole(R.NhanVienDN) || hasRole(...R_VAN_HANH)) ? (
                   <Button type="link" size="small" onClick={() => navigate(`/ung-tuyen?maBai=${r.maBai}`)}>
                     Xem {r.soHoSoUngTuyen} hồ sơ
                   </Button>
                 ) : null}
-                {hasRole(R.GiangVien, ...R_QUAN_LY) && r.trangThaiDuyet === 'DaDuyet' ? (
+                {hasRole(R.GiangVien, ...R_VAN_HANH) && r.trangThaiDuyet === 'DaDuyet' ? (
                   <Button size="small" icon={<UserAddOutlined />} onClick={() => setThemBai(r)}>
                     Thêm sinh viên
                   </Button>

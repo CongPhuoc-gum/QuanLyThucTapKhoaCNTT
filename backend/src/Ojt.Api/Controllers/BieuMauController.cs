@@ -35,7 +35,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Tải lên/thay file thật cho biểu mẫu (multipart, GiáoVu/Admin).</summary>
     [HttpPost("{maBieuMau}/file")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [RequestSizeLimit(6 * 1024 * 1024)]
     [ProducesResponseType(typeof(ApiResponse<BieuMauResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -66,7 +66,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Nhân bản bộ biểu mẫu chuẩn còn thiếu cho đợt (GiáoVu/Trưởng bộ môn/Admin).</summary>
     [HttpPost("dot/{maDot}/clone-chuan")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<CloneBieuMauChuanResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -89,7 +89,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Tạo mục biểu mẫu mới (GiáoVu/Admin).</summary>
     [HttpPost("muc")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<MucBieuMauResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -104,7 +104,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Cập nhật mục biểu mẫu (GiáoVu/Admin).</summary>
     [HttpPut("muc/{maMuc}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<MucBieuMauResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -119,7 +119,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Xoá mềm mục biểu mẫu (chặn khi mục đang có biểu mẫu).</summary>
     [HttpDelete("muc/{maMuc}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -133,7 +133,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Thêm biểu mẫu (GiáoVu/Admin).</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BieuMauResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -147,7 +147,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Cập nhật biểu mẫu (GiáoVu/Admin).</summary>
     [HttpPut("{maBieuMau}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BieuMauResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -164,7 +164,7 @@ public class BieuMauController : ControllerBase
 
     /// <summary>Xoá mềm biểu mẫu (GiáoVu/Admin).</summary>
     [HttpDelete("{maBieuMau}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

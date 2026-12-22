@@ -53,7 +53,7 @@ public class FeedbackDnController : ControllerBase
 
     /// <summary>Uy tín doanh nghiệp: tổng lượt + điểm TB + 20 feedback mới nhất.</summary>
     [HttpGet("doanh-nghiep/{maDoanhNghiep}")]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<UyTinDoanhNghiepResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

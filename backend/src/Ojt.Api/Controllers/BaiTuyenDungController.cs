@@ -107,7 +107,7 @@ public class BaiTuyenDungController : ControllerBase
 
     /// <summary>Giáo vụ / Admin đóng bài (bài spam, sai nội dung); doanh nghiệp chỉ đóng khi đã tuyển đủ chỉ tiêu.</summary>
     [HttpPatch("{maBai}/dong")]
-    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<BaiTuyenDungResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
@@ -119,7 +119,7 @@ public class BaiTuyenDungController : ControllerBase
 
     /// <summary>Xoá mềm bài tuyển dụng (chưa duyệt, chưa có hồ sơ ứng tuyển).</summary>
     [HttpDelete("{maBai}")]
-    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]

@@ -30,7 +30,7 @@ import { TRANG_THAI_DE_XUAT, VAI_TRO_NOI_BO, optionsOf } from '../constants/labe
 import { formatDateTime } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R, R_DUYET_TO_TRINH, R_QUAN_LY } from '../layout/navigation'
+import { R, R_DUYET_TO_TRINH, R_VAN_HANH } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { CapTaiKhoanDeXuat, DeXuatDoanhNghiep, TaoDoanhNghiepTuDeXuat } from '../types/models'
 
@@ -62,9 +62,9 @@ export function DeXuatDoanhNghiepPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
 
-  const canCreate = hasRole(R.GiangVien, ...R_QUAN_LY)
+  const canCreate = hasRole(R.GiangVien, ...R_VAN_HANH)
   const canDuyet = hasRole(...R_DUYET_TO_TRINH)
-  const canQuanLy = hasRole(...R_QUAN_LY)
+  const canQuanLy = hasRole(...R_VAN_HANH)
 
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
   const [tuKhoa, setTuKhoa] = useState('')

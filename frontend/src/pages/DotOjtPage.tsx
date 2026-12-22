@@ -45,7 +45,7 @@ import { formatDate, toDateOnly, toIso } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
-import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
+import { R_VAN_HANH, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type {
   DongBoQldtPreview,
@@ -90,7 +90,7 @@ export function DotOjtPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
   const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
-  const canDangKyHocPhan = hasRole(...R_QUAN_LY)
+  const canDangKyHocPhan = hasRole(...R_VAN_HANH)
 
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
   const [namHoc, setNamHoc] = useState('')

@@ -34,7 +34,7 @@ import { LOAI_BIEU_MAU, optionsOf } from '../constants/labels'
 import { taiFileApi } from '../lib/download'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
+import { R_VAN_HANH, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { BieuMau, DotOjt, MucBieuMau } from '../types/models'
 
@@ -72,8 +72,8 @@ function dinhDangKichThuoc(bytes: number | null): string {
 export function BieuMauPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
-  const canManage = hasRole(...R_QUAN_LY)
-  const canClone = hasRole(...R_QUAN_LY, ...R_TRUONG_BO_MON_ADMIN)
+  const canManage = hasRole(...R_VAN_HANH)
+  const canClone = hasRole(...R_VAN_HANH, ...R_TRUONG_BO_MON_ADMIN)
 
   const [tabMuc, setTabMuc] = useState<string>('all')
   const [locDot, setLocDot] = useState<string>('')

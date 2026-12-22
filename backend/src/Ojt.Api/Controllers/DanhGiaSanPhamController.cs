@@ -28,7 +28,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Danh sách phiếu giảng viên chấm (DataScope theo giảng viên/doanh nghiệp/sinh viên).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<DanhGiaSanPhamResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> DanhSach([FromQuery] DanhGiaQuery query, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Chi tiết một phiếu giảng viên chấm.</summary>
     [HttpGet("{maDanhGia}")]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.NhanVienDN},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DanhGiaSanPhamResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
@@ -82,7 +82,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Giáo vụ/Admin xác nhận hoặc bỏ xác nhận phiếu giảng viên.</summary>
     [HttpPatch("{maDanhGia}/xac-nhan")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DanhGiaSanPhamResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -100,7 +100,7 @@ public class DanhGiaSanPhamController : ControllerBase
 
     /// <summary>Giáo vụ/Admin xoá mềm phiếu giảng viên (chưa xác nhận, điểm chưa khóa).</summary>
     [HttpDelete("{maDanhGia}")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

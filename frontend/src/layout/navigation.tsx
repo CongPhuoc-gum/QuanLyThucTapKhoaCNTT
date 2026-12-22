@@ -38,8 +38,11 @@ export const R = {
   TrungBoMon: 'TrungBoMon',
 } as const
 
-/** Vai trò quản lý đào tạo (giáo vụ + admin). */
+/** Vai trò quản lý đào tạo (giáo vụ + admin). CHỈ còn dùng cho: Tài khoản người dùng (cấp/đặt lại mật khẩu) + Nhật ký hệ thống. */
 export const R_QUAN_LY: string[] = [R.GiaoVu, R.Admin]
+
+/** Vai trò vận hành đợt (Trưởng bộ môn + Admin): các chức năng trước đây của Giáo vụ đã chuyển sang TBM. */
+export const R_VAN_HANH: string[] = [R.TrungBoMon, R.Admin]
 
 /**
  * Hằng riêng cho các hành động Đợt 0 (không đổi nghĩa R_QUAN_LY dùng chung ở nơi khác).
@@ -111,7 +114,7 @@ export const NAV_GROUPS: NavGroup[] = [
         roles: [
           R.NhanVienDN,
           R.GiangVien,
-          ...R_QUAN_LY,
+          ...R_VAN_HANH,
           R.LanhDaoKhoa,
           R.TrungKhoa,
           R.TrungBoMon,
@@ -123,13 +126,13 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/ung-tuyen',
         label: 'Hồ sơ ứng tuyển',
         icon: <SolutionOutlined />,
-        roles: [R.SinhVien, R.NhanVienDN, ...R_QUAN_LY],
+        roles: [R.SinhVien, R.NhanVienDN, ...R_VAN_HANH],
       },
       {
         path: '/de-xuat-doanh-nghiep',
         label: 'Đề xuất doanh nghiệp',
         icon: <BankOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+        roles: [R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa],
       },
       {
         path: '/doanh-nghiep',
@@ -147,13 +150,13 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/don-sv',
         label: 'Đơn của sinh viên',
         icon: <SolutionOutlined />,
-        roles: [R.SinhVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa],
+        roles: [R.SinhVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa],
       },
       {
         path: '/hoi-dong',
         label: 'Hội đồng chấm điểm',
         icon: <SafetyCertificateOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa],
+        roles: [R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa],
       },
       {
         path: '/ho-so-ca-nhan',
@@ -179,7 +182,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/lich-bao-cao',
         label: 'Lịch nộp báo cáo',
         icon: <CalendarOutlined />,
-        roles: [R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+        roles: [R.SinhVien, R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
       },
       {
         path: '/bieu-mau',
@@ -191,13 +194,13 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/bai-nop',
         label: 'Bài nộp',
         icon: <FormOutlined />,
-        roles: [R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_QUAN_LY],
+        roles: [R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_VAN_HANH],
       },
       {
         path: '/to-trinh',
         label: 'Tờ trình DN ngoài',
         icon: <BankOutlined />,
-        roles: [R.SinhVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
+        roles: [R.SinhVien, ...R_VAN_HANH, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
       },
     ],
   },
@@ -215,26 +218,26 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/rubric',
         label: 'Bộ rubric',
         icon: <ProfileOutlined />,
-        roles: [R.NhanVienDN, R.GiangVien, ...R_QUAN_LY],
+        roles: [R.NhanVienDN, R.GiangVien, ...R_VAN_HANH],
       },
       {
         path: '/cham-diem-doanh-nghiep',
         label: 'Chấm điểm quá trình',
         icon: <CheckSquareOutlined />,
-        roles: [R.NhanVienDN, ...R_QUAN_LY],
+        roles: [R.NhanVienDN, ...R_VAN_HANH],
         noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/cham-diem-san-pham',
         label: 'Chấm điểm sản phẩm',
         icon: <StarOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY],
+        roles: [R.GiangVien, ...R_VAN_HANH],
       },
       {
         path: '/diem-tong-ket',
         label: 'Điểm tổng kết',
         icon: <TrophyOutlined />,
-        roles: [R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
+        roles: [R.GiangVien, ...R_VAN_HANH, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon],
       },
       {
         path: '/thong-ke-diem',
@@ -259,7 +262,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/xac-minh-chung-chi',
         label: 'Xác minh chứng chỉ',
         icon: <SafetyCertificateOutlined />,
-        roles: R_QUAN_LY,
+        roles: R_VAN_HANH,
       },
       { path: '/nguoi-dung', label: 'Tài khoản người dùng', icon: <TeamOutlined />, roles: R_QUAN_LY },
       {

@@ -27,7 +27,7 @@ import { formatDate, toDateOnly } from '../lib/format'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useDoanhNghiepOptions, useNguoiDungTheoVaiTro } from '../lib/lookups'
-import { R_QUAN_LY, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
+import { R_VAN_HANH, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { DotOjt, PhienOjt } from '../types/models'
 
@@ -46,7 +46,7 @@ interface PhienFormValues {
 export function PhienOjtPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
-  const canManage = hasRole(...R_QUAN_LY)
+  const canManage = hasRole(...R_VAN_HANH)
   const canPromote = hasRole(...R_TRUONG_BO_MON_ADMIN)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)

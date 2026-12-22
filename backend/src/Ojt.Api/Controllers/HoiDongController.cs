@@ -27,7 +27,7 @@ public class HoiDongController : ControllerBase
 
     /// <summary>Danh sách hội đồng của đợt (lọc theo maDot tùy chọn).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.GiangVien}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.Admin},{VaiTro.GiangVien}")]
     [ProducesResponseType(typeof(ApiResponse<List<HoiDongResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

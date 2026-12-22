@@ -7,7 +7,7 @@ import { ChonHoSoModal } from '../../components/ChonHoSoModal'
 import { StatusTag } from '../../components/StatusTag'
 import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN } from '../../constants/labels'
 import { http, toApiError } from '../../lib/http'
-import { R, R_DUYET_TIN, R_QUAN_LY } from '../../layout/navigation'
+import { R, R_DUYET_TIN, R_VAN_HANH } from '../../layout/navigation'
 import type { BaiTuyenDung } from '../../types/models'
 
 const { Text, Paragraph } = Typography
@@ -30,7 +30,7 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
 
   // Duyệt/trả tin: Trưởng bộ môn/Admin (Đợt 0). Đóng bài khẩn cấp vẫn GiáoVu/Admin như cũ.
   const canApprove = hasRole(...R_DUYET_TIN)
-  const canQuanLyDong = hasRole(...R_QUAN_LY)
+  const canQuanLyDong = hasRole(...R_VAN_HANH)
   const isOwner =
     hasRole(R.NhanVienDN) &&
     (user?.vaiTroNoiBo === 'HR' || user?.vaiTroNoiBo === 'CaHai') &&

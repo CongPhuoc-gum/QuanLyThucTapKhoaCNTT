@@ -27,7 +27,7 @@ import { StatusTag } from '../components/StatusTag'
 import { LOAI_RUBRIC, TRANG_THAI_RUBRIC, optionsOf } from '../constants/labels'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { R_QUAN_LY } from '../layout/navigation'
+import { R_VAN_HANH } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type { BoRubric, DotOjt } from '../types/models'
 
@@ -49,7 +49,7 @@ interface RubricValues {
 export function RubricPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
-  const canManage = hasRole(...R_QUAN_LY)
+  const canManage = hasRole(...R_VAN_HANH)
 
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [loai, setLoai] = useState<string | undefined>(undefined)

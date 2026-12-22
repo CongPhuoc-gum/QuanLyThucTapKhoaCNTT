@@ -28,7 +28,7 @@ public class DeXuatDoanhNghiepController : ControllerBase
 
     /// <summary>Tạo đề xuất doanh nghiệp mới (giảng viên/giáo vụ/Admin).</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DeXuatDoanhNghiepResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -42,7 +42,7 @@ public class DeXuatDoanhNghiepController : ControllerBase
 
     /// <summary>Danh sách đề xuất (người đề xuất chỉ thấy của mình; sinh viên/DN bị chặn 403).</summary>
     [HttpGet]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa}")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<DeXuatDoanhNghiepResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -54,7 +54,7 @@ public class DeXuatDoanhNghiepController : ControllerBase
 
     /// <summary>Chi tiết một đề xuất (truy cập chéo của người đề xuất khác → 404).</summary>
     [HttpGet("{maDeXuat}")]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa}")]
     [ProducesResponseType(typeof(ApiResponse<DeXuatDoanhNghiepResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -99,7 +99,7 @@ public class DeXuatDoanhNghiepController : ControllerBase
 
     /// <summary>Giáo vụ/Admin tạo doanh nghiệp từ đề xuất đã duyệt (trùng MST → dùng lại bản ghi cũ, reused=true).</summary>
     [HttpPost("{maDeXuat}/tao-doanh-nghiep")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<TaoDoanhNghiepTuDeXuatResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -120,7 +120,7 @@ public class DeXuatDoanhNghiepController : ControllerBase
     /// response trả mật khẩu mặc định 1 lần để gửi lại bằng tay khi mail lỗi).
     /// </summary>
     [HttpPost("{maDeXuat}/cap-tai-khoan")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<CapTaiKhoanDeXuatResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
