@@ -183,7 +183,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/can-xu-ly',
         label: 'Việc cần xử lý',
         icon: <CheckSquareOutlined />,
-        roles: [R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+        roles: [R.GiangVien, R.NhanVienDN, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
       },
       {
         path: '/lich-bao-cao',
@@ -219,7 +219,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/trung-tam-cham',
         label: 'Trung tâm chấm điểm',
         icon: <StarOutlined />,
-        roles: [R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+        roles: [R.GiangVien, R.NhanVienDN, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
       },
       {
         path: '/rubric',
@@ -231,7 +231,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/cham-diem-doanh-nghiep',
         label: 'Chấm điểm quá trình',
         icon: <CheckSquareOutlined />,
-        roles: [R.NhanVienDN, ...R_VAN_HANH],
+        roles: [R.NhanVienDN, R.Admin],
         noiBo: ['Mentor', 'CaHai'],
       },
       {

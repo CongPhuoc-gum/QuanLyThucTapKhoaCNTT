@@ -5,7 +5,7 @@ import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireRole } from './auth/Guards'
 import { AppLayout } from './layout/AppLayout'
 import { PublicLayout } from './layout/PublicLayout'
-import { R, R_QUAN_LY, R_XEM_TOAN_BO } from './layout/navigation'
+import { R, R_QUAN_LY, R_VAN_HANH, R_XEM_TOAN_BO } from './layout/navigation'
 
 /** Nạp trang theo nhu cầu để bundle đầu vào nhỏ, mỗi màn hình là một chunk riêng. */
 function page<T extends Record<string, ComponentType>>(loader: () => Promise<T>, name: keyof T) {
@@ -114,7 +114,7 @@ export default function App() {
                     roles={[
                       R.NhanVienDN,
                       R.GiangVien,
-                      ...R_QUAN_LY,
+                      ...R_VAN_HANH,
                       R.LanhDaoKhoa,
                       R.TrungKhoa,
                       R.TrungBoMon,
@@ -127,7 +127,7 @@ export default function App() {
               <Route
                 path="/ung-tuyen"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.NhanVienDN, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.SinhVien, R.NhanVienDN, ...R_VAN_HANH]}>
                     <UngTuyenPage />
                   </RequireRole>
                 }
@@ -136,7 +136,7 @@ export default function App() {
               <Route
                 path="/de-xuat-doanh-nghiep"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa]}>
                     <DeXuatDoanhNghiepPage />
                   </RequireRole>
                 }
@@ -161,7 +161,7 @@ export default function App() {
               <Route
                 path="/hoi-dong"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa]}>
+                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa, R.TrungKhoa]}>
                     <HoiDongPage />
                   </RequireRole>
                 }
@@ -169,7 +169,7 @@ export default function App() {
               <Route
                 path="/don-sv"
                 element={
-                  <RequireRole roles={[R.SinhVien, ...R_QUAN_LY, R.TrungBoMon, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.SinhVien, ...R_VAN_HANH, R.TrungBoMon, R.LanhDaoKhoa]}>
                     <DonSvPage />
                   </RequireRole>
                 }
@@ -181,7 +181,7 @@ export default function App() {
               <Route
                 path="/lich-bao-cao"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_QUAN_LY, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, ...R_VAN_HANH, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}>
                     <LichBaoCaoPage />
                   </RequireRole>
                 }
@@ -191,7 +191,7 @@ export default function App() {
                 path="/can-xu-ly"
                 element={
                   <RequireRole
-                    roles={[R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
+                    roles={[R.GiangVien, R.NhanVienDN, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
                   >
                     <CanXuLyPage />
                   </RequireRole>
@@ -201,7 +201,7 @@ export default function App() {
                 path="/trung-tam-cham"
                 element={
                   <RequireRole
-                    roles={[R.GiangVien, R.NhanVienDN, R.GiaoVu, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
+                    roles={[R.GiangVien, R.NhanVienDN, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa]}
                   >
                     <TrungTamChamPage />
                   </RequireRole>
@@ -210,7 +210,7 @@ export default function App() {
               <Route
                 path="/bai-nop"
                 element={
-                  <RequireRole roles={[R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_VAN_HANH]}>
                     <BaiNopPage />
                   </RequireRole>
                 }
@@ -219,7 +219,7 @@ export default function App() {
                 path="/to-trinh"
                 element={
                   <RequireRole
-                    roles={[R.SinhVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}
+                    roles={[R.SinhVien, ...R_VAN_HANH, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}
                   >
                     <ToTrinhPage />
                   </RequireRole>
@@ -230,7 +230,7 @@ export default function App() {
               <Route
                 path="/rubric"
                 element={
-                  <RequireRole roles={[R.NhanVienDN, R.GiangVien, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.NhanVienDN, R.GiangVien, ...R_VAN_HANH]}>
                     <RubricPage />
                   </RequireRole>
                 }
@@ -238,7 +238,7 @@ export default function App() {
               <Route
                 path="/cham-diem-doanh-nghiep"
                 element={
-                  <RequireRole roles={[R.NhanVienDN, ...R_QUAN_LY]} noiBo={['Mentor', 'CaHai']}>
+                  <RequireRole roles={[R.NhanVienDN, R.Admin]} noiBo={['Mentor', 'CaHai']}>
                     <ChamDiemDoanhNghiepPage />
                   </RequireRole>
                 }
@@ -246,7 +246,7 @@ export default function App() {
               <Route
                 path="/cham-diem-san-pham"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY]}>
+                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH]}>
                     <ChamDiemSanPhamPage />
                   </RequireRole>
                 }
@@ -254,7 +254,7 @@ export default function App() {
               <Route
                 path="/diem-tong-ket"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_QUAN_LY, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}>
+                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH, R.LanhDaoKhoa, R.TrungKhoa, R.TrungBoMon]}>
                     <DiemTongKetPage />
                   </RequireRole>
                 }
@@ -296,7 +296,7 @@ export default function App() {
               <Route
                 path="/xac-minh-chung-chi"
                 element={
-                  <RequireRole roles={R_QUAN_LY}>
+                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH]}>
                     <XacMinhChungChiPage />
                   </RequireRole>
                 }
