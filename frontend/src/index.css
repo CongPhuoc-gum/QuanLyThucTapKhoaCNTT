@@ -337,6 +337,10 @@ button:focus-visible,
   max-width: 196px;
   height: 36px;
   object-fit: contain;
+  /* Logo UTE vòng tròn xanh đặt trên sider xanh dương: cần nền trắng bo tròn phía sau */
+  background: #fff;
+  border-radius: 50%;
+  padding: 3px;
 }
 
 .ojt-sider .ant-menu-item-group-title {
@@ -637,6 +641,7 @@ button:focus-visible,
   width: auto;
   height: 52px;
   object-fit: contain;
+  border-radius: 50%;
 }
 
 .ojt-public-brand-divider {

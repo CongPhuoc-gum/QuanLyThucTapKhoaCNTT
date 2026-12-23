@@ -187,7 +187,7 @@ export function AppLayout() {
   const brand = (
     <div className="ojt-sider-brand">
       {collapsed && !isMobile ? (
-        <img src={LOGO_URL} alt={SCHOOL_NAME} style={{ width: 38, height: 38, objectFit: 'contain', display: 'block' }} />
+        <img src={LOGO_URL} alt={SCHOOL_NAME} style={{ width: 38, height: 38, objectFit: 'contain', display: 'block', background: '#fff', borderRadius: '50%', padding: 3 }} />
       ) : (
         <img className="ojt-sider-logo" src={LOGO_URL} alt={SCHOOL_NAME} />
       )}
