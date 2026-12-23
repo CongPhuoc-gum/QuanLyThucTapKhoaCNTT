@@ -242,13 +242,13 @@ export function DotOjtPage() {
       message.error(`Tổng trọng số các thành phần điểm phải bằng 100 (hiện tại ${tongTrongSo}).`)
       return
     }
-    if (thanhPhan.some((t) => !t.tenThanhPhan.trim())) {
+    if (thanhPhan.some((t) => !(t.tenThanhPhan ?? '').trim())) {
       message.error('Tên thành phần điểm không được để trống.')
       return
     }
 
     const danhSachThanhPhan = thanhPhan.map((t) => ({
-      tenThanhPhan: t.tenThanhPhan.trim(),
+      tenThanhPhan: (t.tenThanhPhan ?? '').trim(),
       loaiNguoiCham: t.loaiNguoiCham,
       trongSo: Number(t.trongSo) || 0,
     }))
@@ -256,8 +256,8 @@ export function DotOjtPage() {
     const payload = {
       tenDot: (values.tenDot ?? '').trim(),
       maHocPhan: editing ? null : values.maHocPhanLienKet || null,
-      hocKy: values.hocKy.trim(),
-      namHoc: values.namHoc.trim(),
+      hocKy: (values.hocKy ?? '').trim(),
+      namHoc: (values.namHoc ?? '').trim(),
       ngayBatDau: toDateOnly(values.thoiGian[0]),
       ngayKetThuc: toDateOnly(values.thoiGian[1]),
       hanUngTuyen: toDateOnly(values.hanUngTuyen ?? null),
@@ -581,15 +581,17 @@ export function DotOjtPage() {
                         }}
                       />
                     </Tooltip>
-                    <Popconfirm
-                      title="Xóa đợt thực tập?"
-                      description="Chỉ xóa được khi đợt đang Chuẩn bị và chưa có bài tuyển dụng."
-                      okText="Xóa"
-                      cancelText="Hủy"
-                      onConfirm={() => void remove(record)}
-                    >
-                      <Button size="small" danger icon={<DeleteOutlined />} />
-                    </Popconfirm>
+                    {record.trangThai === 'ChuanBi' && (record.soBaiTuyenDung ?? 0) === 0 ? (
+                      <Popconfirm
+                        title="Xóa đợt thực tập?"
+                        description="Chỉ xóa được khi đợt đang Chuẩn bị và chưa có bài tuyển dụng."
+                        okText="Xóa"
+                        cancelText="Hủy"
+                        onConfirm={() => void remove(record)}
+                      >
+                        <Button size="small" danger icon={<DeleteOutlined />} />
+                      </Popconfirm>
+                    ) : null}
                   </>
                 ) : null}
               </Space>
@@ -763,7 +765,7 @@ export function DotOjtPage() {
             { title: 'Trọng số & xác nhận' },
           ]}
         />
-        <Form<DotFormValues> form={form} layout="vertical" onFinish={submit} onValuesChange={khiDoiGiaTri}>
+        <Form<DotFormValues> form={form} layout="vertical" preserve onFinish={submit} onValuesChange={khiDoiGiaTri}>
           {buoc === 0 ? (
           <>
           <Row gutter={12}>
