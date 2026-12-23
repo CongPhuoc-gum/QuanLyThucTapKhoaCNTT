@@ -175,7 +175,7 @@ export function HomePage() {
             </h1>
             <p className="ojt-hero-sub">
               Tra cứu đợt thực tập, tìm vị trí phù hợp, nộp nhật ký và theo dõi kết quả trên một hệ thống duy nhất
-              của Khoa Công nghệ thông tin.
+              của Khoa Công nghệ số.
             </p>
 
             <div className="ojt-hero-actions">

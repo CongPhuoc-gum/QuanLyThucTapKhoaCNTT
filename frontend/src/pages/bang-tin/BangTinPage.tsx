@@ -9,7 +9,7 @@ import {
   TeamOutlined,
   WalletOutlined,
 } from '@ant-design/icons'
-import { Alert, App as AntdApp, Avatar, Button, Card, Divider, Input, Skeleton, Space, Tag, Typography } from 'antd'
+import { Alert, App as AntdApp, Avatar, Button, Card, Divider, Input, Select, Skeleton, Space, Tag, Typography } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
 import { StatusTag } from '../../components/StatusTag'
@@ -19,6 +19,7 @@ import { TRANG_THAI_UNG_TUYEN } from '../../constants/labels'
 import { daysUntil, formatDate, formatTimeAgo, isPast } from '../../lib/format'
 import { useAsync } from '../../lib/hooks'
 import { http, toApiError } from '../../lib/http'
+import { nganhOptions, useNganhs } from '../../lib/nganh'
 import type { PagedResult } from '../../types/api'
 import type { BaiTuyenDung, HoSoUngTuyen } from '../../types/models'
 import { BaiTuyenDungDetail } from '../bai-tuyen-dung/BaiTuyenDungDetail'
@@ -81,6 +82,8 @@ export function BangTinPage() {
   const { message } = AntdApp.useApp()
 
   const [boLoc, setBoLoc] = useState<BoLoc>('tat-ca')
+  const [maNganh, setMaNganh] = useState<string | undefined>(undefined)
+  const nganhs = useNganhs()
   const [tuKhoa, setTuKhoa] = useState('')
   const [soBaiHienThi, setSoBaiHienThi] = useState(SO_BAI_MOI_LAN)
   const [dangUngTuyen, setDangUngTuyen] = useState(false)
@@ -106,6 +109,7 @@ export function BangTinPage() {
   const baiDaLoc = useMemo(() => {
     const tuKhoaChuan = tuKhoa.trim().toLowerCase()
     return (feed.data?.bai ?? []).filter((bai) => {
+      if (maNganh && bai.maNganh !== maNganh) return false
       if (boLoc === 'da-nop' && !daNop[bai.maBai]) return false
       const hanNop = hanNopHieuLuc(bai)
       if (boLoc === 'con-han' && hanNop && isPast(hanNop)) return false
@@ -127,7 +131,7 @@ export function BangTinPage() {
         .toLowerCase()
       return noiDung.includes(tuKhoaChuan)
     })
-  }, [feed.data, boLoc, tuKhoa, daNop])
+  }, [feed.data, boLoc, maNganh, tuKhoa, daNop])
 
   // Đổi bộ lọc / từ khoá thì quay về số bài mặc định
   const doiBoLoc = (value: BoLoc) => {
@@ -199,6 +203,21 @@ export function BangTinPage() {
           value={tuKhoa}
           onChange={(event) => doiTuKhoa(event.target.value)}
           style={{ marginTop: 14 }}
+        />
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          size="large"
+          placeholder="Lọc theo ngành tuyển dụng"
+          style={{ width: '100%', marginTop: 10 }}
+          value={maNganh}
+          onChange={(value) => {
+            setMaNganh(value)
+            setSoBaiHienThi(SO_BAI_MOI_LAN)
+          }}
+          loading={nganhs.loading}
+          options={nganhOptions(nganhs.data)}
         />
       </Card>
 
@@ -310,6 +329,9 @@ export function BangTinPage() {
                   ) : null}
                   <Tag icon={<TeamOutlined />} bordered={false}>
                     {bai.soLuongConLai}/{bai.soLuong} chỉ tiêu
+                  </Tag>
+                  <Tag color={bai.tenNganh ? 'blue' : 'default'} bordered={false}>
+                    {bai.tenNganh ?? 'Mọi ngành'}
                   </Tag>
                 </Space>
 

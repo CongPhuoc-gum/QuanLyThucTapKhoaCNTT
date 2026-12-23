@@ -18,6 +18,7 @@ import { TRANG_THAI_DUYET_BAI, TRANG_THAI_TUYEN, optionsOf } from '../../constan
 import { formatDate } from '../../lib/format'
 import { useAsync, usePagedList } from '../../lib/hooks'
 import { http, toApiError } from '../../lib/http'
+import { nganhOptions, useNganhs } from '../../lib/nganh'
 import { R, R_VAN_HANH } from '../../layout/navigation'
 import type { PagedResult } from '../../types/api'
 import type { BaiTuyenDung, DotOjt } from '../../types/models'
@@ -34,6 +35,7 @@ export function BaiTuyenDungPage() {
   const [maDot, setMaDot] = useState<string | undefined>(undefined)
   const [trangThaiDuyet, setTrangThaiDuyet] = useState<string | undefined>(undefined)
   const [trangThaiTuyen, setTrangThaiTuyen] = useState<string | undefined>(undefined)
+  const [maNganh, setMaNganh] = useState<string | undefined>(undefined)
   const [tuKhoa, setTuKhoa] = useState('')
 
   const [detail, setDetail] = useState<BaiTuyenDung | null>(null)
@@ -46,17 +48,19 @@ export function BaiTuyenDungPage() {
   const canCreate = laHrDn
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
+  const nganhs = useNganhs()
   const list = usePagedList<BaiTuyenDung>(
     (page, pageSize) =>
       http.get<PagedResult<BaiTuyenDung>>('/bai-tuyen-dung', {
         page,
         pageSize,
         maDot,
+        maNganh,
         trangThaiDuyet,
         trangThaiTuyen,
         tuKhoa: tuKhoa || undefined,
       }),
-    [maDot, trangThaiDuyet, trangThaiTuyen, tuKhoa],
+    [maDot, maNganh, trangThaiDuyet, trangThaiTuyen, tuKhoa],
   )
 
   const remove = async (record: BaiTuyenDung) => {
@@ -88,6 +92,9 @@ export function BaiTuyenDungPage() {
           <div style={{ fontWeight: 600 }}>{record.tenViTri}</div>
           <div className="ojt-muted">
             {record.tenDoanhNghiep ?? record.maDoanhNghiep} · {record.tenDot ?? record.maDot}
+          </div>
+          <div style={{ marginTop: 4 }}>
+            <Tag color={record.tenNganh ? 'blue' : 'default'}>{record.tenNganh ?? 'Mọi ngành'}</Tag>
           </div>
         </div>
       ),
@@ -254,6 +261,19 @@ export function BaiTuyenDungPage() {
               value={trangThaiTuyen}
               onChange={setTrangThaiTuyen}
               options={optionsOf(TRANG_THAI_TUYEN)}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={4}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Ngành tuyển dụng"
+              style={{ width: '100%' }}
+              value={maNganh}
+              onChange={setMaNganh}
+              loading={nganhs.loading}
+              options={nganhOptions(nganhs.data)}
             />
           </Col>
           <Col xs={12} sm={6} md={4}>

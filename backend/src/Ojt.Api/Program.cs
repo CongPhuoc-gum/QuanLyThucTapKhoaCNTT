@@ -179,6 +179,7 @@ builder.Services.AddSingleton<ILoginAttemptTracker, RedisLoginAttemptTracker>();
 builder.Services.AddScoped<IDotOjtService, DotOjtService>();
 builder.Services.AddScoped<IDangKyMonService, DangKyMonService>();
 builder.Services.AddScoped<IBaiTuyenDungService, BaiTuyenDungService>();
+builder.Services.AddScoped<INganhService, NganhService>();
 builder.Services.AddScoped<ICongKhaiService, CongKhaiService>();
 builder.Services.AddScoped<IUngTuyenService, UngTuyenService>();
 builder.Services.AddScoped<IHoSoCaNhanService, HoSoCaNhanService>();

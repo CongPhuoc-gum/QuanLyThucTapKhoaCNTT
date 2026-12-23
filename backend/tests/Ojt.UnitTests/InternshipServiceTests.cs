@@ -229,6 +229,26 @@ public class InternshipServiceTests
     private static HoSoSinhVienService TaoHoSoService(BoiCanh c, ICurrentUser nguoiDung)
         => new(c.Db, nguoiDung, new FakeAuditLogger());
 
+    [Fact]
+    public async Task CapNhatNganh_SinhVien_GanNganhVaHienThi()
+    {
+        var c = await ChuanBiAsync();
+        var nganh = new Nganh { TenNganh = "Công nghệ số", TenKhoa = "Khoa Công nghệ số", ThuTu = 8 };
+        c.Db.Nganhs.Add(nganh);
+        await c.Db.SaveChangesAsync();
+
+        var service = TaoHoSoService(c, NguoiDungSinhVien(c));
+        var kq = await service.CapNhatNganhAsync(new CapNhatNganhRequest { MaNganh = nganh.Id });
+
+        Assert.Equal(nganh.Id, kq.MaNganh);
+        Assert.Equal("Công nghệ số", kq.TenNganh);
+        Assert.Equal("Công nghệ số", kq.NganhHoc);
+
+        var thongTin = await service.ThongTinSinhVienAsync();
+        Assert.Equal(nganh.Id, thongTin.MaNganh);
+        Assert.Equal("Công nghệ số", thongTin.TenNganh);
+    }
+
     private static async Task<PhienOjtResponse> TaoPhienAsync(BoiCanh c, string? maGiangVien = null)
         => await TaoPhienService(c, GiaoVu()).TaoAsync(new TaoPhienOjtRequest
         {

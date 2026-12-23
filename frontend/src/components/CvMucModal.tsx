@@ -226,7 +226,7 @@ export function CvMucModal({ open, loai, editing, danhMucKyNangs, onCancel, onSa
               <Input maxLength={100} placeholder="Ví dụ: Thực tập sinh Backend" />
             </Form.Item>
             <Form.Item name="linhVuc" label="Lĩnh vực" rules={[{ max: 100, message: 'Tối đa 100 ký tự.' }]}>
-              <Input maxLength={100} placeholder="Ví dụ: Công nghệ thông tin" />
+              <Input maxLength={100} placeholder="Ví dụ: Công nghệ số" />
             </Form.Item>
             <Form.Item name="thoiGian" label="Thời gian làm việc">
               <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />

@@ -49,7 +49,7 @@ public static class MailHtmlBuilder
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #dbe4ef;">
                 <tr><td style="background:#0f5aa8;padding:18px 24px;color:#ffffff;">
                   <div style="font-size:16px;font-weight:700;">Hệ thống Quản lý Thực tập tốt nghiệp (OJT)</div>
-                  <div style="font-size:12px;opacity:.85;margin-top:2px;">Trường Đại học Sư phạm Kỹ thuật — Đại học Đà Nẵng · Khoa Công nghệ thông tin</div>
+                  <div style="font-size:12px;opacity:.85;margin-top:2px;">Đại học Đà Nẵng - Trường Đại học Sư phạm Kỹ thuật · Khoa Công nghệ số</div>
                 </td></tr>
                 <tr><td style="padding:24px;">
                   <h1 style="margin:0 0 14px;font-size:19px;color:#123a63;">{{WebUtility.HtmlEncode(tieuDe)}}</h1>
@@ -59,7 +59,7 @@ public static class MailHtmlBuilder
                 </td></tr>
                 <tr><td style="padding:14px 24px;background:#f4f7fb;border-top:1px solid #dbe4ef;color:#5b6b7f;font-size:12px;line-height:1.6;">
                   Email này được gửi tự động từ Hệ thống OJT. Vui lòng không trả lời trực tiếp email này;<br>
-                  liên hệ Giáo vụ Khoa Công nghệ thông tin nếu cần hỗ trợ.
+                  liên hệ Giáo vụ Khoa Công nghệ số nếu cần hỗ trợ.
                 </td></tr>
               </table>
             </td></tr>

@@ -42,6 +42,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<HoSoCaNhan> HoSoCaNhans => Set<HoSoCaNhan>();
     public DbSet<HocPhan> HocPhans => Set<HocPhan>();
     public DbSet<DangKyMon> DangKyMons => Set<DangKyMon>();
+    public DbSet<Nganh> Nganhs => Set<Nganh>();
 
     // P3 — phiên thực tập, nhật ký, bài nộp, DN ngoài, hồ sơ SV
     public DbSet<PhienOjt> PhienOjts => Set<PhienOjt>();
@@ -100,6 +101,20 @@ public class AppDbContext : DbContext, IAppDbContext
             e.HasIndex(x => x.Email).IsUnique();
         });
 
+        b.Entity<Nganh>(e =>
+        {
+            e.ToTable("nganh");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("ma_nganh").HasColumnType("char(36)").ValueGeneratedNever();
+            e.Property(x => x.TenNganh).HasColumnName("ten_nganh").HasMaxLength(150).IsRequired();
+            e.Property(x => x.TenKhoa).HasColumnName("ten_khoa").HasMaxLength(150);
+            e.Property(x => x.ThuTu).HasColumnName("thu_tu");
+            e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
+            e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
+            e.Property(x => x.DaXoa).HasColumnName("da_xoa");
+            e.HasIndex(x => x.TenNganh).IsUnique();
+        });
+
         b.Entity<SinhVien>(e =>
         {
             e.ToTable("sinh_vien");
@@ -110,6 +125,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.Lop).HasColumnName("lop").HasMaxLength(15);
             e.Property(x => x.Khoa).HasColumnName("khoa").HasMaxLength(100);
             e.Property(x => x.NganhHoc).HasColumnName("nganh_hoc").HasMaxLength(100);
+            e.Property(x => x.MaNganh).HasColumnName("ma_nganh").HasColumnType("char(36)");
             e.Property(x => x.HeDaoTao).HasColumnName("he_dao_tao").HasMaxLength(15);
             e.Property(x => x.DiemTichLuy).HasColumnName("diem_tich_luy").HasPrecision(4, 2);
             e.Property(x => x.UrlCv).HasColumnName("url_cv").HasMaxLength(255);
@@ -121,6 +137,8 @@ public class AppDbContext : DbContext, IAppDbContext
 
             e.HasOne(x => x.NguoiDung).WithOne(n => n.SinhVien)
                 .HasForeignKey<SinhVien>(x => x.MaNguoiDung).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Nganh).WithMany()
+                .HasForeignKey(x => x.MaNganh).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<GiangVien>(e =>
@@ -521,6 +539,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
             e.Property(x => x.MaDoanhNghiep).HasColumnName("ma_doanh_nghiep").HasColumnType("char(36)").IsRequired();
             e.Property(x => x.MaHrPhuTrach).HasColumnName("ma_hr_phu_trach").HasColumnType("char(36)");
+            e.Property(x => x.MaNganh).HasColumnName("ma_nganh").HasColumnType("char(36)");
             e.Property(x => x.TenViTri).HasColumnName("ten_vi_tri").HasMaxLength(150).IsRequired();
             e.Property(x => x.MoTaCongViec).HasColumnName("mo_ta_cong_viec").HasMaxLength(1000);
             e.Property(x => x.YeuCauChung).HasColumnName("yeu_cau_chung").HasMaxLength(1000);
@@ -549,6 +568,8 @@ public class AppDbContext : DbContext, IAppDbContext
                 .HasForeignKey(x => x.MaDot);
             e.HasOne(x => x.HrPhuTrach).WithMany()
                 .HasForeignKey(x => x.MaHrPhuTrach);
+            e.HasOne(x => x.Nganh).WithMany()
+                .HasForeignKey(x => x.MaNganh).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<YeuCauKyNang>(e =>

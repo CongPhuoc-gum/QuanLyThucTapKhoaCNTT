@@ -584,7 +584,7 @@ public class DangKyMonService : IDangKyMonService
     private static HttpClient TaoHttpQldt()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) OJT-KhoaCNTT-DongBoQLDT");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) OJT-KhoaCongNgheSo-DongBoQLDT");
         return client;
     }
 
@@ -732,13 +732,16 @@ public class DangKyMonService : IDangKyMonService
 
             if (!theoMaSo.TryGetValue(so, out var hienTai))
             {
-                // Chưa có trong danh mục: chỉ đưa vào diện tạo mới khi là HỌC PHẦN THỰC TẬP của CNTT
-                // (chứa "thuc tap" + "cntt") — đồ án/ngoại ngữ chỉ nằm trong danh mục QLDT, không thuộc loại đợt HKDN/TTTN.
+                // Chưa có trong danh mục: chỉ đưa vào diện tạo mới khi là HỌC PHẦN THỰC TẬP OJT của khoa
+                // (thực tập tốt nghiệp hoặc học kỳ doanh nghiệp; tên khoa cũ "CNTT/CongNgheThongTin"
+                // hoặc tên mới "CongNgheSo/CNS") — đồ án/ngoại ngữ chỉ nằm trong danh mục QLDT, không thuộc loại đợt HKDN/TTTN.
                 // Khử trùng theo mã số để các dòng KD… không nhân đôi cùng một học phần.
                 if (string.IsNullOrWhiteSpace(dong.TenHocPhan)) continue;
                 var tenChuanHoa = ChuanHoaTieuDe(dong.TenHocPhan);
-                if (!tenChuanHoa.Contains("thuctap")) continue;
-                if (!tenChuanHoa.Contains("cntt") && !tenChuanHoa.Contains("congnghethongtin")) continue;
+                var laMonOjt = tenChuanHoa.Contains("thuctap") || tenChuanHoa.Contains("hockydoanhnghiep");
+                if (!laMonOjt) continue;
+                if (!tenChuanHoa.Contains("cntt") && !tenChuanHoa.Contains("congnghethongtin")
+                    && !tenChuanHoa.Contains("congngheso") && !tenChuanHoa.Contains("cns")) continue;
                 if (preview.DanhSach.Any(d => Regex.Replace(d.MaQldtQLDT, "[^0-9]", string.Empty) == so)) continue;
                 preview.DanhSach.Add(new DongXemTruocQldt
                 {

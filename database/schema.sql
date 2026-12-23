@@ -43,6 +43,16 @@ CREATE TABLE nguoi_dung (
     da_xoa BOOLEAN NOT NULL DEFAULT FALSE
 );
 
+CREATE TABLE nganh (
+    ma_nganh CHAR(36) PRIMARY KEY,
+    ten_nganh VARCHAR(150) NOT NULL,
+    ten_khoa VARCHAR(150),
+    thu_tu INT NOT NULL DEFAULT 0,
+    ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ngay_sua TIMESTAMPTZ,
+    da_xoa BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE sinh_vien (
     ma_sinh_vien CHAR(36) PRIMARY KEY,
     ma_nguoi_dung CHAR(36) NOT NULL UNIQUE,
@@ -50,6 +60,7 @@ CREATE TABLE sinh_vien (
     lop VARCHAR(15),
     khoa VARCHAR(100),
     nganh_hoc VARCHAR(100),
+    ma_nganh CHAR(36),
     he_dao_tao VARCHAR(15),
     diem_tich_luy NUMERIC(4,2),
     url_cv VARCHAR(255),
@@ -340,6 +351,7 @@ CREATE TABLE bai_tuyen_dung (
     ma_dot CHAR(36) NOT NULL,
     ma_doanh_nghiep CHAR(36) NOT NULL,
     ma_hr_phu_trach CHAR(36),
+    ma_nganh CHAR(36),
     ten_vi_tri VARCHAR(150) NOT NULL,
     mo_ta_cong_viec VARCHAR(1000),
     yeu_cau_chung VARCHAR(1000),
@@ -836,6 +848,7 @@ ALTER TABLE nguoi_dung ADD CONSTRAINT fk_nguoi_dung_ma_nguoi_khoa FOREIGN KEY (m
 
 -- sinh_vien
 ALTER TABLE sinh_vien ADD CONSTRAINT fk_sinh_vien_ma_nguoi_dung FOREIGN KEY (ma_nguoi_dung) REFERENCES nguoi_dung(ma_nguoi_dung) ON DELETE CASCADE;
+ALTER TABLE sinh_vien ADD CONSTRAINT fk_sinh_vien_nganh FOREIGN KEY (ma_nganh) REFERENCES nganh(ma_nganh) ON DELETE SET NULL;
 
 -- giang_vien
 ALTER TABLE giang_vien ADD CONSTRAINT fk_giang_vien_ma_nguoi_dung FOREIGN KEY (ma_nguoi_dung) REFERENCES nguoi_dung(ma_nguoi_dung) ON DELETE CASCADE;
@@ -900,6 +913,7 @@ ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_dot FOREIGN KEY (
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_doanh_nghiep FOREIGN KEY (ma_doanh_nghiep) REFERENCES doanh_nghiep(ma_doanh_nghiep) ON DELETE CASCADE;
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_nguoi_duyet FOREIGN KEY (nguoi_duyet) REFERENCES nguoi_dung(ma_nguoi_dung);
 ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_tuyen_dung_ma_hr_phu_trach FOREIGN KEY (ma_hr_phu_trach) REFERENCES nhan_vien_dn(ma_nhan_vien);
+ALTER TABLE bai_tuyen_dung ADD CONSTRAINT fk_bai_nganh FOREIGN KEY (ma_nganh) REFERENCES nganh(ma_nganh) ON DELETE SET NULL;
 
 -- yeu_cau_ky_nang
 ALTER TABLE yeu_cau_ky_nang ADD CONSTRAINT fk_yeu_cau_ky_nang_ma_bai FOREIGN KEY (ma_bai) REFERENCES bai_tuyen_dung(ma_bai) ON DELETE CASCADE;
@@ -1104,6 +1118,28 @@ CREATE INDEX idx_dang_ky_mon_hoc_phan ON dang_ky_mon(ma_hoc_phan) WHERE da_xoa =
 
 CREATE INDEX idx_thong_bao_nguoi_dung ON thong_bao(ma_nguoi_dung) WHERE da_xoa = FALSE;
 CREATE INDEX idx_nhat_ky_he_thong_ngay ON nhat_ky_he_thong(ngay_tao);
+
+CREATE UNIQUE INDEX ux_nganh_ten ON nganh(ten_nganh) WHERE da_xoa = FALSE;
+
+-- Danh mục ngành đào tạo của trường (nguồn: ute.udn.vn/GioiThieu/7/Tong-quan-cac-chuyen-nganh)
+INSERT INTO nganh (ma_nganh, ten_nganh, ten_khoa, thu_tu) VALUES
+    ('a17a0000-0000-0000-0000-000000000001', 'Công nghệ Kỹ thuật Cơ khí', 'Khoa Cơ khí', 1),
+    ('a17a0000-0000-0000-0000-000000000002', 'Công nghệ Kỹ thuật Ô tô', 'Khoa Cơ khí', 2),
+    ('a17a0000-0000-0000-0000-000000000003', 'Công nghệ Kỹ thuật Nhiệt', 'Khoa Cơ khí', 3),
+    ('a17a0000-0000-0000-0000-000000000004', 'Công nghệ Kỹ thuật Cơ Điện tử', 'Khoa Cơ khí', 4),
+    ('a17a0000-0000-0000-0000-000000000005', 'Công nghệ Kỹ thuật Điện - Điện tử', 'Khoa Điện - Điện tử', 5),
+    ('a17a0000-0000-0000-0000-000000000006', 'Công nghệ Kỹ thuật Điện tử - Viễn thông', 'Khoa Điện - Điện tử', 6),
+    ('a17a0000-0000-0000-0000-000000000007', 'Công nghệ Kỹ thuật Điều khiển và Tự động hóa', 'Khoa Điện - Điện tử', 7),
+    ('a17a0000-0000-0000-0000-000000000008', 'Công nghệ số', 'Khoa Công nghệ số', 8),
+    ('a17a0000-0000-0000-0000-000000000009', 'Công nghệ Kỹ thuật Xây dựng', 'Khoa Kỹ thuật Xây dựng', 9),
+    ('a17a0000-0000-0000-0000-000000000010', 'Công nghệ Kỹ thuật Giao thông', 'Khoa Kỹ thuật Xây dựng', 10),
+    ('a17a0000-0000-0000-0000-000000000011', 'Kỹ thuật Cơ sở Hạ tầng', 'Khoa Kỹ thuật Xây dựng', 11),
+    ('a17a0000-0000-0000-0000-000000000012', 'Công nghệ kỹ thuật Kiến trúc', 'Khoa Kỹ thuật Xây dựng', 12),
+    ('a17a0000-0000-0000-0000-000000000013', 'Công nghệ Kỹ thuật Môi trường', 'Khoa Công nghệ Hóa học - Môi trường', 13),
+    ('a17a0000-0000-0000-0000-000000000014', 'Kỹ thuật Thực phẩm', 'Khoa Công nghệ Hóa học - Môi trường', 14),
+    ('a17a0000-0000-0000-0000-000000000015', 'Công nghệ Vật liệu', 'Khoa Công nghệ Hóa học - Môi trường', 15),
+    ('a17a0000-0000-0000-0000-000000000016', 'Sinh học ứng dụng', 'Khoa Công nghệ Hóa học - Môi trường', 16),
+    ('a17a0000-0000-0000-0000-000000000017', 'Sư phạm Kỹ thuật công nghiệp', 'Khoa Sư phạm Công nghiệp', 17);
 
 -- ============================================================================
 -- KẾT THÚC SCHEMA (46 bảng)

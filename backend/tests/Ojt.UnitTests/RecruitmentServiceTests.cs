@@ -540,6 +540,39 @@ public class RecruitmentServiceTests
     }
 
     [Fact]
+    public async Task TaoBai_NganhKhongTonTai_422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoBaiService(c, NguoiDungDn(c));
+        var request = BaiRequest(c);
+        request.MaNganh = Guid.NewGuid().ToString();
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(request));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaoBai_GanNganh_LocTheoNganh()
+    {
+        var c = await ChuanBiAsync();
+        var nganh = new Nganh { TenNganh = "Công nghệ số", TenKhoa = "Khoa Công nghệ số", ThuTu = 8 };
+        c.Db.Nganhs.Add(nganh);
+        await c.Db.SaveChangesAsync();
+
+        var service = TaoBaiService(c, NguoiDungDn(c));
+        var request = BaiRequest(c);
+        request.MaNganh = nganh.Id;
+        var kq = await service.TaoAsync(request);
+
+        Assert.Equal(nganh.Id, kq.MaNganh);
+        Assert.Equal("Công nghệ số", kq.TenNganh);
+
+        var loc = await service.DanhSachAsync(new BaiTuyenDungQuery { MaNganh = nganh.Id });
+        Assert.Equal(1, loc.TotalItems);
+    }
+
+    [Fact]
     public async Task DuyetBai_LanHai_BaoXungDot()
     {
         var c = await ChuanBiAsync();

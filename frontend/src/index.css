@@ -247,6 +247,9 @@ button:focus-visible,
 .ojt-app-content {
   padding: 24px;
   background: var(--ojt-bg);
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 @media (max-width: 991px) {
@@ -1357,8 +1360,9 @@ button:focus-visible,
 
 .ojt-login-logo-chip img {
   display: block;
-  width: 100%;
+  width: 150px;
   height: auto;
+  margin: 0 auto;
 }
 
 .ojt-login-brand-title {

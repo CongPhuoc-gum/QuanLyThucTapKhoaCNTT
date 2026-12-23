@@ -27,6 +27,35 @@ public class HoSoSinhVienController : ControllerBase
     private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 
     // ===================================================================
+    // Thông tin cơ bản (MSSV/lớp/ngành)
+    // ===================================================================
+
+    /// <summary>Thông tin cơ bản của sinh viên đang đăng nhập (gồm ngành đào tạo).</summary>
+    [HttpGet("thong-tin")]
+    [ProducesResponseType(typeof(ApiResponse<ThongTinSinhVienResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> ThongTinSinhVien(CancellationToken cancellationToken)
+    {
+        var data = await _service.ThongTinSinhVienAsync(cancellationToken);
+        return Ok(ApiResponse<ThongTinSinhVienResponse>.Ok(data, null, TraceId));
+    }
+
+    /// <summary>Sinh viên chọn/cập nhật ngành đào tạo của mình từ danh mục nganh.</summary>
+    [HttpPut("thong-tin/nganh")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [ProducesResponseType(typeof(ApiResponse<ThongTinSinhVienResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CapNhatNganh([FromBody] CapNhatNganhRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.CapNhatNganhAsync(request, cancellationToken);
+        return Ok(ApiResponse<ThongTinSinhVienResponse>.Ok(data, "Đã cập nhật ngành đào tạo.", TraceId));
+    }
+
+    // ===================================================================
     // Chứng chỉ ngoại ngữ
     // ===================================================================
 

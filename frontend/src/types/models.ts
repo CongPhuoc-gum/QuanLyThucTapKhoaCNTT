@@ -416,6 +416,26 @@ export interface DanhMucKyNang {
   moTa: string | null
 }
 
+/** Ngành đào tạo của trường (danh mục nganh). */
+export interface Nganh {
+  maNganh: string
+  tenNganh: string
+  tenKhoa: string | null
+}
+
+/** Thông tin cơ bản của sinh viên đang đăng nhập (gồm ngành). */
+export interface ThongTinSinhVien {
+  maSinhVien: string
+  maSoSinhVien: string
+  hoTen: string | null
+  lop: string | null
+  khoa: string | null
+  nganhHoc: string | null
+  maNganh: string | null
+  tenNganh: string | null
+  heDaoTao: string | null
+}
+
 export interface BaiTuyenDung {
   maBai: string
   maDot: string
@@ -424,6 +444,9 @@ export interface BaiTuyenDung {
   tenDoanhNghiep?: string | null
   maHrPhuTrach?: string | null
   tenHrPhuTrach?: string | null
+  /** Ngành tuyển dụng (null = mọi ngành). */
+  maNganh?: string | null
+  tenNganh?: string | null
   tenViTri: string
   moTaCongViec: string | null
   yeuCauChung: string | null

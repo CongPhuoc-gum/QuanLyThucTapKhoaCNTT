@@ -895,7 +895,7 @@ export function NguoiDungPage() {
                 </Col>
                 <Col xs={12} md={6}>
                   <Form.Item name={['hoSo', 'chucVu']} label="Chức vụ">
-                    <Input maxLength={100} placeholder="Phó Trưởng Bộ môn Công nghệ thông tin" />
+                    <Input maxLength={100} placeholder="Phó Trưởng Bộ môn Công nghệ số" />
                   </Form.Item>
                 </Col>
                 <Col xs={12} md={6}>

@@ -8,6 +8,9 @@ public class SinhVien : BaseEntity, IDeleteAuditable
     public string? Lop { get; set; }
     public string? Khoa { get; set; }
     public string? NganhHoc { get; set; }
+
+    /// <summary>Ngành đào tạo theo danh mục nganh (tên hiển thị ưu tiên từ bảng này, NganhHoc giữ text cũ).</summary>
+    public string? MaNganh { get; set; }
     public string? HeDaoTao { get; set; }
     public decimal? DiemTichLuy { get; set; }
     public string? UrlCv { get; set; }
@@ -15,6 +18,7 @@ public class SinhVien : BaseEntity, IDeleteAuditable
     public string? GhiChu { get; set; }
 
     public NguoiDung NguoiDung { get; set; } = null!;
+    public Nganh? Nganh { get; set; }
 }
 
 /// <summary>Bảng giang_vien — kế thừa 1-1 từ nguoi_dung.</summary>

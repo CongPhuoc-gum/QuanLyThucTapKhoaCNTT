@@ -599,6 +599,81 @@ public class HoSoSinhVienService : IHoSoSinhVienService
         };
     }
 
+    // ===================================================================
+    // P3.7d — Thông tin cơ bản (ngành đào tạo)
+    // ===================================================================
+    public async Task<ThongTinSinhVienResponse> ThongTinSinhVienAsync(CancellationToken cancellationToken = default)
+    {
+        var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ sinh viên của bạn.");
+        return await LayThongTinAsync(maSv, cancellationToken);
+    }
+
+    public async Task<ThongTinSinhVienResponse> CapNhatNganhAsync(CapNhatNganhRequest request, CancellationToken cancellationToken = default)
+    {
+        if (!LaSinhVien)
+            throw AppException.Forbidden("Chỉ sinh viên mới cập nhật được ngành của mình.");
+
+        var maSv = await LayMaSinhVienCuaToiAsync(cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ sinh viên của bạn.");
+
+        var sinhVien = await _db.SinhViens.Include(s => s.Nganh)
+            .FirstOrDefaultAsync(s => s.Id == maSv, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ sinh viên của bạn.");
+
+        string? tenNganhMoi = null;
+        if (!string.IsNullOrWhiteSpace(request.MaNganh))
+        {
+            var nganh = await _db.Nganhs.AsNoTracking()
+                .FirstOrDefaultAsync(n => n.Id == request.MaNganh, cancellationToken)
+                ?? throw new AppException(
+                    "Ngành không hợp lệ.",
+                    422,
+                    new Dictionary<string, string[]> { ["maNganh"] = new[] { "Không tìm thấy ngành trong danh mục của trường." } });
+            tenNganhMoi = nganh.TenNganh;
+        }
+
+        var giaTriCu = new { sinhVien.MaNganh, sinhVien.NganhHoc };
+        sinhVien.MaNganh = string.IsNullOrWhiteSpace(request.MaNganh) ? null : request.MaNganh;
+        // Đồng bộ cột text cũ để các màn hình cũ vẫn hiển thị đúng ngành.
+        sinhVien.NganhHoc = tenNganhMoi ?? sinhVien.NganhHoc;
+        sinhVien.NgaySua = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.SinhVien, sinhVien.Id,
+            moTa: "Sinh viên cập nhật ngành đào tạo",
+            giaTriCu,
+            new { sinhVien.MaNganh, sinhVien.NganhHoc },
+            _currentUser.MaNguoiDung,
+            _currentUser.IpAddress,
+            cancellationToken);
+
+        return await LayThongTinAsync(maSv, cancellationToken);
+    }
+
+    private async Task<ThongTinSinhVienResponse> LayThongTinAsync(string maSv, CancellationToken cancellationToken)
+    {
+        var sv = await _db.SinhViens.AsNoTracking()
+            .Include(s => s.NguoiDung)
+            .Include(s => s.Nganh)
+            .FirstOrDefaultAsync(s => s.Id == maSv, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy hồ sơ sinh viên của bạn.");
+
+        return new ThongTinSinhVienResponse
+        {
+            MaSinhVien = sv.Id,
+            MaSoSinhVien = sv.MaSoSinhVien,
+            HoTen = sv.NguoiDung?.HoTen,
+            Lop = sv.Lop,
+            Khoa = sv.Khoa,
+            NganhHoc = sv.NganhHoc,
+            MaNganh = sv.MaNganh,
+            TenNganh = sv.Nganh?.TenNganh ?? sv.NganhHoc,
+            HeDaoTao = sv.HeDaoTao
+        };
+    }
+
     /// <summary>Sinh viên chỉ được thao tác trên dữ liệu của chính mình; truy cập chéo trả 404.</summary>
     private async Task KiemTraLaSinhVienSoHuuAsync(string maSinhVien, CancellationToken cancellationToken)
     {

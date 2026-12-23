@@ -51,7 +51,7 @@ public static class MauMailCatalog
         {
             MaMau = "CapTaiKhoanDn", TenMau = "Cấp tài khoản doanh nghiệp", NhomNguoiNhan = "DoanhNghiep",
             TieuDeMau = "Tài khoản truy cập hệ thống thực tập OJT",
-            NoiDungMau = "Xin chào {TenNguoiNhan},\n\nDoanh nghiệp {TenDoanhNghiep} đã được cấp tài khoản trên hệ thống thực tập OJT của Khoa Công nghệ thông tin.\nTài khoản đăng nhập: {EmailDangNhap}\nMật khẩu mặc định: {MatKhauMacDinh}\n\nVui lòng đăng nhập bằng email trên và đổi mật khẩu ngay sau lần đăng nhập đầu tiên tại mục \"Tài khoản của tôi\".\nNếu xảy ra lỗi đăng nhập, xin liên hệ giáo vụ phụ trách thực tập.",
+            NoiDungMau = "Xin chào {TenNguoiNhan},\n\nDoanh nghiệp {TenDoanhNghiep} đã được cấp tài khoản trên hệ thống thực tập OJT của Khoa Công nghệ số.\nTài khoản đăng nhập: {EmailDangNhap}\nMật khẩu mặc định: {MatKhauMacDinh}\n\nVui lòng đăng nhập bằng email trên và đổi mật khẩu ngay sau lần đăng nhập đầu tiên tại mục \"Tài khoản của tôi\".\nNếu xảy ra lỗi đăng nhập, xin liên hệ giáo vụ phụ trách thực tập.",
             UrlMacDinh = "/tai-khoan",
             BienDung = new() { "{TenNguoiNhan}", "{TenDoanhNghiep}", "{EmailDangNhap}", "{MatKhauMacDinh}" }
         },
@@ -59,7 +59,7 @@ public static class MauMailCatalog
         {
             MaMau = "ThuCamOnDn", TenMau = "Thư cảm ơn doanh nghiệp", NhomNguoiNhan = "DoanhNghiep",
             TieuDeMau = "Cảm ơn doanh nghiệp — Đề xuất hợp tác thực tập OJT đã được duyệt",
-            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ thông tin cảm ơn doanh nghiệp đã quan tâm và đồng ý hợp tác trong chương trình thực tập (OJT) cho sinh viên. Đề xuất ghi nhận doanh nghiệp đã được Khoa phê duyệt.\n\nGiáo vụ sẽ liên hệ để tạo hồ sơ doanh nghiệp trên hệ thống và cấp tài khoản cho đầu mối nhân sự của doanh nghiệp.\nTrân trọng cảm ơn sự đồng hành của doanh nghiệp.",
+            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ số cảm ơn doanh nghiệp đã quan tâm và đồng ý hợp tác trong chương trình thực tập (OJT) cho sinh viên. Đề xuất ghi nhận doanh nghiệp đã được Khoa phê duyệt.\n\nGiáo vụ sẽ liên hệ để tạo hồ sơ doanh nghiệp trên hệ thống và cấp tài khoản cho đầu mối nhân sự của doanh nghiệp.\nTrân trọng cảm ơn sự đồng hành của doanh nghiệp.",
             UrlMacDinh = null,
             BienDung = new() { "{TenDoanhNghiep}" }
         },
@@ -67,7 +67,7 @@ public static class MauMailCatalog
         {
             MaMau = "CamOnMoThemSlot", TenMau = "Cảm ơn mở thêm chỉ tiêu tuyển dụng", NhomNguoiNhan = "DoanhNghiep",
             TieuDeMau = "Cảm ơn doanh nghiệp đã mở thêm chỉ tiêu — {TenViTri}",
-            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ thông tin cảm ơn doanh nghiệp đã đồng ý mở thêm {SoLuong} chỉ tiêu cho vị trí {TenViTri} (đợt {TenDot}). Sự hợp tác này tạo thêm cơ hội thực tập quý giá cho sinh viên Khoa.\n\nTrân trọng cảm ơn doanh nghiệp.",
+            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ số cảm ơn doanh nghiệp đã đồng ý mở thêm {SoLuong} chỉ tiêu cho vị trí {TenViTri} (đợt {TenDot}). Sự hợp tác này tạo thêm cơ hội thực tập quý giá cho sinh viên Khoa.\n\nTrân trọng cảm ơn doanh nghiệp.",
             UrlMacDinh = "/bai-tuyen-dung",
             BienDung = new() { "{TenDoanhNghiep}", "{TenViTri}", "{SoLuong}", "{TenDot}" }
         },

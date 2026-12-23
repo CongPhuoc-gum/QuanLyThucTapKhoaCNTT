@@ -18,6 +18,10 @@ public interface IHoSoSinhVienService
     Task<KyNangResponse> SuaKyNangAsync(string maKyNang, SuaKyNangRequest request, CancellationToken cancellationToken = default);
     Task XoaKyNangAsync(string maKyNang, CancellationToken cancellationToken = default);
 
+    // Thông tin cơ bản (ngành)
+    Task<ThongTinSinhVienResponse> ThongTinSinhVienAsync(CancellationToken cancellationToken = default);
+    Task<ThongTinSinhVienResponse> CapNhatNganhAsync(CapNhatNganhRequest request, CancellationToken cancellationToken = default);
+
     // Kinh nghiệm
     Task<List<KinhNghiemResponse>> DanhSachKinhNghiemAsync(KinhNghiemQuery query, CancellationToken cancellationToken = default);
     Task<KinhNghiemResponse> TaoKinhNghiemAsync(TaoKinhNghiemRequest request, CancellationToken cancellationToken = default);

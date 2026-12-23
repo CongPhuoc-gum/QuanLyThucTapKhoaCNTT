@@ -5,10 +5,12 @@ import { useEffect, useState } from 'react'
 import { useAsync } from '../../lib/hooks'
 import { http, toApiError } from '../../lib/http'
 import { toDateOnly } from '../../lib/format'
+import { nganhOptions, useNganhs } from '../../lib/nganh'
 import type { BaiTuyenDung, DanhMucKyNang, DotOjt } from '../../types/models'
 
 interface BaiFormValues {
   maDot: string
+  maNganh?: string
   tenViTri: string
   soLuong: number
   khongPhongVan?: boolean
@@ -42,12 +44,14 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
     if (!open) return []
     return http.get<DanhMucKyNang[]>('/bai-tuyen-dung/ky-nang')
   }, [open])
+  const nganhs = useNganhs(open)
 
   useEffect(() => {
     if (!open) return
     if (record) {
       form.setFieldsValue({
         maDot: record.maDot,
+        maNganh: record.maNganh ?? undefined,
         tenViTri: record.tenViTri,
         soLuong: record.soLuong,
         khongPhongVan: !record.canPhongVan,
@@ -86,6 +90,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
   const submit = async (values: BaiFormValues) => {
     const payload = {
       maDot: values.maDot,
+      maNganh: values.maNganh || null,
       tenViTri: values.tenViTri.trim(),
       moTaCongViec: values.moTaCongViec?.trim() || null,
       yeuCauChung: values.yeuCauChung?.trim() || null,
@@ -163,6 +168,25 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
           <Col xs={12} md={3}>
             <Form.Item name="hanNopUngTuyen" label="Hạn nộp">
               <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+            </Form.Item>
+          </Col>
+        </Row>
+
+        <Row gutter={12}>
+          <Col xs={24} md={12}>
+            <Form.Item
+              name="maNganh"
+              label="Ngành tuyển dụng"
+              extra="Để trống = tuyển sinh viên mọi ngành của trường."
+            >
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Mọi ngành (để trống)"
+                loading={nganhs.loading}
+                options={nganhOptions(nganhs.data)}
+              />
             </Form.Item>
           </Col>
         </Row>

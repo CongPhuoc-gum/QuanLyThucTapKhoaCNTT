@@ -9,6 +9,7 @@ public class BaiTuyenDungQuery
     public int PageSize { get; set; } = 20;
     public string? MaDot { get; set; }
     public string? MaDoanhNghiep { get; set; }
+    public string? MaNganh { get; set; }
     public string? TrangThaiDuyet { get; set; }
     public string? TrangThaiTuyen { get; set; }
     public string? TuKhoa { get; set; }
@@ -48,6 +49,9 @@ public class TaoBaiTuyenDungRequest
     [Required(ErrorMessage = "Tên vị trí không được để trống.")]
     [MaxLength(150, ErrorMessage = "Tên vị trí tối đa 150 ký tự.")]
     public string TenViTri { get; set; } = string.Empty;
+
+    /// <summary>Ngành tuyển dụng (tùy chọn; trống = tuyển mọi ngành của trường).</summary>
+    public string? MaNganh { get; set; }
 
     [MaxLength(1000, ErrorMessage = "Mô tả công việc tối đa 1000 ký tự.")]
     public string? MoTaCongViec { get; set; }
@@ -102,6 +106,10 @@ public class BaiTuyenDungResponse
     /// <summary>HR đăng bài tuyển dụng.</summary>
     public string? MaHrPhuTrach { get; set; }
     public string? TenHrPhuTrach { get; set; }
+
+    /// <summary>Ngành tuyển dụng (null = mọi ngành).</summary>
+    public string? MaNganh { get; set; }
+    public string? TenNganh { get; set; }
 
     public string TenViTri { get; set; } = string.Empty;
     public string? MoTaCongViec { get; set; }

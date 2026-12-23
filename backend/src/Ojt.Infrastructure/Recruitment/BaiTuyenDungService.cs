@@ -102,6 +102,9 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         if (!string.IsNullOrWhiteSpace(query.MaDoanhNghiep))
             q = q.Where(b => b.MaDoanhNghiep == query.MaDoanhNghiep);
 
+        if (!string.IsNullOrWhiteSpace(query.MaNganh))
+            q = q.Where(b => b.MaNganh == query.MaNganh);
+
         if (!string.IsNullOrWhiteSpace(query.TrangThaiDuyet))
             q = q.Where(b => b.TrangThaiDuyet == query.TrangThaiDuyet);
 
@@ -130,6 +133,8 @@ public class BaiTuyenDungService : IBaiTuyenDungService
                 MaHrPhuTrach = b.MaHrPhuTrach,
                 TenHrPhuTrach = b.HrPhuTrach != null && b.HrPhuTrach.NguoiDung != null
                     ? b.HrPhuTrach.NguoiDung.HoTen : null,
+                MaNganh = b.MaNganh,
+                TenNganh = b.Nganh != null ? b.Nganh.TenNganh : null,
                 TenViTri = b.TenViTri,
                 MoTaCongViec = b.MoTaCongViec,
                 YeuCauChung = b.YeuCauChung,
@@ -190,6 +195,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             .Include(b => b.DoanhNghiep)
             .Include(b => b.DotOjt)
             .Include(b => b.HrPhuTrach).ThenInclude(n => n!.NguoiDung)
+            .Include(b => b.Nganh)
             .Include(b => b.YeuCauKyNangs).ThenInclude(k => k.DanhMucKyNang)
             .Include(b => b.YeuCauNgoaiNgus)
             .FirstOrDefaultAsync(b => b.Id == maBai, cancellationToken)
@@ -227,12 +233,14 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             throw AppException.Conflict("Đợt thực tập đã kết thúc, không thể đăng bài tuyển dụng.");
 
         await KiemTraKyNangAsync(request.YeuCauKyNangs, cancellationToken);
+        var maNganh = await KiemTraNganhAsync(request.MaNganh, cancellationToken);
 
         var bai = new BaiTuyenDung
         {
             MaDot = dot.Id,
             MaDoanhNghiep = maDn,
             MaHrPhuTrach = nhanVien.Id,
+            MaNganh = maNganh,
             TenViTri = request.TenViTri.Trim(),
             MoTaCongViec = request.MoTaCongViec,
             YeuCauChung = request.YeuCauChung,
@@ -292,6 +300,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         }
 
         await KiemTraKyNangAsync(request.YeuCauKyNangs, cancellationToken);
+        var maNganhSua = await KiemTraNganhAsync(request.MaNganh, cancellationToken);
 
         var soDaTuyen = bai.SoLuong - bai.SoLuongConLai;
         if (request.SoLuong < soDaTuyen)
@@ -300,6 +309,7 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         var truoc = new { bai.TenViTri, bai.SoLuong, bai.SoLuongConLai, bai.TrangThaiDuyet };
 
         bai.TenViTri = request.TenViTri.Trim();
+        bai.MaNganh = maNganhSua;
         bai.MoTaCongViec = request.MoTaCongViec;
         bai.YeuCauChung = request.YeuCauChung;
         bai.SoLuong = request.SoLuong;
@@ -526,6 +536,21 @@ public class BaiTuyenDungService : IBaiTuyenDungService
             throw AppException.Forbidden("Chỉ nhân viên HR của doanh nghiệp được sửa/đóng bài tuyển dụng.");
     }
 
+    /// <summary>Ngành tuyển dụng tùy chọn: trống = mọi ngành; có giá trị thì phải tồn tại trong danh mục nganh.</summary>
+    private async Task<string?> KiemTraNganhAsync(string? maNganh, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(maNganh)) return null;
+        var tonTai = await _db.Nganhs.AsNoTracking().AnyAsync(n => n.Id == maNganh, cancellationToken);
+        if (!tonTai)
+        {
+            throw new AppException(
+                "Ngành tuyển dụng không hợp lệ.",
+                422,
+                new Dictionary<string, string[]> { ["maNganh"] = new[] { "Không tìm thấy ngành trong danh mục của trường." } });
+        }
+        return maNganh;
+    }
+
     private async Task KiemTraKyNangAsync(List<YeuCauKyNangRequest> yeuCau, CancellationToken cancellationToken)
     {
         if (yeuCau.Count == 0) return;
@@ -624,6 +649,8 @@ public class BaiTuyenDungService : IBaiTuyenDungService
         TenDoanhNghiep = b.DoanhNghiep?.TenDoanhNghiep,
         MaHrPhuTrach = b.MaHrPhuTrach,
         TenHrPhuTrach = b.HrPhuTrach?.NguoiDung?.HoTen,
+        MaNganh = b.MaNganh,
+        TenNganh = b.Nganh?.TenNganh,
         TenViTri = b.TenViTri,
         MoTaCongViec = b.MoTaCongViec,
         YeuCauChung = b.YeuCauChung,

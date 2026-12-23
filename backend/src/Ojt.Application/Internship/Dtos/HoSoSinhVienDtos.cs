@@ -162,3 +162,26 @@ public class KinhNghiemResponse
     public string? MoTaCongViec { get; set; }
     public DateTime NgayTao { get; set; }
 }
+
+// ---------------------------------------------------------------------------
+// P3.7d — Thông tin cơ bản sinh viên (MSSV/lớp/ngành hiển thị trên hồ sơ)
+// ---------------------------------------------------------------------------
+/// <summary>Thông tin cơ bản của sinh viên đang đăng nhập (để hiển thị ngành).</summary>
+public class ThongTinSinhVienResponse
+{
+    public string MaSinhVien { get; set; } = string.Empty;
+    public string MaSoSinhVien { get; set; } = string.Empty;
+    public string? HoTen { get; set; }
+    public string? Lop { get; set; }
+    public string? Khoa { get; set; }
+    public string? NganhHoc { get; set; }
+    public string? MaNganh { get; set; }
+    public string? TenNganh { get; set; }
+    public string? HeDaoTao { get; set; }
+}
+
+/// <summary>Sinh viên chọn/cập nhật ngành đào tạo của mình từ danh mục nganh (trống = xoá gắn ngành).</summary>
+public class CapNhatNganhRequest
+{
+    public string? MaNganh { get; set; }
+}

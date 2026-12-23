@@ -6,6 +6,7 @@ import {
   Card,
   Col,
   DatePicker,
+  Descriptions,
   Form,
   Input,
   InputNumber,
@@ -21,7 +22,7 @@ import {
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PageHeader } from '../components/PageHeader'
 import { EmptyState } from '../components/EmptyState'
 import { StatusTag } from '../components/StatusTag'
@@ -29,7 +30,8 @@ import { TRANG_THAI_XAC_MINH } from '../constants/labels'
 import { formatDate, toDateOnly } from '../lib/format'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import type { ChungChi, DanhMucKyNang, KinhNghiem, KyNangSinhVien } from '../types/models'
+import { nganhOptions, useNganhs } from '../lib/nganh'
+import type { ChungChi, DanhMucKyNang, KinhNghiem, KyNangSinhVien, ThongTinSinhVien } from '../types/models'
 
 interface ChungChiValues {
   tenChungChi: string
@@ -60,6 +62,15 @@ interface KinhNghiemValues {
 /** Hồ sơ cá nhân sinh viên: chứng chỉ ngoại ngữ, kỹ năng và kinh nghiệm làm việc (P3.7). */
 export function HoSoSinhVienPage() {
   const { message } = AntdApp.useApp()
+
+  const thongTin = useAsync(() => http.get<ThongTinSinhVien>('/ho-so-sinh-vien/thong-tin'), [])
+  const nganhs = useNganhs()
+  const [maNganhChon, setMaNganhChon] = useState<string | undefined>(undefined)
+  const [luuNganh, setLuuNganh] = useState(false)
+  useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect
+    setMaNganhChon(thongTin.data?.maNganh ?? undefined)
+  }, [thongTin.data])
 
   const chungChis = useAsync(() => http.get<ChungChi[]>('/ho-so-sinh-vien/chung-chi'), [])
   const kyNangs = useAsync(() => http.get<KyNangSinhVien[]>('/ho-so-sinh-vien/ky-nang'), [])
@@ -423,6 +434,58 @@ export function HoSoSinhVienPage() {
           </Button>
         }
       />
+
+      <Card style={{ marginBottom: 16 }} title="Thông tin sinh viên">
+        {thongTin.loading ? (
+          <div className="ojt-muted">Đang tải thông tin…</div>
+        ) : thongTin.error ? (
+          <Alert type="error" showIcon message="Không tải được thông tin sinh viên" description={thongTin.error} />
+        ) : thongTin.data ? (
+          <>
+            <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered style={{ marginBottom: 12 }}>
+              <Descriptions.Item label="Họ tên">{thongTin.data.hoTen ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Mã sinh viên">{thongTin.data.maSoSinhVien}</Descriptions.Item>
+              <Descriptions.Item label="Lớp">{thongTin.data.lop ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Hệ đào tạo">{thongTin.data.heDaoTao ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="Ngành hiện tại">
+                {thongTin.data.tenNganh ?? 'Chưa chọn ngành'}
+              </Descriptions.Item>
+              <Descriptions.Item label="Khoa">{thongTin.data.khoa ?? '—'}</Descriptions.Item>
+            </Descriptions>
+            <Space wrap>
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Chọn ngành đào tạo của bạn"
+                style={{ minWidth: 320, maxWidth: '100%' }}
+                value={maNganhChon}
+                onChange={setMaNganhChon}
+                loading={nganhs.loading}
+                options={nganhOptions(nganhs.data)}
+              />
+              <Button
+                type="primary"
+                loading={luuNganh}
+                onClick={async () => {
+                  setLuuNganh(true)
+                  try {
+                    await http.put('/ho-so-sinh-vien/thong-tin/nganh', { maNganh: maNganhChon || null })
+                    message.success('Đã cập nhật ngành đào tạo.')
+                    thongTin.reload()
+                  } catch (err) {
+                    message.error(toApiError(err).message)
+                  } finally {
+                    setLuuNganh(false)
+                  }
+                }}
+              >
+                Lưu ngành
+              </Button>
+            </Space>
+          </>
+        ) : null}
+      </Card>
 
       <Card>
         <Tabs

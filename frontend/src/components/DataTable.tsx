@@ -63,7 +63,39 @@ export function DataTable<T extends object>({
     },
   }
 
-  if (isMobile && renderMobileCard) {
+  // Mobile card: ưu tiên card riêng từng trang; chưa có thì tự sinh từ columns để không phải cuộn ngang.
+  const renderTheTuSinh = (row: T, rowIndex: number) => (
+    <Space direction="vertical" size={4} style={{ width: '100%' }}>
+      {columns.flatMap((col) =>
+        Array.isArray((col as { children?: unknown }).children)
+          ? ((col as { children: TableColumnsType<T> }).children ?? [])
+          : [col],
+      ).map((col, index) => {
+        const c = col as {
+          title?: unknown
+          dataIndex?: keyof T | (keyof T)[]
+          render?: (value: unknown, record: T, ri: number) => ReactNode
+        }
+        const raw =
+          c.dataIndex !== undefined
+            ? Array.isArray(c.dataIndex)
+              ? c.dataIndex.map((k) => (row as Record<string, unknown>)[k as string]).join(' · ')
+              : (row as Record<string, unknown>)[c.dataIndex as string]
+            : undefined
+        const value = c.render ? c.render(raw, row, rowIndex) : raw
+        if (value === null || value === undefined || value === '') return null
+        const tieuDe = typeof c.title === 'string' ? c.title : ''
+        return (
+          <div key={index} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {tieuDe ? <span style={{ color: '#64748b', minWidth: 110 }}>{tieuDe}:</span> : null}
+            <span style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>{value as ReactNode}</span>
+          </div>
+        )
+      })}
+    </Space>
+  )
+
+  if (isMobile) {
     const keyOf = (row: T) =>
       typeof rowKey === 'function' ? (rowKey as (r: T) => string)(row) : String(row[rowKey as keyof T])
     return (
@@ -74,9 +106,9 @@ export function DataTable<T extends object>({
           <EmptyState title={emptyText} action={emptyAction} />
         ) : (
           <Space direction="vertical" size={10} style={{ width: '100%' }}>
-            {list.items.map((row) => (
+            {list.items.map((row, index) => (
               <Card key={keyOf(row)} size="small">
-                {renderMobileCard(row)}
+                {renderMobileCard ? renderMobileCard(row) : renderTheTuSinh(row, index)}
               </Card>
             ))}
           </Space>

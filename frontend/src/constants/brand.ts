@@ -4,7 +4,7 @@
  */
 export const SCHOOL_NAME = 'Trường Đại học Sư phạm Kỹ thuật'
 
-export const SCHOOL_NAME_FULL = 'Đại học Đà Nẵng - Đại học Sư phạm Kỹ thuật'
+export const SCHOOL_NAME_FULL = 'Đại học Đà Nẵng - Trường Đại học Sư phạm Kỹ thuật'
 
 export const FACULTY_NAME = 'Khoa Công nghệ số'
 
@@ -12,7 +12,7 @@ export const SYSTEM_NAME = 'Hệ thống Quản lý Thực tập tốt nghiệp'
 
 export const SYSTEM_SHORT_NAME = 'OJT UTE'
 
-export const LOGO_URL = '/logo-ute.png'
+export const LOGO_URL = '/logoUTE1.png'
 
 /** Mô tả ngắn dùng cho trang chủ công khai. */
 export const SYSTEM_DESCRIPTION =

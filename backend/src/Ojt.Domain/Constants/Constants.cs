@@ -282,26 +282,26 @@ public static class MauThuDoanhNghiep
     public const string TieuDeCamOnHopTac = "Thư cảm ơn hợp tác đào tạo – {TenDoanhNghiep}";
     public const string NoiDungCamOnHopTac =
         "Kính gửi Quý công ty {TenDoanhNghiep},\n\n"
-        + "Khoa Công nghệ thông tin, Trường Đại học Sư phạm Kỹ thuật – Đại học Đà Nẵng trân trọng cảm ơn Quý công ty đã tin tưởng, phối hợp và tạo điều kiện cho sinh viên của Khoa được thực tập, học tập thực tế tại doanh nghiệp trong thời gian qua.\n\n"
+        + "Khoa Công nghệ số, Trường Đại học Sư phạm Kỹ thuật – Đại học Đà Nẵng trân trọng cảm ơn Quý công ty đã tin tưởng, phối hợp và tạo điều kiện cho sinh viên của Khoa được thực tập, học tập thực tế tại doanh nghiệp trong thời gian qua.\n\n"
         + "Sự đồng hành của Quý công ty là nguồn động viên lớn đối với nhà trường và các em sinh viên trong quá trình học tập, rèn nghề. Khoa mong tiếp tục nhận được sự hợp tác của Quý công ty trong các đợt thực tập sắp tới.\n\n"
         + "Trân trọng cảm ơn Quý công ty.\n\n"
-        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ thông tin";
+        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ số";
 
     public const string TieuDeCamOnTiepNhanSV = "Thư cảm ơn tiếp nhận sinh viên thực tập – {TenDoanhNghiep}";
     public const string NoiDungCamOnTiepNhanSV =
         "Kính gửi Quý công ty {TenDoanhNghiep},\n\n"
-        + "Thay mặt Khoa Công nghệ thông tin, chúng tôi trân trọng cảm ơn Quý công ty đã tiếp nhận và tạo điều kiện cho sinh viên của Khoa được thực tập tại doanh nghiệp, được học hỏi kinh nghiệm thực tiễn và rèn luyện kỹ năng nghề nghiệp.\n\n"
+        + "Thay mặt Khoa Công nghệ số, chúng tôi trân trọng cảm ơn Quý công ty đã tiếp nhận và tạo điều kiện cho sinh viên của Khoa được thực tập tại doanh nghiệp, được học hỏi kinh nghiệm thực tiễn và rèn luyện kỹ năng nghề nghiệp.\n\n"
         + "Khoa mong tiếp tục nhận được sự đồng hành của Quý công ty trong các đợt thực tập tiếp theo, và rất mong Quý công ty góp ý để nhà trường hoàn thiện hơn trong công tác đào tạo.\n\n"
         + "Trân trọng cảm ơn Quý công ty.\n\n"
-        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ thông tin";
+        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ số";
 
     public const string TieuDeThongBaoChung = "Thông báo – {TenDoanhNghiep}";
     public const string NoiDungThongBaoChung =
         "Kính gửi Quý công ty {TenDoanhNghiep},\n\n"
-        + "Khoa Công nghệ thông tin trân trọng thông báo đến Quý công ty về lịch trình thực tập của sinh viên Khoa tại doanh nghiệp trong thời gian tới. Đề nghị Quý công ty lưu ý các mốc thời gian quan trọng và phối hợp cùng Khoa trong quá trình tiếp nhận, hướng dẫn sinh viên thực tập.\n\n"
+        + "Khoa Công nghệ số trân trọng thông báo đến Quý công ty về lịch trình thực tập của sinh viên Khoa tại doanh nghiệp trong thời gian tới. Đề nghị Quý công ty lưu ý các mốc thời gian quan trọng và phối hợp cùng Khoa trong quá trình tiếp nhận, hướng dẫn sinh viên thực tập.\n\n"
         + "Nếu có vướng mắc trong quá trình phối hợp, Quý công ty vui lòng liên hệ với Khoa để được hỗ trợ kịp thời.\n\n"
         + "Trân trọng thông báo.\n\n"
-        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ thông tin";
+        + "{ChucVuNguoiGui} {TenNguoiGui}\nKhoa Công nghệ số";
 }
 
 /// <summary>Trạng thái yêu cầu doanh nghiệp mở thêm chỉ tiêu (CHECK constraint bảng yeu_cau_them_slot).</summary>
