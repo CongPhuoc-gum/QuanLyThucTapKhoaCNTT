@@ -65,8 +65,8 @@ export function LoginPage() {
               <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
             </div>
             <div className="ojt-login-brand-text">
-              <div className="ojt-login-brand-khoa">{FACULTY_NAME}</div>
               <div className="ojt-login-brand-school">{SCHOOL_NAME_FULL}</div>
+              <div className="ojt-login-brand-khoa">{FACULTY_NAME}</div>
             </div>
           </div>
 
