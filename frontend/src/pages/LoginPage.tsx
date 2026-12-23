@@ -60,8 +60,14 @@ export function LoginPage() {
     <div className="ojt-login">
       <aside className="ojt-login-brand">
         <div className="ojt-login-brand-content">
-          <div className="ojt-login-logo-chip">
-            <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
+          <div className="ojt-login-brand-row">
+            <div className="ojt-login-logo-chip">
+              <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
+            </div>
+            <div className="ojt-login-brand-text">
+              <div className="ojt-login-brand-khoa">{FACULTY_NAME}</div>
+              <div className="ojt-login-brand-school">{SCHOOL_NAME_FULL}</div>
+            </div>
           </div>
 
           <h1 className="ojt-login-brand-title">
@@ -86,11 +92,6 @@ export function LoginPage() {
           </ul>
         </div>
 
-        <div className="ojt-login-brand-foot">
-          {SCHOOL_NAME_FULL}
-          <br />
-          {FACULTY_NAME}
-        </div>
       </aside>
 
       <main className="ojt-login-form-side">

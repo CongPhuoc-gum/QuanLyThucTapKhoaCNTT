@@ -1359,11 +1359,35 @@ button:focus-visible,
   background: transparent;
 }
 
+.ojt-login-brand-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ojt-login-brand-text {
+  min-width: 0;
+}
+
+.ojt-login-brand-khoa {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.ojt-login-brand-school {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 12.5px;
+  line-height: 1.45;
+  margin-top: 2px;
+}
+
 .ojt-login-logo-chip img {
   display: block;
-  width: 150px;
+  width: 84px;
   height: auto;
-  margin: 0 auto;
 }
 
 .ojt-login-brand-title {
