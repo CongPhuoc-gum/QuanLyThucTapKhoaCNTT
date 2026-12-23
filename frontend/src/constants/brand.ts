@@ -4,9 +4,9 @@
  */
 export const SCHOOL_NAME = 'Trường Đại học Sư phạm Kỹ thuật'
 
-export const SCHOOL_NAME_FULL = 'Trường Đại học Sư phạm Kỹ thuật – Đại học Đà Nẵng'
+export const SCHOOL_NAME_FULL = 'Đại học Đà Nẵng - Đại học Sư phạm Kỹ thuật'
 
-export const FACULTY_NAME = 'Khoa Công nghệ thông tin'
+export const FACULTY_NAME = 'Khoa Công nghệ số'
 
 export const SYSTEM_NAME = 'Hệ thống Quản lý Thực tập tốt nghiệp'
 
