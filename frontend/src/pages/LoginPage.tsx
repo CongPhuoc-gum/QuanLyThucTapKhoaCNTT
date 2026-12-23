@@ -61,7 +61,7 @@ export function LoginPage() {
       <aside className="ojt-login-brand">
         <div className="ojt-login-brand-content">
           <div className="ojt-login-logo-chip">
-            <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} style={{ backgroundColor: '#ffffff', border: '0px solid #ccc' }} />
+            <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
           </div>
 
           <h1 className="ojt-login-brand-title">
