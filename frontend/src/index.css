@@ -335,7 +335,7 @@ button:focus-visible,
   display: block;
   width: auto;
   max-width: 196px;
-  height: 36px;
+  height: 42px;
   object-fit: contain;
   /* Logo UTE vòng tròn xanh đặt trên sider xanh dương: cần nền trắng bo tròn phía sau */
   background: #fff;
@@ -1357,8 +1357,8 @@ button:focus-visible,
 
 .ojt-login-logo-chip {
   display: inline-block;
-  width: 236px;
-  padding: 10px 14px;
+  width: fit-content;
+  padding: 12px 16px;
   border-radius: 12px;
   background: #fff;
 }
