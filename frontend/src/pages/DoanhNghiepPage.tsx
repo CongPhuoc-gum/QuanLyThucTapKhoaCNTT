@@ -285,6 +285,11 @@ export function DoanhNghiepPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space wrap>
+          {hasRole(R.GiangVien, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa, R.Admin) ? (
+            <Link to={`/tien-do?maDoanhNghiep=${record.maDoanhNghiep}`}>
+              <Button size="small">SV thực tập</Button>
+            </Link>
+          ) : null}
           {laHrCuaDn && user?.maDoanhNghiep === record.maDoanhNghiep ? (
             <Button
               size="small"

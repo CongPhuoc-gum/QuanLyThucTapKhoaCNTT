@@ -42,6 +42,7 @@ const NhatKyHeThongPage = page(() => import('./pages/NhatKyHeThongPage'), 'NhatK
 const NhatKyTuanPage = page(() => import('./pages/NhatKyTuanPage'), 'NhatKyTuanPage')
 const NotFoundPage = page(() => import('./pages/ErrorPages'), 'NotFoundPage')
 const PhienOjtPage = page(() => import('./pages/PhienOjtPage'), 'PhienOjtPage')
+const TienDoPage = page(() => import('./pages/TienDoPage'), 'TienDoPage')
 const RubricPage = page(() => import('./pages/RubricPage'), 'RubricPage')
 const TaiKhoanPage = page(() => import('./pages/TaiKhoanPage'), 'TaiKhoanPage')
 const ThongBaoPage = page(() => import('./pages/ThongBaoPage'), 'ThongBaoPage')
@@ -177,6 +178,14 @@ export default function App() {
 
               {/* Quá trình thực tập */}
               <Route path="/phien-ojt" element={<PhienOjtPage />} />
+              <Route
+                path="/tien-do"
+                element={
+                  <RequireRole roles={[R.GiangVien, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa, R.Admin]}>
+                    <TienDoPage />
+                  </RequireRole>
+                }
+              />
               <Route path="/nhat-ky" element={<NhatKyTuanPage />} />
               <Route
                 path="/lich-bao-cao"

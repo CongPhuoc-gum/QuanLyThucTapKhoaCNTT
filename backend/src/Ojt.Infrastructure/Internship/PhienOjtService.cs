@@ -102,6 +102,8 @@ public class PhienOjtService : IPhienOjtService
                 GhiChu = p.GhiChu,
                 SoNhatKy = _db.NhatKyTuans.Count(n => n.MaPhien == p.Id),
                 SoBaiNop = _db.BaiNops.Count(b => b.MaPhien == p.Id),
+                SoNhatKyDaDuyet = _db.NhatKyTuans.Count(n => n.MaPhien == p.Id && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.DaDuyet),
+                SoNhatKyChoDuyet = _db.NhatKyTuans.Count(n => n.MaPhien == p.Id && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.ChoDuyet),
                 NgayTao = p.NgayTao
             })
             .ToListAsync(cancellationToken);
@@ -130,7 +132,9 @@ public class PhienOjtService : IPhienOjtService
 
         return Map(phien,
             await _db.NhatKyTuans.CountAsync(n => n.MaPhien == maPhien, cancellationToken),
-            await _db.BaiNops.CountAsync(b => b.MaPhien == maPhien, cancellationToken));
+            await _db.BaiNops.CountAsync(b => b.MaPhien == maPhien, cancellationToken),
+            await _db.NhatKyTuans.CountAsync(n => n.MaPhien == maPhien && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.DaDuyet, cancellationToken),
+            await _db.NhatKyTuans.CountAsync(n => n.MaPhien == maPhien && n.TrangThaiDuyet == TrangThaiDuyetNhatKy.ChoDuyet, cancellationToken));
     }
 
     public async Task<PhienOjtResponse> TaoAsync(TaoPhienOjtRequest request, CancellationToken cancellationToken = default)
@@ -1239,7 +1243,7 @@ public class PhienOjtService : IPhienOjtService
         return cungTen.FirstOrDefault();
     }
 
-    private static PhienOjtResponse Map(PhienOjt p, int soNhatKy, int soBaiNop) => new()
+    private static PhienOjtResponse Map(PhienOjt p, int soNhatKy, int soBaiNop, int soNhatKyDaDuyet = 0, int soNhatKyChoDuyet = 0) => new()
     {
         MaPhien = p.Id,
         MaDot = p.MaDot,
@@ -1267,6 +1271,8 @@ public class PhienOjtService : IPhienOjtService
         GhiChu = p.GhiChu,
         SoNhatKy = soNhatKy,
         SoBaiNop = soBaiNop,
+        SoNhatKyDaDuyet = soNhatKyDaDuyet,
+        SoNhatKyChoDuyet = soNhatKyChoDuyet,
         NgayTao = p.NgayTao
     };
 }

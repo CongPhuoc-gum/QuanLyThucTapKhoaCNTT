@@ -178,6 +178,12 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Quá trình thực tập',
     items: [
       { path: '/phien-ojt', label: 'Phiên thực tập', icon: <IdcardOutlined />, roles: [] },
+      {
+        path: '/tien-do',
+        label: 'Tiến độ thực tập',
+        icon: <BarChartOutlined />,
+        roles: [R.GiangVien, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa, R.Admin],
+      },
       { path: '/nhat-ky', label: 'Nhật ký tuần', icon: <BookOutlined />, roles: [] },
       {
         path: '/can-xu-ly',

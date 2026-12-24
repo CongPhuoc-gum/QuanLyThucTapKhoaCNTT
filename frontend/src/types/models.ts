@@ -682,6 +682,8 @@ export interface PhienOjt {
   ghiChu: string | null
   soNhatKy: number
   soBaiNop: number
+  soNhatKyDaDuyet: number
+  soNhatKyChoDuyet: number
   ngayTao: string
 }
 

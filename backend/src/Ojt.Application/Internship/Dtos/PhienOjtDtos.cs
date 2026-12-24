@@ -217,5 +217,11 @@ public class PhienOjtResponse
     public int SoNhatKy { get; set; }
     public int SoBaiNop { get; set; }
 
+    /// <summary>Số nhật ký đã được mentor/GV duyệt (tiến độ thực tập).</summary>
+    public int SoNhatKyDaDuyet { get; set; }
+
+    /// <summary>Số nhật ký đang chờ duyệt.</summary>
+    public int SoNhatKyChoDuyet { get; set; }
+
     public DateTime NgayTao { get; set; }
 }
