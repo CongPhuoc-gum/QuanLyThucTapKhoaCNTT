@@ -9,7 +9,7 @@ using Ojt.Domain.Constants;
 namespace Ojt.Api.Controllers;
 
 /// <summary>
-/// Bộ rubric chấm điểm theo đợt (P4.1): giáo vụ cấu hình bộ tiêu chí cho doanh nghiệp (DN)
+/// Bộ rubric chấm điểm theo đợt (P4.1): Admin/Giáo vụ/Trưởng bộ môn cấu hình bộ tiêu chí cho doanh nghiệp (DN)
 /// và giảng viên (GV); bộ đã dùng để chấm thì không sửa/xoá cấu trúc được nữa.
 /// </summary>
 [ApiController]
@@ -47,9 +47,9 @@ public class RubricController : ControllerBase
         return Ok(ApiResponse<BoRubricResponse>.Ok(data, null, TraceId));
     }
 
-    /// <summary>Giáo vụ/Admin tạo bộ rubric kèm tiêu chí (tổng trọng số = 100).</summary>
+    /// <summary>Admin/Giáo vụ/Trưởng bộ môn tạo bộ rubric kèm tiêu chí (tổng trọng số = 100).</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -65,7 +65,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Nhân bản bộ rubric sang đợt đích ở trạng thái nháp (tạm ngưng) để sửa trọng số.</summary>
     [HttpPost("nhan-ban")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -81,7 +81,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Sửa tên/mô tả; nếu gửi danh sách tiêu chí thì thay toàn bộ (chỉ khi chưa dùng để chấm).</summary>
     [HttpPut("{maBoRubric}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -96,7 +96,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Bật/tạm ngưng bộ rubric (bộ ngưng hoạt động không dùng để chấm được).</summary>
     [HttpPatch("{maBoRubric}/trang-thai")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -111,7 +111,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Xoá mềm bộ rubric (chỉ khi chưa có phiếu chấm nào dùng bộ này).</summary>
     [HttpDelete("{maBoRubric}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -125,7 +125,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Thêm một tiêu chí vào bộ rubric (tổng trọng số không được vượt 100).</summary>
     [HttpPost("{maBoRubric}/tieu-chi")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -141,7 +141,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Sửa một tiêu chí trong bộ rubric.</summary>
     [HttpPut("{maBoRubric}/tieu-chi/{maTieuChi}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -156,7 +156,7 @@ public class RubricController : ControllerBase
 
     /// <summary>Xoá mềm một tiêu chí trong bộ rubric (chỉ khi bộ chưa dùng).</summary>
     [HttpDelete("{maBoRubric}/tieu-chi/{maTieuChi}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<BoRubricResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

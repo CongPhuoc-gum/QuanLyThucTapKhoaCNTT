@@ -177,6 +177,24 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task Rubric_TrungBoMonKiemNhiem_TaoDuoc()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        // GV chính + Trưởng bộ môn kiêm nhiệm: được tạo bộ rubric (gắn mẫu chấm điểm lúc tạo đợt).
+        var service = TaoRubricService(c, new FakeCurrentUser { VaiTro = VaiTro.GiangVien, VaiTroPhu = VaiTro.TrungBoMon });
+
+        var kq = await service.TaoAsync(new TaoBoRubricRequest
+        {
+            MaDot = BoiCanh.MaDot,
+            Loai = LoaiRubric.DoanhNghiep,
+            TenBo = "Rubric của TBM",
+            TieuChis = new List<TieuChiRubricRequest> { new() { TenTieuChi = "A", TrongSo = 100 } }
+        });
+
+        Assert.Equal(100, kq.TongTrongSo);
+    }
+
+    [Fact]
     public async Task Rubric_DaCoPhieuCham_KhongChoSua_Xoa()
     {
         await using var c = await BoiCanh.TaoAsync();

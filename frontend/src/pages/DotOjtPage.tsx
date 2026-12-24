@@ -6,6 +6,7 @@ import {
   ReloadOutlined,
   SwapOutlined,
   TeamOutlined,
+  UploadOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
@@ -42,6 +43,7 @@ import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
 import { docFileDanhMucQldt, type DongQldtDoc, type KetQuaDocQldt } from '../lib/excelImportQldt'
+import { docFileMauRubric, taiFileMauRubricTrang, type KetQuaDocMauRubric } from '../lib/excelImportRubric'
 import { formatDate, toDateOnly, toIso } from '../lib/format'
 import { usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
@@ -121,6 +123,8 @@ export function DotOjtPage() {
   const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
   /** Đợt vừa tạo xong → tự mở hộp import Excel đăng ký học phần ngay. */
   const [dotDangImport, setDotDangImport] = useState<DotOjt | null>(null)
+  /** Mẫu chấm điểm (rubric) import từ Excel khi tạo đợt — áp cho đợt mới sau khi lưu. */
+  const [mauRubric, setMauRubric] = useState<KetQuaDocMauRubric | null>(null)
   const [form] = Form.useForm<DotFormValues>()
 
   const hocPhans = useHocPhanOptions()
@@ -155,6 +159,7 @@ export function DotOjtPage() {
     setBuoc(0)
     setTomTat(null)
     setTomTatHocPhan(null)
+    setMauRubric(null)
     setThanhPhan(THANH_PHAN_MAC_DINH)
     form.resetFields()
     form.setFieldsValue({
@@ -307,6 +312,24 @@ export function DotOjtPage() {
       } else {
         const dotMoi = await http.post<DotOjt>('/dot-ojt', payload)
         message.success('Đã tạo đợt thực tập')
+        // Gắn mẫu chấm điểm (rubric từ Excel) vào đợt vừa tạo để DN/GV chấm theo tiêu chí trên hệ thống.
+        if (mauRubric && !mauRubric.loi.length && mauRubric.cacBo.length) {
+          try {
+            for (const bo of mauRubric.cacBo) {
+              await http.post('/rubrics', {
+                maDot: dotMoi.maDot,
+                loai: bo.loai,
+                tenBo: bo.tenBo,
+                moTa: `Import từ file mẫu chấm điểm ${mauRubric.tenFile} (tổng ${bo.tongDiem} điểm)`,
+                tieuChis: bo.tieuChis,
+              })
+            }
+            message.success(`Đã áp ${mauRubric.cacBo.length} bộ rubric từ mẫu chấm điểm.`)
+          } catch {
+            message.warning('Đã tạo đợt nhưng chưa áp được mẫu chấm điểm — vào mục Bộ rubric để tạo lại.')
+          }
+          setMauRubric(null)
+        }
         // Tạo xong đợt là import Excel đăng ký học phần luôn cho đợt mới.
         setDotDangImport(dotMoi)
       }
@@ -318,6 +341,27 @@ export function DotOjtPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  /** Đọc file Excel mẫu chấm điểm (rubric) để xem trước rồi áp cho đợt mới sau khi lưu. */
+  const chonFileMau: UploadProps['beforeUpload'] = async (file) => {
+    if (!/\.(xlsx|xlsm)$/i.test(file.name)) {
+      message.error('Chỉ hỗ trợ file Excel .xlsx (Excel 2007 trở lên).')
+      return Upload.LIST_IGNORE
+    }
+    try {
+      const ketQua = await docFileMauRubric(file)
+      setMauRubric(ketQua)
+      if (ketQua.loi.length) {
+        message.error('File mẫu chấm điểm có lỗi — xem chi tiết bên dưới.')
+      } else {
+        message.success(`Đọc mẫu chấm điểm: ${ketQua.cacBo.length} bộ rubric.`)
+      }
+    } catch {
+      setMauRubric(null)
+      message.error('Không đọc được file Excel mẫu chấm điểm.')
+    }
+    return Upload.LIST_IGNORE
   }
 
   /** Đọc file Excel danh mục QLDT để xem trước trước khi import. */
@@ -1036,6 +1080,43 @@ export function DotOjtPage() {
                 { key: 'trongSo', label: 'Tổng trọng số thành phần', children: `${tongTrongSo}%` },
               ]}
             />
+          ) : null}
+
+          {!editing ? (
+            <Card size="small" title="Mẫu chấm điểm (Rubric)" style={{ marginBottom: 12, boxShadow: 'none' }}>
+              <Space wrap>
+                <Upload accept=".xlsx,.xlsm" showUploadList={false} beforeUpload={chonFileMau}>
+                  <Button icon={<UploadOutlined />}>Import mẫu chấm điểm</Button>
+                </Upload>
+                <Button onClick={() => void taiFileMauRubricTrang()}>Tải file mẫu trống</Button>
+                {mauRubric ? (
+                  <>
+                    <Tag color="blue">{mauRubric.tenFile}</Tag>
+                    {mauRubric.cacBo.map((bo) => (
+                      <Tag key={`${bo.loai}|${bo.tenBo}`} color="green">
+                        {bo.tenBo}: {bo.tieuChis.length} tiêu chí · {bo.tongDiem} điểm
+                      </Tag>
+                    ))}
+                    <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setMauRubric(null)} />
+                  </>
+                ) : null}
+              </Space>
+              {mauRubric?.loi.length ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  style={{ marginTop: 8 }}
+                  message="File mẫu chấm điểm có lỗi — chưa áp được"
+                  description={
+                    <ul style={{ margin: 0, paddingLeft: 18 }}>
+                      {mauRubric.loi.map((l, i) => (
+                        <li key={i}>{l}</li>
+                      ))}
+                    </ul>
+                  }
+                />
+              ) : null}
+            </Card>
           ) : null}
 
           <Card

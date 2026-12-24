@@ -453,8 +453,9 @@ public class RubricService : IRubricService
 
     private void YeuCauQuanLyDaoTao()
     {
-        if (!VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro))
-            throw AppException.Forbidden("Chỉ Admin hoặc Giáo vụ được quản lý bộ rubric.");
+        // Gồm cả Trưởng bộ môn (kể cả kiêm nhiệm qua CacVaiTro) — TBM tạo đợt và gắn mẫu chấm điểm luôn trong wizard.
+        if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.Admin or VaiTro.GiaoVu or VaiTro.TrungBoMon))
+            throw AppException.Forbidden("Chỉ Admin, Giáo vụ hoặc Trưởng bộ môn được quản lý bộ rubric.");
     }
 
     private static void KiemTraTongTrongSo(int tong)
