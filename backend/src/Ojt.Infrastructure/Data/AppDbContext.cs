@@ -388,8 +388,6 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.NgayKetThuc).HasColumnName("ngay_ket_thuc");
             e.Property(x => x.HanUngTuyen).HasColumnName("han_ung_tuyen");
             e.Property(x => x.NgayChotDanhSach).HasColumnName("ngay_chot_danh_sach");
-            e.Property(x => x.NgayBatDauThucTap).HasColumnName("ngay_bat_dau_thuc_tap");
-            e.Property(x => x.NgayKetThucThucTap).HasColumnName("ngay_ket_thuc_thuc_tap");
             e.Property(x => x.NgayCongBoDiem).HasColumnName("ngay_cong_bo_diem");
             e.Property(x => x.HanNopDiem).HasColumnName("han_nop_diem");
             e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();

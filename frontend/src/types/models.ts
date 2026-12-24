@@ -111,8 +111,6 @@ export interface DotOjt {
   ngayKetThuc: string
   hanUngTuyen: string | null
   ngayChotDanhSach: string | null
-  ngayBatDauThucTap: string | null
-  ngayKetThucThucTap: string | null
   ngayCongBoDiem: string | null
   hanNopDiem: string | null
   trangThai: string

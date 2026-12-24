@@ -51,8 +51,6 @@ public class InternshipServiceTests
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2026, 9, 1),
             NgayKetThuc = new DateOnly(2026, 12, 31),
-            NgayBatDauThucTap = new DateOnly(2026, 9, 5),
-            NgayKetThucThucTap = new DateOnly(2026, 12, 20),
             TrangThai = TrangThaiDotOjt.DangDienRa
         };
         db.DotOjts.Add(dot);
@@ -283,19 +281,17 @@ public class InternshipServiceTests
         Assert.Equal(TrangThaiPhienOjt.DangThucTap, kq.TrangThai);
         Assert.Equal(c.MaGiangVien, kq.MaGiangVien);
         Assert.Equal(c.MaNhanVien, kq.MaNhanVien);
-        Assert.Equal(new DateOnly(2026, 9, 5), kq.NgayBatDau);
+        // Đợt không còn thời gian thực tập chung — phiên lấy khung đợt khi request không truyền ngày.
+        Assert.Equal(new DateOnly(2026, 9, 1), kq.NgayBatDau);
         Assert.Equal("SV0001", kq.MaSoSinhVien);
     }
 
     [Fact]
-    public async Task P31_TaoPhien_DotKhongCoNgayThucTap_LayTuNgayKhungDot()
+    public async Task P31_TaoPhien_LayTuNgayKhungDot()
     {
         var c = await ChuanBiAsync();
 
-        // Đợt chỉ có ngày khung (NgayBatDau/NgayKetThuc), Ngay*ThucTap = null như UI Đợt 0 tạo mới.
-        c.Dot.NgayBatDauThucTap = null;
-        c.Dot.NgayKetThucThucTap = null;
-        await c.Db.SaveChangesAsync();
+        // Đợt chỉ có khung học phần (NgayBatDau/NgayKetThuc) — không có thời gian thực tập chung.
 
         var kq = await TaoPhienAsync(c);
 
@@ -542,8 +538,9 @@ public class InternshipServiceTests
         var phienMoi = await c.Db.PhienOjts.SingleAsync(p => p.MaSinhVien == sinhVienMoi.Id);
         Assert.Equal(doanhNghiepMoi.Id, phienMoi.MaDoanhNghiep);
         Assert.Equal(c.MaGiangVien, phienMoi.MaGiangVien);
-        Assert.Equal(new DateOnly(2026, 9, 5), phienMoi.NgayBatDau);
-        Assert.Equal(new DateOnly(2026, 12, 20), phienMoi.NgayKetThuc);
+        // Import không có cột Thời gian thực tập → phiên mới lấy khung đợt.
+        Assert.Equal(new DateOnly(2026, 9, 1), phienMoi.NgayBatDau);
+        Assert.Equal(new DateOnly(2026, 12, 31), phienMoi.NgayKetThuc);
 
         var phienCu = await c.Db.PhienOjts.SingleAsync(p => p.MaSinhVien == c.MaSinhVien);
         Assert.Equal(new DateOnly(2026, 10, 13), phienCu.NgayBatDau);

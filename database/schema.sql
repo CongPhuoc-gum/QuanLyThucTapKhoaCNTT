@@ -208,8 +208,6 @@ CREATE TABLE dot_ojt (
     han_ung_tuyen DATE,
     ngay_chot_danh_sach DATE,
     han_nop_diem TIMESTAMPTZ,
-    ngay_bat_dau_thuc_tap DATE,
-    ngay_ket_thuc_thuc_tap DATE,
     ngay_cong_bo_diem DATE,
     trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChuanBi' CHECK (trang_thai IN ('ChuanBi','DangDienRa','DaKetThuc','DaKhoa')),
     trong_so_diem_doanh_nghiep SMALLINT NOT NULL DEFAULT 30,

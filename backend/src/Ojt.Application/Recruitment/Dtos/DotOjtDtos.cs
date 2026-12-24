@@ -46,15 +46,13 @@ public class TaoDotOjtRequest
 
     public DateOnly NgayBatDau { get; set; }
 
-    /// <summary>Để trống khi tạo đợt thì mặc định = NgayBatDau + 5 tháng.</summary>
+    /// <summary>Ngày kết thúc học phần/đợt. Để trống khi tạo đợt thì mặc định = NgayBatDau + 5 tháng.</summary>
     public DateOnly? NgayKetThuc { get; set; }
     public DateOnly? HanUngTuyen { get; set; }
     public DateOnly? NgayChotDanhSach { get; set; }
-    public DateOnly? NgayBatDauThucTap { get; set; }
-    public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
 
-    /// <summary>Hạn nộp điểm của đợt (Đợt 3A); null = chưa đặt hạn.</summary>
+    /// <summary>Hạn nộp điểm cuối cùng của đợt; null thì service tự tính = NgayKetThuc + 1 tháng (cuối ngày giờ VN).</summary>
     public DateTime? HanNopDiem { get; set; }
 
     /// <summary>Tỉ lệ điểm doanh nghiệp (mặc định 30).</summary>
@@ -110,8 +108,6 @@ public class DotOjtResponse
     public DateOnly NgayKetThuc { get; set; }
     public DateOnly? HanUngTuyen { get; set; }
     public DateOnly? NgayChotDanhSach { get; set; }
-    public DateOnly? NgayBatDauThucTap { get; set; }
-    public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
     public DateTime? HanNopDiem { get; set; }
     public string TrangThai { get; set; } = string.Empty;

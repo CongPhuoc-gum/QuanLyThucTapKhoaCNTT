@@ -115,8 +115,6 @@ export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) 
           tenDot: dot.tenDot,
           hocKy: dot.hocKy,
           namHoc: dot.namHoc,
-          ngayBatDauThucTap: dot.ngayBatDauThucTap,
-          ngayKetThucThucTap: dot.ngayKetThucThucTap,
         },
         tatCa.map((dangKy) => ({
           hoTen: dangKy.hoTen,

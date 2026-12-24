@@ -71,8 +71,6 @@ public class DotOjtService : IDotOjtService
                 NgayKetThuc = d.NgayKetThuc,
                 HanUngTuyen = d.HanUngTuyen,
                 NgayChotDanhSach = d.NgayChotDanhSach,
-                NgayBatDauThucTap = d.NgayBatDauThucTap,
-                NgayKetThucThucTap = d.NgayKetThucThucTap,
                 NgayCongBoDiem = d.NgayCongBoDiem,
                 HanNopDiem = d.HanNopDiem,
                 TrangThai = d.TrangThai,
@@ -155,19 +153,20 @@ public class DotOjtService : IDotOjtService
             ? SinhTenDotTuHocPhan(hocPhanLienKet, hocKy, namHoc)
             : request.TenDot.Trim();
 
+        var ngayKetThuc = request.NgayKetThuc ?? request.NgayBatDau.AddMonths(5);
+
         var dot = new DotOjt
         {
             TenDot = tenDot,
             HocKy = hocKy,
             NamHoc = namHoc,
             NgayBatDau = request.NgayBatDau,
-            NgayKetThuc = request.NgayKetThuc ?? request.NgayBatDau.AddMonths(5),
+            NgayKetThuc = ngayKetThuc,
             HanUngTuyen = hanUngTuyen,
             NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen,
-            NgayBatDauThucTap = request.NgayBatDauThucTap,
-            NgayKetThucThucTap = request.NgayKetThucThucTap,
             NgayCongBoDiem = request.NgayCongBoDiem,
-            HanNopDiem = request.HanNopDiem,
+            // Hạn nộp điểm cuối cùng: trống thì tự tính = ngày kết thúc + 1 tháng (= bắt đầu + 6 tháng).
+            HanNopDiem = request.HanNopDiem ?? HanNopDiemMacDinh(ngayKetThuc),
             TrangThai = TrangThaiDotOjt.ChuanBi,
             TrongSoDiemDoanhNghiep = request.TrongSoDiemDoanhNghiep,
             TrongSoGiangVien = request.TrongSoGiangVien,
@@ -247,10 +246,9 @@ public class DotOjtService : IDotOjtService
         dot.NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThuc;
         dot.HanUngTuyen = hanUngTuyen;
         dot.NgayChotDanhSach = request.NgayChotDanhSach ?? hanUngTuyen;
-        dot.NgayBatDauThucTap = request.NgayBatDauThucTap;
-        dot.NgayKetThucThucTap = request.NgayKetThucThucTap;
         dot.NgayCongBoDiem = request.NgayCongBoDiem;
-        dot.HanNopDiem = request.HanNopDiem;
+        // Hạn nộp điểm trống thì tự tính lại theo ngày kết thúc mới (= kết thúc + 1 tháng).
+        dot.HanNopDiem = request.HanNopDiem ?? HanNopDiemMacDinh(dot.NgayKetThuc);
         dot.TrongSoDiemDoanhNghiep = request.TrongSoDiemDoanhNghiep;
         dot.TrongSoGiangVien = request.TrongSoGiangVien;
         dot.GhiChu = request.GhiChu;
@@ -344,8 +342,6 @@ public class DotOjtService : IDotOjtService
         NgayKetThuc = d.NgayKetThuc,
         HanUngTuyen = d.HanUngTuyen,
         NgayChotDanhSach = d.NgayChotDanhSach,
-        NgayBatDauThucTap = d.NgayBatDauThucTap,
-        NgayKetThucThucTap = d.NgayKetThucThucTap,
         NgayCongBoDiem = d.NgayCongBoDiem,
         HanNopDiem = d.HanNopDiem,
         TrangThai = d.TrangThai,
@@ -412,6 +408,32 @@ public class DotOjtService : IDotOjtService
             throw Loi422ThanhPhan($"Tổng trọng số các thành phần điểm phải bằng 100 (hiện tại {tong}).");
 
         return ketQua;
+    }
+
+    private static readonly TimeZoneInfo MuiGioVietNam = TimMuiGioVietNam();
+
+    private static TimeZoneInfo TimMuiGioVietNam()
+    {
+        foreach (var id in new[] { "Asia/Ho_Chi_Minh", "SE Asia Standard Time" })
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(id);
+            }
+            catch (TimeZoneNotFoundException)
+            {
+                // Thử id tiếp theo (Windows vs IANA).
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+    /// <summary>Hạn nộp điểm mặc định: ngày kết thúc + 1 tháng, cuối ngày 23:59:59 giờ Việt Nam (đổi sang UTC để lưu timestamptz).</summary>
+    private static DateTime HanNopDiemMacDinh(DateOnly ngayKetThuc)
+    {
+        var mocVn = ngayKetThuc.AddMonths(1).ToDateTime(new TimeOnly(23, 59, 59));
+        return TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(mocVn, DateTimeKind.Unspecified), MuiGioVietNam);
     }
 
     private static string SinhTenDotTuHocPhan(HocPhan? hocPhan, string hocKy, string namHoc)

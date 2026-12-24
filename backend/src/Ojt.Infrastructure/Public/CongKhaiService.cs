@@ -67,8 +67,6 @@ public class CongKhaiService : ICongKhaiService
                 NgayBatDau = d.NgayBatDau,
                 NgayKetThuc = d.NgayKetThuc,
                 HanUngTuyen = d.HanUngTuyen,
-                NgayBatDauThucTap = d.NgayBatDauThucTap,
-                NgayKetThucThucTap = d.NgayKetThucThucTap,
                 TrangThai = d.TrangThai,
                 SoBaiTuyenDung = _db.BaiTuyenDungs.Count(b =>
                     b.MaDot == d.Id

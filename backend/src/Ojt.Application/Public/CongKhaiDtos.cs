@@ -19,8 +19,6 @@ public class DotOjtCongKhaiResponse
     public DateOnly NgayBatDau { get; set; }
     public DateOnly NgayKetThuc { get; set; }
     public DateOnly? HanUngTuyen { get; set; }
-    public DateOnly? NgayBatDauThucTap { get; set; }
-    public DateOnly? NgayKetThucThucTap { get; set; }
     public string TrangThai { get; set; } = string.Empty;
     public int SoBaiTuyenDung { get; set; }
 }

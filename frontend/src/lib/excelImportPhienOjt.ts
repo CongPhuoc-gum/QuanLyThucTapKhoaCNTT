@@ -425,8 +425,6 @@ export interface DotXuatPhanCong {
   tenDot: string
   hocKy: string
   namHoc: string
-  ngayBatDauThucTap?: string | null
-  ngayKetThucThucTap?: string | null
 }
 
 /**
@@ -467,10 +465,8 @@ export async function xuatFilePhanCongThucTap(dot: DotXuatPhanCong, danhSach: Do
   sheet.getColumn('thoiGianThucTap').numFmt = '@'
   sheet.getColumn('soDienThoaiNhanVien').numFmt = '@'
 
-  const thoiGian =
-    dot.ngayBatDauThucTap && dot.ngayKetThucThucTap
-      ? `${dayjs(dot.ngayBatDauThucTap).format('DD/MM/YYYY')}-${dayjs(dot.ngayKetThucThucTap).format('DD/MM/YYYY')}`
-      : ''
+  // Thời gian thực tập để trống: mỗi sinh viên thực tập một khoảng khác nhau, không điền sẵn theo đợt.
+  const thoiGian = ''
 
   danhSach.forEach((sinhVien, index) => {
     const row = sheet.addRow({

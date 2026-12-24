@@ -49,8 +49,6 @@ public class PhanCongDonSv2BTests
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2026, 9, 1),
             NgayKetThuc = new DateOnly(2026, 12, 31),
-            NgayBatDauThucTap = new DateOnly(2026, 9, 5),
-            NgayKetThucThucTap = new DateOnly(2026, 12, 20),
             TrangThai = TrangThaiDotOjt.DangDienRa
         };
         db.DotOjts.Add(dot);

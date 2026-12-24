@@ -182,9 +182,9 @@ public class PhienOjtService : IPhienOjtService
             MaGiangVien = maGiangVien,
             MaHoSoUngTuyen = string.IsNullOrWhiteSpace(request.MaHoSoUngTuyen) ? null : request.MaHoSoUngTuyen,
             ViTriThucTap = request.ViTriThucTap?.Trim(),
-            // Fallback: ngày thực tập của đợt → khung đợt (NgayBatDau/NgayKetThuc) khi UI ẩn ô nhập.
-            NgayBatDau = request.NgayBatDau ?? dot.NgayBatDauThucTap ?? dot.NgayBatDau,
-            NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThucThucTap ?? dot.NgayKetThuc,
+            // Fallback: khung đợt (NgayBatDau/NgayKetThuc) khi UI ẩn ô nhập — đợt không có thời gian thực tập chung.
+            NgayBatDau = request.NgayBatDau ?? dot.NgayBatDau,
+            NgayKetThuc = request.NgayKetThuc ?? dot.NgayKetThuc,
             TrangThai = TrangThaiPhienOjt.DangThucTap,
             GhiChu = request.GhiChu
         };
@@ -1124,13 +1124,13 @@ public class PhienOjtService : IPhienOjtService
 
     /// <summary>
     /// Đọc khoảng thời gian thực tập dạng 13/10/2025-12/01/2026 (chấp nhận dấu / hoặc -,
-    /// các dấu nối – — → và chữ "đến"). Bỏ trống thì lấy theo thời gian thực tập của đợt,
-    /// thiếu nữa thì lấy khung đợt (NgayBatDau/NgayKetThuc) để phiên không sinh ra ngày null.
+    /// các dấu nối – — → và chữ "đến"). Bỏ trống thì lấy khung đợt (NgayBatDau/NgayKetThuc)
+    /// để phiên không sinh ra ngày null — đợt không có thời gian thực tập chung cho mọi SV.
     /// </summary>
     private static (DateOnly? BatDau, DateOnly? KetThuc) DocThoiGianThucTap(string? value, DotOjt dot)
     {
         if (string.IsNullOrWhiteSpace(value))
-            return (dot.NgayBatDauThucTap ?? dot.NgayBatDau, dot.NgayKetThucThucTap ?? dot.NgayKetThuc);
+            return (dot.NgayBatDau, dot.NgayKetThuc);
 
         var text = value.Trim();
         var match = Regex.Match(

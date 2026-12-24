@@ -18,8 +18,6 @@ export interface DotOjtCongKhai {
   ngayBatDau: string
   ngayKetThuc: string
   hanUngTuyen: string | null
-  ngayBatDauThucTap: string | null
-  ngayKetThucThucTap: string | null
   trangThai: string
   soBaiTuyenDung: number
 }

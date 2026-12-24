@@ -68,8 +68,8 @@ public class DonSvService : IDonSvService
     }
 
     private static (DateOnly? BatDau, DateOnly? KetThuc) NgayPhienFallback(PhienOjt? phienChinhCu, DotOjt dot)
-        => (phienChinhCu?.NgayBatDau ?? dot.NgayBatDauThucTap ?? dot.NgayBatDau,
-            phienChinhCu?.NgayKetThuc ?? dot.NgayKetThucThucTap ?? dot.NgayKetThuc);
+        => (phienChinhCu?.NgayBatDau ?? dot.NgayBatDau,
+            phienChinhCu?.NgayKetThuc ?? dot.NgayKetThuc);
 
     private async Task<IDbContextTransaction?> MoTransactionAsync(CancellationToken cancellationToken)
         => _db.Database.IsRelational()

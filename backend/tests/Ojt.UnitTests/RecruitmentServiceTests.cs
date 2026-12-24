@@ -274,6 +274,9 @@ public class RecruitmentServiceTests
 
         Assert.Equal(new DateOnly(2027, 2, 5), kq.HanUngTuyen);
         Assert.Equal(new DateOnly(2027, 2, 5), kq.NgayChotDanhSach);
+
+        // Hạn nộp điểm cuối cùng tự tính: ngày kết thúc (30/05/2027) + 1 tháng, cuối ngày giờ VN → 16:59:59 UTC.
+        Assert.Equal(new DateTime(2027, 6, 30, 16, 59, 59, DateTimeKind.Utc), kq.HanNopDiem);
     }
 
     [Fact]
@@ -302,6 +305,9 @@ public class RecruitmentServiceTests
 
         Assert.Equal("Học kỳ doanh nghiệp CNTT HK2 2026-2027", kq.TenDot);
         Assert.Equal(new DateOnly(2027, 6, 5), kq.NgayKetThuc);
+
+        // Bắt đầu 05/01/2027 + 5 tháng học = kết thúc 05/06/2027; +1 tháng nữa = hạn nộp điểm 05/07/2027 cuối ngày VN.
+        Assert.Equal(new DateTime(2027, 7, 5, 16, 59, 59, DateTimeKind.Utc), kq.HanNopDiem);
 
         // Không kèm danh sách thành phần → tự sinh mặc định DN 30 + GVHD 70.
         var thanhPhan = await TaoDotService(c, TruongBoMon()).DanhSachThanhPhanDiemAsync(kq.MaDot);

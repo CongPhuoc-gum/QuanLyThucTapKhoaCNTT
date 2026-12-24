@@ -74,7 +74,6 @@ interface DotFormValues {
   thoiGian: [dayjs.Dayjs, dayjs.Dayjs]
   hanUngTuyen?: dayjs.Dayjs | null
   ngayChotDanhSach?: dayjs.Dayjs | null
-  thoiGianThucTap?: [dayjs.Dayjs, dayjs.Dayjs] | null
   ngayCongBoDiem?: dayjs.Dayjs | null
   hanNopDiem?: dayjs.Dayjs | null
   ghiChu?: string
@@ -123,6 +122,7 @@ export function DotOjtPage() {
 
   const hocPhans = useHocPhanOptions()
   const maHocPhanWatch = Form.useWatch('maHocPhanLienKet', form)
+  const thoiGianWatch = Form.useWatch('thoiGian', form)
   const tenDotWatch = Form.useWatch('tenDot', form)
   const hocPhanDaChon = (hocPhans.data ?? []).find((hp) => hp.maHocPhan === maHocPhanWatch) ?? null
   const tenDotTuSinh = hocPhanDaChon
@@ -157,6 +157,8 @@ export function DotOjtPage() {
       thoiGian: [dayjs(), dayjs().add(5, 'month')],
       hanUngTuyen: dayjs().add(1, 'month'),
       ngayChotDanhSach: dayjs().add(1, 'month'),
+      // Hạn nộp điểm tự tính: kết thúc (+5 tháng) + 1 tháng = bắt đầu + 6 tháng, cuối ngày.
+      hanNopDiem: dayjs().add(6, 'month').endOf('day'),
       kemBieuMauChuan: true,
     })
     setOpenForm(true)
@@ -174,10 +176,6 @@ export function DotOjtPage() {
       thoiGian: [dayjs(record.ngayBatDau), dayjs(record.ngayKetThuc)],
       hanUngTuyen: record.hanUngTuyen ? dayjs(record.hanUngTuyen) : null,
       ngayChotDanhSach: record.ngayChotDanhSach ? dayjs(record.ngayChotDanhSach) : null,
-      thoiGianThucTap:
-        record.ngayBatDauThucTap && record.ngayKetThucThucTap
-          ? [dayjs(record.ngayBatDauThucTap), dayjs(record.ngayKetThucThucTap)]
-          : undefined,
       ngayCongBoDiem: record.ngayCongBoDiem ? dayjs(record.ngayCongBoDiem) : null,
       hanNopDiem: record.hanNopDiem ? dayjs(record.hanNopDiem) : null,
       ghiChu: record.ghiChu ?? undefined,
@@ -217,6 +215,7 @@ export function DotOjtPage() {
           thoiGian: [batDau, batDau.add(5, 'month')],
           hanUngTuyen: batDau.add(1, 'month'),
           ngayChotDanhSach: batDau.add(1, 'month'),
+          hanNopDiem: batDau.add(6, 'month').endOf('day'),
         })
         return
       }
@@ -235,6 +234,9 @@ export function DotOjtPage() {
     if (!ngayChot || ngayChot.isBefore(batDau, 'day')) {
       form.setFieldValue('ngayChotDanhSach', hanMacDinh)
     }
+
+    // Hạn nộp điểm luôn tự tính theo ngày kết thúc mới: kết thúc + 1 tháng (= bắt đầu + 6 tháng).
+    form.setFieldValue('hanNopDiem', ketThuc.add(1, 'month').endOf('day'))
   }
 
   const submit = async (values: DotFormValues) => {
@@ -262,10 +264,9 @@ export function DotOjtPage() {
       ngayKetThuc: toDateOnly(values.thoiGian[1]),
       hanUngTuyen: toDateOnly(values.hanUngTuyen ?? null),
       ngayChotDanhSach: toDateOnly(values.ngayChotDanhSach ?? null),
-      ngayBatDauThucTap: toDateOnly(values.thoiGianThucTap?.[0] ?? null),
-      ngayKetThucThucTap: toDateOnly(values.thoiGianThucTap?.[1] ?? null),
       ngayCongBoDiem: toDateOnly(values.ngayCongBoDiem ?? null),
-      hanNopDiem: values.hanNopDiem ? toIso(values.hanNopDiem) : null,
+      // Hạn nộp điểm cuối cùng: ngày kết thúc đợt + 1 tháng (cuối ngày) — không nhập tay.
+      hanNopDiem: toIso(values.thoiGian[1].add(1, 'month').endOf('day')),
       // Trọng số snapshot DN/GV suy từ khối thành phần động như cũ (DN = tổng các thành phần DoanhNghiep).
       trongSoDiemDoanhNghiep: danhSachThanhPhan
         .filter((t) => t.loaiNguoiCham === 'DoanhNghiep')
@@ -522,6 +523,12 @@ export function DotOjtPage() {
           <div className="ojt-muted">
             Hạn ứng tuyển: {record.hanUngTuyen ? dayjs(record.hanUngTuyen).format('DD/MM/YYYY') : '—'}
           </div>
+          <div className="ojt-muted">
+            Hạn nộp điểm:{' '}
+            {record.hanNopDiem
+              ? dayjs(record.hanNopDiem).format('DD/MM/YYYY')
+              : dayjs(record.ngayKetThuc).add(1, 'month').format('DD/MM/YYYY')}
+          </div>
         </div>
       ),
     },
@@ -604,7 +611,7 @@ export function DotOjtPage() {
   const quaBuocTiep = async () => {
     const cacTruongTheoBuoc: Record<number, (keyof DotFormValues)[]> = {
       0: ['tenDot', 'hocKy', 'namHoc', 'maHocPhanLienKet'],
-      1: ['thoiGian', 'hanUngTuyen', 'ngayChotDanhSach', 'hanNopDiem', 'thoiGianThucTap'],
+      1: ['thoiGian', 'hanUngTuyen', 'ngayChotDanhSach'],
     }
     try {
       await form.validateFields(cacTruongTheoBuoc[buoc] ?? [])
@@ -850,15 +857,11 @@ export function DotOjtPage() {
           <>
           <Row gutter={12}>
             <Col xs={24} md={12}>
-              <Form.Item name="thoiGian" label="Thời gian đợt" rules={[{ required: true, message: 'Chọn thời gian đợt.' }]}>
-                <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={12}>
               <Form.Item
-                name="thoiGianThucTap"
-                label="Thời gian thực tập tại doanh nghiệp"
-                extra="Tùy chọn — khoảng SV thực tế ở doanh nghiệp (khác khung đợt ở trên)."
+                name="thoiGian"
+                label="Thời gian đợt (học phần)"
+                extra="Ngày bắt đầu môn học → ngày kết thúc học phần (mặc định +5 tháng). Thời gian thực tập của từng sinh viên nằm ở phiên thực tập riêng, không đặt chung theo đợt."
+                rules={[{ required: true, message: 'Chọn thời gian đợt.' }]}
               >
                 <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
               </Form.Item>
@@ -913,11 +916,28 @@ export function DotOjtPage() {
             </Col>
             <Col xs={24} md={8}>
               <Form.Item
-                name="hanNopDiem"
-                label="Hạn nộp điểm"
-                extra="Quá hạn này sẽ chặn nhập/chấm điểm (không chặn khóa công bố)."
+                label="Hạn nộp điểm (tự tính)"
+                extra="Ngày kết thúc đợt + 1 tháng (= ngày bắt đầu môn học + 6 tháng), cuối ngày. Quá hạn này sẽ chặn nhập/chấm điểm (không chặn khóa công bố)."
               >
-                <DatePicker showTime style={{ width: '100%' }} format="DD/MM/YYYY HH:mm" />
+                <div
+                  style={{
+                    border: `1px solid ${token.colorBorder}`,
+                    borderRadius: token.borderRadius,
+                    padding: '4px 11px',
+                    background: token.colorFillTertiary,
+                    minHeight: 32,
+                    display: 'flex',
+                    alignItems: 'center',
+                  }}
+                >
+                  {thoiGianWatch?.[1]
+                    ? `${thoiGianWatch[1].add(1, 'month').format('DD/MM/YYYY')} (cuối ngày)`
+                    : '—'}
+                </div>
+              </Form.Item>
+              {/* Giá trị tự tính, đồng bộ qua khiDoiGiaTri/openCreate/openEdit; submit tính trực tiếp từ thoiGian. */}
+              <Form.Item name="hanNopDiem" hidden>
+                <DatePicker showTime format="DD/MM/YYYY HH:mm" />
               </Form.Item>
             </Col>
             {/* Đợt 0: ẩn ô nhập ngày công bố điểm (giữ field/API + giá trị cũ khi sửa đợt). */}
@@ -989,16 +1009,13 @@ export function DotOjtPage() {
                   children: tomTat.ngayChotDanhSach ? dayjs(tomTat.ngayChotDanhSach).format('DD/MM/YYYY') : '—',
                 },
                 {
-                  key: 'ttDn',
-                  label: 'Thực tập tại DN',
-                  children: tomTat.thoiGianThucTap?.[0]
-                    ? `${dayjs(tomTat.thoiGianThucTap[0]).format('DD/MM/YYYY')} → ${dayjs(tomTat.thoiGianThucTap[1]).format('DD/MM/YYYY')}`
-                    : '—',
-                },
-                {
                   key: 'hanNopDiem',
-                  label: 'Hạn nộp điểm',
-                  children: tomTat.hanNopDiem ? dayjs(tomTat.hanNopDiem).format('DD/MM/YYYY HH:mm') : 'Chưa đặt',
+                  label: 'Hạn nộp điểm (tự tính)',
+                  children: tomTat.thoiGian?.[1]
+                    ? `${dayjs(tomTat.thoiGian[1]).add(1, 'month').format('DD/MM/YYYY')} (cuối ngày)`
+                    : tomTat.hanNopDiem
+                      ? dayjs(tomTat.hanNopDiem).format('DD/MM/YYYY')
+                      : '—',
                 },
                 { key: 'trongSo', label: 'Tổng trọng số thành phần', children: `${tongTrongSo}%` },
               ]}

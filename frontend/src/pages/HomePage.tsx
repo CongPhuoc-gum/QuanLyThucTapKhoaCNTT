@@ -215,9 +215,9 @@ export function HomePage() {
                 </div>
                 <div className="ojt-hero-panel-divider" />
                 <div className="ojt-hero-panel-row">
-                  <span>Thời gian thực tập</span>
+                  <span>Thời gian đợt</span>
                   <strong>
-                    {formatDate(dot.ngayBatDauThucTap)} – {formatDate(dot.ngayKetThucThucTap)}
+                    {formatDate(dot.ngayBatDau)} – {formatDate(dot.ngayKetThuc)}
                   </strong>
                 </div>
                 <div className="ojt-hero-panel-row">

@@ -11,11 +11,14 @@ public class DotOjt : BaseEntity, IDeleteAuditable
     public DateOnly NgayKetThuc { get; set; }
     public DateOnly? HanUngTuyen { get; set; }
     public DateOnly? NgayChotDanhSach { get; set; }
-    public DateOnly? NgayBatDauThucTap { get; set; }
-    public DateOnly? NgayKetThucThucTap { get; set; }
     public DateOnly? NgayCongBoDiem { get; set; }
 
-    /// <summary>Hạn nộp điểm của đợt (Đợt 3A): quá hạn này thì chặn nhập/chấm điểm (không chặn khóa công bố).</summary>
+    /// <summary>
+    /// Hạn nộp điểm cuối cùng của đợt: tự tính = NgayKetThuc + 1 tháng (NgayKetThuc mặc định =
+    /// NgayBatDau + 5 tháng học phần, nên hạn = ngày bắt đầu môn học + 6 tháng). Quá hạn này thì
+    /// chặn nhập/chấm điểm (không chặn khóa công bố). KHÔNG có thời gian thực tập cấp đợt —
+    /// mỗi sinh viên thực tập lệch nhau, thời gian nằm ở từng phiên OJT.
+    /// </summary>
     public DateTime? HanNopDiem { get; set; }
 
     public string TrangThai { get; set; } = Constants.TrangThaiDotOjt.ChuanBi;

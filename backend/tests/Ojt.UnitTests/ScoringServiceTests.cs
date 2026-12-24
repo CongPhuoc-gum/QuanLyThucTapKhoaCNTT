@@ -1023,8 +1023,6 @@ public class ScoringServiceTests
                 NamHoc = "2026-2027",
                 NgayBatDau = new DateOnly(2026, 1, 1),
                 NgayKetThuc = new DateOnly(2026, 5, 31),
-                NgayBatDauThucTap = new DateOnly(2026, 2, 1),
-                NgayKetThucThucTap = new DateOnly(2026, 5, 15),
                 TrongSoDiemDoanhNghiep = 30,
                 TrongSoGiangVien = 70,
                 TrangThai = TrangThaiDotOjt.DangDienRa
