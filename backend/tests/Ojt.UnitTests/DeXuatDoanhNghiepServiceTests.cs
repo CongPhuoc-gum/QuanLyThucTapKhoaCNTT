@@ -269,6 +269,42 @@ public class DeXuatDoanhNghiepServiceTests
     }
 
     [Fact]
+    public async Task Tao_KhongThongTinHrMentor_VanTaoDuoc()
+    {
+        var c = await ChuanBiAsync();
+        var req = DeXuatRequest();
+        req.HoTenHr = null;
+        req.EmailHr = null;
+        req.DienThoaiHr = null;
+        req.HoTenMentor = null;
+        req.EmailMentor = null;
+        req.DienThoaiMentor = null;
+
+        var kq = await TaoService(c, NguoiDeXuat(c)).TaoAsync(req);
+
+        Assert.Equal(TrangThaiDeXuatDoanhNghiep.ChoDuyet, kq.TrangThai);
+        Assert.Equal(string.Empty, kq.HoTenHr);
+        Assert.Equal(string.Empty, kq.EmailHr);
+    }
+
+    [Fact]
+    public async Task CapTaiKhoan_KhongThongTinHrMentor_KhongTaoTaiKhoan()
+    {
+        var req = DeXuatRequest();
+        req.HoTenHr = null;
+        req.EmailHr = null;
+        req.HoTenMentor = null;
+        req.EmailMentor = null;
+        var (c, deXuat) = await ChuanBiDaTaoDnAsync(req);
+
+        var kq = await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+
+        Assert.Empty(kq.TaiKhoanDaTao);
+        Assert.Contains("chưa có thông tin HR/Mentor", kq.CanhBao ?? string.Empty);
+        Assert.Equal(0, await c.Db.NhanVienDns.CountAsync());
+    }
+
+    [Fact]
     public async Task CapTaiKhoan_CungEmail_ChiMotTaiKhoanCaHai()
     {
         var (c, deXuat) = await ChuanBiDaTaoDnAsync(

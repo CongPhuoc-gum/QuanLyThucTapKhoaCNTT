@@ -25,12 +25,13 @@ public class TaoDeXuatDoanhNghiepRequestValidator : AbstractValidator<TaoDeXuatD
         RuleFor(x => x.NguoiLienHe).MaximumLength(150).WithMessage("Người liên hệ tối đa 150 ký tự.");
         RuleFor(x => x.Website).MaximumLength(200).WithMessage("Website tối đa 200 ký tự.");
 
-        RuleFor(x => x.HoTenHr).NotEmpty().WithMessage("Họ tên HR không được để trống.")
-            .MaximumLength(100).WithMessage("Họ tên HR tối đa 100 ký tự.");
+        // HR/Mentor không bắt buộc khi đề xuất — chỉ kiểm tra độ dài/định dạng khi có nhập.
+        RuleFor(x => x.HoTenHr).MaximumLength(100).WithMessage("Họ tên HR tối đa 100 ký tự.");
 
-        RuleFor(x => x.EmailHr).NotEmpty().WithMessage("Email HR không được để trống.")
+        RuleFor(x => x.EmailHr)
             .MaximumLength(150).WithMessage("Email HR tối đa 150 ký tự.")
-            .EmailAddress().WithMessage("Email HR không hợp lệ.");
+            .EmailAddress().WithMessage("Email HR không hợp lệ.")
+            .When(x => !string.IsNullOrWhiteSpace(x.EmailHr));
 
         RuleFor(x => x.DienThoaiHr).MaximumLength(15).WithMessage("Số điện thoại HR tối đa 15 ký tự.");
         RuleFor(x => x.HoTenMentor).MaximumLength(100).WithMessage("Họ tên mentor tối đa 100 ký tự.");

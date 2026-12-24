@@ -29,14 +29,13 @@ public class TaoDeXuatDoanhNghiepRequest
     [MaxLength(200, ErrorMessage = "Website tối đa 200 ký tự.")]
     public string? Website { get; set; }
 
-    [Required(ErrorMessage = "Họ tên HR không được để trống.")]
+    /// <summary>Thông tin HR/Mentor không bắt buộc khi đề xuất (cô góp ý 24/12/2026); cấp tài khoản sau khi có thông tin.</summary>
     [MaxLength(100, ErrorMessage = "Họ tên HR tối đa 100 ký tự.")]
-    public string HoTenHr { get; set; } = string.Empty;
+    public string? HoTenHr { get; set; }
 
-    [Required(ErrorMessage = "Email HR không được để trống.")]
     [MaxLength(150, ErrorMessage = "Email HR tối đa 150 ký tự.")]
     [EmailAddress(ErrorMessage = "Email HR không hợp lệ.")]
-    public string EmailHr { get; set; } = string.Empty;
+    public string? EmailHr { get; set; }
 
     [MaxLength(15, ErrorMessage = "Số điện thoại HR tối đa 15 ký tự.")]
     public string? DienThoaiHr { get; set; }

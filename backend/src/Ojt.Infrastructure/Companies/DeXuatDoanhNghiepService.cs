@@ -97,7 +97,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
             DienThoaiLienHe = ChuanHoa(request.DienThoaiLienHe),
             NguoiLienHe = ChuanHoa(request.NguoiLienHe),
             Website = ChuanHoa(request.Website),
-            HoTenHr = request.HoTenHr.Trim(),
+            HoTenHr = ChuanHoa(request.HoTenHr) ?? string.Empty,
             EmailHr = ChuanHoaEmail(request.EmailHr) ?? string.Empty,
             DienThoaiHr = ChuanHoa(request.DienThoaiHr),
             HoTenMentor = ChuanHoa(request.HoTenMentor),
@@ -451,6 +451,23 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
 
         var emailHr = ChuanHoaEmail(deXuat.EmailHr) ?? string.Empty;
         var emailMentor = ChuanHoaEmail(deXuat.EmailMentor);
+
+        // Chua co thong tin HR/Mentor (gop y 24/12/2026: khong bat buoc cung cap) -> khong cap tai khoan nao,
+        // khong tao ho so mentor gia; doanh nghiep van hoat dong binh thuong.
+        if (string.IsNullOrWhiteSpace(emailHr)
+            && string.IsNullOrWhiteSpace(emailMentor)
+            && string.IsNullOrWhiteSpace(deXuat.HoTenMentor))
+        {
+            return new CapTaiKhoanDeXuatResponse
+            {
+                MaDeXuat = deXuat.Id,
+                MaDoanhNghiep = maDoanhNghiep,
+                MatKhauBanDau = null,
+                CanhBao = "Đề xuất chưa có thông tin HR/Mentor nên chưa cấp được tài khoản nào. "
+                          + "Doanh nghiệp vẫn hoạt động bình thường; bổ sung thông tin liên hệ trong đề xuất nếu cần cấp tài khoản về sau.",
+                TaiKhoanDaTao = new List<TaiKhoanNhanVienDnDaCap>()
+            };
+        }
         var cungEmail = !string.IsNullOrWhiteSpace(emailMentor)
                         && string.Equals(emailMentor, emailHr, StringComparison.OrdinalIgnoreCase);
         var mentorThieuEmail = string.IsNullOrWhiteSpace(emailMentor);

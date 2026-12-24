@@ -6,7 +6,6 @@ import {
   Card,
   Col,
   Descriptions,
-  Divider,
   Drawer,
   Form,
   Input,
@@ -45,8 +44,8 @@ interface DeXuatFormValues {
   dienThoaiLienHe?: string
   nguoiLienHe?: string
   website?: string
-  hoTenHr: string
-  emailHr: string
+  hoTenHr?: string
+  emailHr?: string
   dienThoaiHr?: string
   hoTenMentor?: string
   emailMentor?: string
@@ -139,8 +138,8 @@ export function DeXuatDoanhNghiepPage() {
         dienThoaiLienHe: values.dienThoaiLienHe?.trim() || null,
         nguoiLienHe: values.nguoiLienHe?.trim() || null,
         website: values.website?.trim() || null,
-        hoTenHr: values.hoTenHr.trim(),
-        emailHr: values.emailHr.trim(),
+        hoTenHr: values.hoTenHr?.trim() || null,
+        emailHr: values.emailHr?.trim() || null,
         dienThoaiHr: values.dienThoaiHr?.trim() || null,
         hoTenMentor: values.hoTenMentor?.trim() || null,
         emailMentor: values.emailMentor?.trim() || null,
@@ -243,9 +242,9 @@ export function DeXuatDoanhNghiepPage() {
       width: 215,
       render: (_, record) => (
         <div>
-          <div>HR: {record.hoTenHr} ({record.emailHr})</div>
+          <div>HR: {record.hoTenHr || 'Chưa cung cấp'} ({record.emailHr || 'chưa có email'})</div>
           <div className="ojt-muted">
-            Mentor: {record.emailMentor ?? 'Chưa có email'}
+            Mentor: {record.emailMentor ?? 'Chưa cung cấp'}
           </div>
         </div>
       ),
@@ -332,7 +331,7 @@ export function DeXuatDoanhNghiepPage() {
     <div>
       <PageHeader
         title="Đề xuất doanh nghiệp"
-        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Giáo vụ tạo hồ sơ và cấp tài khoản HR/Mentor."
+        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Giáo vụ tạo hồ sơ doanh nghiệp (không cần thông tin HR/Mentor)."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
@@ -358,7 +357,7 @@ export function DeXuatDoanhNghiepPage() {
         <Row gutter={12} style={{ marginBottom: 16 }}>
           <Col xs={24} sm={8} md={6}>
             <Input.Search
-              placeholder="Tên doanh nghiệp, MST, email HR…"
+              placeholder="Tên doanh nghiệp, MST…"
               allowClear
               onSearch={setTuKhoa}
             />
@@ -388,8 +387,8 @@ export function DeXuatDoanhNghiepPage() {
                 {r.soSvDuKien !== null ? ` · Dự kiến ${r.soSvDuKien} SV` : ''} · Người đề xuất:{' '}
                 {r.hoTenNguoiDeXuat ?? '—'}
               </div>
-              <div>HR: {r.hoTenHr} ({r.emailHr})</div>
-              <div className="ojt-muted">Mentor: {r.emailMentor ?? 'Chưa có email'}</div>
+              <div>HR: {r.hoTenHr || 'Chưa cung cấp'} ({r.emailHr || 'chưa có email'})</div>
+              <div className="ojt-muted">Mentor: {r.emailMentor ?? 'Chưa cung cấp'}</div>
               <div style={{ marginTop: 6 }}>
                 <StatusTag map={TRANG_THAI_DE_XUAT} value={r.trangThai} />{' '}
                 {r.tenDoanhNghiepDaTao ? <Tag>{r.tenDoanhNghiepDaTao}</Tag> : null}
@@ -473,51 +472,7 @@ export function DeXuatDoanhNghiepPage() {
             </Col>
           </Row>
 
-          <Divider />
-          <Title level={5}>Đầu mối HR</Title>
           <Row gutter={12}>
-            <Col xs={24} md={8}>
-              <Form.Item name="hoTenHr" label="Họ tên HR" rules={[{ required: true, message: 'Nhập họ tên HR.' }]}>
-                <Input maxLength={100} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="emailHr"
-                label="Email HR"
-                rules={[
-                  { required: true, message: 'Nhập email HR.' },
-                  { type: 'email', message: 'Email HR không hợp lệ.' },
-                ]}
-              >
-                <Input maxLength={150} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item name="dienThoaiHr" label="Điện thoại HR">
-                <Input maxLength={15} />
-              </Form.Item>
-            </Col>
-          </Row>
-
-          <Divider />
-          <Title level={5}>Mentor tại doanh nghiệp</Title>
-          <Row gutter={12}>
-            <Col xs={24} md={8}>
-              <Form.Item name="hoTenMentor" label="Họ tên mentor">
-                <Input maxLength={100} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item name="emailMentor" label="Email mentor (tùy chọn)" rules={[{ type: 'email', message: 'Email mentor không hợp lệ.' }]}>
-                <Input placeholder="Để trống nếu chưa có" maxLength={150} />
-              </Form.Item>
-            </Col>
-            <Col xs={24} md={8}>
-              <Form.Item name="dienThoaiMentor" label="Điện thoại mentor">
-                <Input maxLength={15} />
-              </Form.Item>
-            </Col>
             <Col xs={24} md={8}>
               <Form.Item name="soSvDuKien" label="Số SV dự kiến nhận">
                 <InputNumber min={0} style={{ width: '100%' }} />
@@ -570,7 +525,7 @@ export function DeXuatDoanhNghiepPage() {
                   Gửi thư cảm ơn doanh nghiệp
                 </Button>
               ) : null}
-              {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep && !daCapTrongPhien ? (
+              {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep && !daCapTrongPhien && (detail.emailHr || detail.emailMentor) ? (
                 <Popconfirm
                   title="Cấp tài khoản HR/Mentor từ đề xuất?"
                   description="Mỗi người nhận 1 mail riêng gồm tài khoản và mật khẩu mặc định."
@@ -623,17 +578,21 @@ export function DeXuatDoanhNghiepPage() {
               <Descriptions.Item label="Ngày gửi">{formatDateTime(detail.ngayTao)}</Descriptions.Item>
             </Descriptions>
 
-            <Descriptions title="Đầu mối HR" column={1} bordered size="small" style={{ marginTop: 16 }}>
-              <Descriptions.Item label="Họ tên HR">{detail.hoTenHr}</Descriptions.Item>
-              <Descriptions.Item label="Email HR">{detail.emailHr}</Descriptions.Item>
-              <Descriptions.Item label="Điện thoại HR">{detail.dienThoaiHr ?? '—'}</Descriptions.Item>
-            </Descriptions>
+            {detail.hoTenHr || detail.emailHr ? (
+              <Descriptions title="Đầu mối HR" column={1} bordered size="small" style={{ marginTop: 16 }}>
+                <Descriptions.Item label="Họ tên HR">{detail.hoTenHr || '—'}</Descriptions.Item>
+                <Descriptions.Item label="Email HR">{detail.emailHr || '—'}</Descriptions.Item>
+                <Descriptions.Item label="Điện thoại HR">{detail.dienThoaiHr ?? '—'}</Descriptions.Item>
+              </Descriptions>
+            ) : null}
 
-            <Descriptions title="Mentor" column={1} bordered size="small" style={{ marginTop: 16 }}>
-              <Descriptions.Item label="Họ tên mentor">{detail.hoTenMentor ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="Email mentor">{detail.emailMentor ?? 'Chưa có email'}</Descriptions.Item>
-              <Descriptions.Item label="Điện thoại mentor">{detail.dienThoaiMentor ?? '—'}</Descriptions.Item>
-            </Descriptions>
+            {detail.hoTenMentor || detail.emailMentor || detail.dienThoaiMentor ? (
+              <Descriptions title="Mentor" column={1} bordered size="small" style={{ marginTop: 16 }}>
+                <Descriptions.Item label="Họ tên mentor">{detail.hoTenMentor ?? '—'}</Descriptions.Item>
+                <Descriptions.Item label="Email mentor">{detail.emailMentor ?? 'Chưa có email'}</Descriptions.Item>
+                <Descriptions.Item label="Điện thoại mentor">{detail.dienThoaiMentor ?? '—'}</Descriptions.Item>
+              </Descriptions>
+            ) : null}
 
             <Descriptions title="Xử lý đề xuất" column={1} bordered size="small" style={{ marginTop: 16 }}>
               <Descriptions.Item label="Người duyệt">{detail.hoTenNguoiDuyet ?? '—'}</Descriptions.Item>
