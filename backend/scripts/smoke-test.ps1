@@ -127,7 +127,8 @@ function Invoke-Api {
         Uri         = "$BaseUrl$Path"
         Headers     = $headers
         UseBasicParsing = $true
-        TimeoutSec  = 30
+        # 90s: mot so endpoint lan dau (JIT) hoac gui mail SMTP cham co the vuot 30s -> status 0 gia.
+        TimeoutSec  = 90
     }
 
     if ($null -ne $Body) {
@@ -748,6 +749,8 @@ UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE, ngay_cap_tai_khoan = CURRENT_DAT
 
     $dotMoi = Invoke-Api -Method POST -Path '/api/v1/dot-ojt' -Token $adminToken -Body @{
         tenDot      = 'Dot test P2'
+        # Bat buoc hoc phan co ma QLDT (seed 5505333) ke tu quy tac tao dot 24/12/2026.
+        maHocPhan   = 'abababab-0000-0000-0000-000000000001'
         hocKy       = 'HK9'
         namHoc      = '2099-2100'
         ngayBatDau  = '2099-09-01'

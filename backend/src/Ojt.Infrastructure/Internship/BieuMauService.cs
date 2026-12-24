@@ -26,12 +26,12 @@ public class BieuMauService : IBieuMauService
     }
 
     private string? VaiTroQuanLy => _currentUser.CacVaiTro
-        .FirstOrDefault(v => v is VaiTro.GiaoVu or VaiTro.Admin);
+        .FirstOrDefault(v => v is VaiTro.GiaoVu or VaiTro.TrungBoMon or VaiTro.Admin);
 
     private void YeuCauQuyenQuanLy()
     {
         if (VaiTroQuanLy is null)
-            throw AppException.Forbidden("Chỉ Giáo vụ hoặc Admin được quản lý danh mục biểu mẫu.");
+            throw AppException.Forbidden("Chỉ Giáo vụ, Trưởng bộ môn hoặc Admin được quản lý danh mục biểu mẫu.");
     }
 
     private static string? ChuanHoa(string? giaTri)
