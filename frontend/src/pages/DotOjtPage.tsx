@@ -860,7 +860,6 @@ export function DotOjtPage() {
               <Form.Item
                 name="thoiGian"
                 label="Thời gian đợt (học phần)"
-                extra="Ngày bắt đầu môn học → ngày kết thúc học phần (mặc định +5 tháng). Thời gian thực tập của từng sinh viên nằm ở phiên thực tập riêng, không đặt chung theo đợt."
                 rules={[{ required: true, message: 'Chọn thời gian đợt.' }]}
               >
                 <DatePicker.RangePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
@@ -874,7 +873,6 @@ export function DotOjtPage() {
                 name="hanUngTuyen"
                 label="Hạn ứng tuyển"
                 dependencies={['thoiGian']}
-                extra="Mặc định bằng ngày bắt đầu đợt + 1 tháng."
                 rules={[
                   ({ getFieldValue }) => ({
                     validator(_, value: dayjs.Dayjs | null | undefined) {
@@ -897,7 +895,6 @@ export function DotOjtPage() {
                 name="ngayChotDanhSach"
                 label="Ngày chốt danh sách"
                 dependencies={['hanUngTuyen']}
-                extra="Mặc định trùng hạn ứng tuyển."
                 rules={[
                   ({ getFieldValue }) => ({
                     validator(_, value: dayjs.Dayjs | null | undefined) {
@@ -915,10 +912,7 @@ export function DotOjtPage() {
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item
-                label="Hạn nộp điểm (tự tính)"
-                extra="Ngày kết thúc đợt + 1 tháng (= ngày bắt đầu môn học + 6 tháng), cuối ngày. Quá hạn này sẽ chặn nhập/chấm điểm (không chặn khóa công bố)."
-              >
+              <Form.Item label="Hạn nộp điểm (tự tính)">
                 <div
                   style={{
                     border: `1px solid ${token.colorBorder}`,
