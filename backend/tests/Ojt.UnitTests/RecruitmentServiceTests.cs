@@ -29,6 +29,7 @@ public class RecruitmentServiceTests
         public required SinhVien SinhVien { get; init; }
         public required NguoiDung NguoiDungDn { get; init; }
         public required NhanVienDn NhanVienDn { get; init; }
+        public string MaHocPhanQldt { get; init; } = string.Empty;
         public string MaDot => Dot.Id;
     }
 
@@ -104,6 +105,19 @@ public class RecruitmentServiceTests
             TenKyNang = "C# / .NET"
         });
 
+        // Học phần đã đồng bộ QLDT (mã 5505333) — bắt buộc để tạo đợt mới.
+        var hocPhanQldt = new HocPhan
+        {
+            TenHocPhan = "Học kỳ doanh nghiệp CNTT",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            HocKy = "HK2",
+            NamHoc = "2026-2027",
+            MaQldt = "5505333",
+            KhoaApDung = "CNS",
+            SoTinChi = 3
+        };
+        db.HocPhans.Add(hocPhanQldt);
+
         await db.SaveChangesAsync();
 
         return new BoiCanh
@@ -112,7 +126,8 @@ public class RecruitmentServiceTests
             Dot = dot,
             SinhVien = sinhVien,
             NguoiDungDn = nguoiDungDn,
-            NhanVienDn = nhanVienDn
+            NhanVienDn = nhanVienDn,
+            MaHocPhanQldt = hocPhanQldt.Id
         };
     }
 
@@ -224,6 +239,7 @@ public class RecruitmentServiceTests
         var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
         {
             TenDot = "Đợt trùng",
+            MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK1",
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2026, 9, 1),
@@ -242,6 +258,7 @@ public class RecruitmentServiceTests
         var kq = await service.TaoAsync(new TaoDotOjtRequest
         {
             TenDot = "Đợt HK2",
+            MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK2",
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2027, 1, 5),
@@ -264,6 +281,7 @@ public class RecruitmentServiceTests
         var kq = await service.TaoAsync(new TaoDotOjtRequest
         {
             TenDot = "Đợt HK2",
+            MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK2",
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2027, 1, 5),
@@ -288,6 +306,7 @@ public class RecruitmentServiceTests
             TenHocPhan = "Học kỳ doanh nghiệp",
             LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
             KhoaApDung = "CNTT",
+            MaQldt = "5505333",
             SoTinChi = 3
         };
         c.Db.HocPhans.Add(hocPhan);
@@ -339,6 +358,7 @@ public class RecruitmentServiceTests
         var kq = await service.TaoAsync(new TaoDotOjtRequest
         {
             TenDot = "Đợt trọng số đúng",
+            MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK2",
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2027, 1, 5),
@@ -655,12 +675,45 @@ public class RecruitmentServiceTests
     }
 
     [Fact]
+    public async Task TaoDot_KhongChonHocPhanHoacHocPhanChuaCoMaQldt_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoDotService(c, TruongBoMon());
+
+        // Không chọn học phần liên kết → 422 (chỉ tạo đợt từ học phần QLDT).
+        var loi1 = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt không học phần",
+            HocKy = "HK3",
+            NamHoc = "2027-2028",
+            NgayBatDau = new DateOnly(2027, 9, 1)
+        }));
+        Assert.Equal(422, loi1.StatusCode);
+
+        // Học phần chưa có mã QLDT → 422.
+        var hocPhanChuaQldt = new HocPhan { TenHocPhan = "Môn tự tạo", LoaiMon = LoaiHocPhan.HocKyDoanhNghiep };
+        c.Db.HocPhans.Add(hocPhanChuaQldt);
+        await c.Db.SaveChangesAsync();
+
+        var loi2 = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Đợt học phần thường",
+            MaHocPhan = hocPhanChuaQldt.Id,
+            HocKy = "HK3",
+            NamHoc = "2027-2028",
+            NgayBatDau = new DateOnly(2027, 9, 1)
+        }));
+        Assert.Equal(422, loi2.StatusCode);
+    }
+
+    [Fact]
     public async Task TaoDot_GiaoVu_BiCam403_TrungBoMonVaKiemNhiemTaoDuoc()
     {
         var c = await ChuanBiAsync();
         var request = new TaoDotOjtRequest
         {
             TenDot = "Đợt HK2",
+            MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK2",
             NamHoc = "2026-2027",
             NgayBatDau = new DateOnly(2027, 1, 5),

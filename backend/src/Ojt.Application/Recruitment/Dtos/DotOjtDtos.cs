@@ -33,7 +33,7 @@ public class TaoDotOjtRequest
     [MaxLength(100, ErrorMessage = "Tên đợt tối đa 100 ký tự.")]
     public string TenDot { get; set; } = string.Empty;
 
-    /// <summary>Học phần liên kết của đợt — dùng để tự sinh TenDot khi trống.</summary>
+    /// <summary>Học phần liên kết từ QLDT — BẮT BUỘC khi tạo đợt (học phần phải có mã QLDT); dùng để tự sinh TenDot khi trống.</summary>
     public string? MaHocPhan { get; set; }
 
     [Required(ErrorMessage = "Học kỳ không được để trống.")]

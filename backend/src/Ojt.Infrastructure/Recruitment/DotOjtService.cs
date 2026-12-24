@@ -126,22 +126,35 @@ public class DotOjtService : IDotOjtService
             ? KiemTraThanhPhanDiem(request.ThanhPhanDiem)
             : ThanhPhanDiemMacDinh();
 
-        // Học phần liên kết (nếu có): dùng để tự sinh tên đợt và đối chiếu ngày hiệu lực QLDT.
-        HocPhan? hocPhanLienKet = null;
-        if (!string.IsNullOrWhiteSpace(request.MaHocPhan))
+        // Học phần liên kết: BẮT BUỘC lấy từ danh mục QLDT (chỉ học phần đã có mã QLDT mới tạo đợt được) —
+        // dùng để tự sinh tên đợt, học kỳ/năm học và đối chiếu ngày hiệu lực QLDT.
+        if (string.IsNullOrWhiteSpace(request.MaHocPhan))
         {
-            hocPhanLienKet = await _db.HocPhans.AsNoTracking()
-                .FirstOrDefaultAsync(h => h.Id == request.MaHocPhan.Trim(), cancellationToken)
-                ?? throw AppException.NotFound("Không tìm thấy học phần.");
+            throw new AppException(
+                "Phải chọn một học phần từ danh mục QLDT để tạo đợt.",
+                422,
+                new Dictionary<string, string[]> { ["maHocPhan"] = new[] { "Chọn học phần từ danh mục QLDT." } });
+        }
 
-            if (hocPhanLienKet.NgayHieuLuc.HasValue && request.NgayBatDau < hocPhanLienKet.NgayHieuLuc.Value)
-            {
-                var ngayHieuLuc = hocPhanLienKet.NgayHieuLuc.Value.ToString("dd/MM/yyyy");
-                throw new AppException(
-                    $"Ngày bắt đầu đợt không được trước ngày hiệu lực QLDT ({ngayHieuLuc}) của học phần {hocPhanLienKet.TenHocPhan} do Phòng Đào tạo công bố.",
-                    422,
-                    new Dictionary<string, string[]> { ["ngayBatDau"] = new[] { $"Ngày bắt đầu đợt phải từ {ngayHieuLuc} trở đi (ngày hiệu lực QLDT của học phần liên kết)." } });
-            }
+        var hocPhanLienKet = await _db.HocPhans.AsNoTracking()
+            .FirstOrDefaultAsync(h => h.Id == request.MaHocPhan.Trim(), cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy học phần.");
+
+        if (string.IsNullOrWhiteSpace(hocPhanLienKet.MaQldt))
+        {
+            throw new AppException(
+                $"Học phần \"{hocPhanLienKet.TenHocPhan}\" chưa có mã QLDT nên không dùng để tạo đợt được. Hãy import/đồng bộ danh mục QLDT trước.",
+                422,
+                new Dictionary<string, string[]> { ["maHocPhan"] = new[] { "Học phần chưa có trên QLDT (thiếu mã QLDT)." } });
+        }
+
+        if (hocPhanLienKet.NgayHieuLuc.HasValue && request.NgayBatDau < hocPhanLienKet.NgayHieuLuc.Value)
+        {
+            var ngayHieuLuc = hocPhanLienKet.NgayHieuLuc.Value.ToString("dd/MM/yyyy");
+            throw new AppException(
+                $"Ngày bắt đầu đợt không được trước ngày hiệu lực QLDT ({ngayHieuLuc}) của học phần {hocPhanLienKet.TenHocPhan} do Phòng Đào tạo công bố.",
+                422,
+                new Dictionary<string, string[]> { ["ngayBatDau"] = new[] { $"Ngày bắt đầu đợt phải từ {ngayHieuLuc} trở đi (ngày hiệu lực QLDT của học phần liên kết)." } });
         }
 
         // Mặc định sinh viên có 1 tháng kể từ ngày bắt đầu đợt để ứng tuyển;

@@ -37,6 +37,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
+import { ImportDangKyDotModal } from '../components/ImportDangKyDotModal'
 import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
@@ -118,13 +119,16 @@ export function DotOjtPage() {
   const [statusTarget, setStatusTarget] = useState<DotOjt | null>(null)
   const [statusValue, setStatusValue] = useState<string | undefined>(undefined)
   const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
+  /** Đợt vừa tạo xong → tự mở hộp import Excel đăng ký học phần ngay. */
+  const [dotDangImport, setDotDangImport] = useState<DotOjt | null>(null)
   const [form] = Form.useForm<DotFormValues>()
 
   const hocPhans = useHocPhanOptions()
   const maHocPhanWatch = Form.useWatch('maHocPhanLienKet', form)
   const thoiGianWatch = Form.useWatch('thoiGian', form)
-  const tenDotWatch = Form.useWatch('tenDot', form)
   const hocPhanDaChon = (hocPhans.data ?? []).find((hp) => hp.maHocPhan === maHocPhanWatch) ?? null
+  /** Chỉ học phần đã có mã QLDT mới được chọn để tạo đợt. */
+  const qldtHocPhans = (hocPhans.data ?? []).filter((hp) => (hp.maQldt ?? '').trim())
   const tenDotTuSinh = hocPhanDaChon
     ? [hocPhanDaChon.tenHocPhan, hocPhanDaChon.khoaApDung, hocPhanDaChon.hocKy ?? form.getFieldValue('hocKy'), hocPhanDaChon.namHoc ?? form.getFieldValue('namHoc')]
         .filter((p) => p && String(p).trim())
@@ -208,8 +212,9 @@ export function DotOjtPage() {
     if (changed.maHocPhanLienKet) {
       const hp = (hocPhans.data ?? []).find((h) => h.maHocPhan === changed.maHocPhanLienKet)
       if (hp) {
-        if (hp.hocKy) form.setFieldValue('hocKy', hp.hocKy)
-        if (hp.namHoc) form.setFieldValue('namHoc', hp.namHoc)
+        // Ghi đè cả khi QLDT không có HK/NH (xoá giá trị cũ của học phần trước) — ô sẽ mở cho nhập tay.
+        form.setFieldValue('hocKy', hp.hocKy ?? undefined)
+        form.setFieldValue('namHoc', hp.namHoc ?? undefined)
         const batDau = hp.ngayHieuLuc ? dayjs(hp.ngayHieuLuc) : dayjs()
         form.setFieldsValue({
           thoiGian: [batDau, batDau.add(5, 'month')],
@@ -300,8 +305,10 @@ export function DotOjtPage() {
         }
         message.success('Đã cập nhật đợt thực tập')
       } else {
-        await http.post<DotOjt>('/dot-ojt', payload)
+        const dotMoi = await http.post<DotOjt>('/dot-ojt', payload)
         message.success('Đã tạo đợt thực tập')
+        // Tạo xong đợt là import Excel đăng ký học phần luôn cho đợt mới.
+        setDotDangImport(dotMoi)
       }
       setOpenForm(false)
       setBuoc(0)
@@ -800,50 +807,47 @@ export function DotOjtPage() {
         >
           {buoc === 0 ? (
           <>
-          <Row gutter={12}>
-            <Col xs={24} md={16}>
-              <Form.Item
-                name="tenDot"
-                label="Tên đợt"
-                extra={editing ? undefined : tenDotTuSinh && !tenDotWatch ? `Để trống sẽ tự sinh: ${tenDotTuSinh}` : 'Để trống sẽ tự sinh từ học phần liên kết + học kỳ + năm học.'}
-              >
-                <Input placeholder="Thực tập tốt nghiệp HK1 2025-2026" maxLength={100} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} md={4}>
-              <Form.Item name="hocKy" label="Học kỳ" rules={[{ required: true, message: 'Nhập học kỳ.' }]}>
-                <Input placeholder="HK1" disabled={Boolean(hocPhanDaChon)} />
-              </Form.Item>
-            </Col>
-            <Col xs={12} md={4}>
-              <Form.Item name="namHoc" label="Năm học" rules={[{ required: true, message: 'Nhập năm học.' }]}>
-                <Input placeholder="2025-2026" disabled={Boolean(hocPhanDaChon)} />
-              </Form.Item>
-            </Col>
-          </Row>
-
           {!editing ? (
             <Row gutter={12}>
-              <Col xs={24} md={12}>
+              <Col xs={24}>
                 <Form.Item
                   name="maHocPhanLienKet"
-                  label="Học phần liên kết"
-                  extra="Dùng để tự sinh tên đợt khi để trống tên đợt."
+                  label="Học phần (QLDT)"
+                  rules={[{ required: true, message: 'Chọn học phần từ QLDT.' }]}
                 >
                   <Select
                     allowClear
                     showSearch
                     optionFilterProp="label"
-                    placeholder="Chọn học phần (HKDN/TTTN)"
-                    options={(hocPhans.data ?? []).map((hp) => ({
+                    placeholder="Chọn học phần từ danh mục QLDT"
+                    loading={hocPhans.loading}
+                    options={qldtHocPhans.map((hp) => ({
                       value: hp.maHocPhan,
-                      label: `${hp.tenHocPhan}${hp.khoaApDung ? ` ${hp.khoaApDung}` : ''} (${meta(LOAI_HOC_PHAN, hp.loaiMon).label})`,
+                      label: `${hp.tenHocPhan} · Mã QLDT ${hp.maQldt} (${meta(LOAI_HOC_PHAN, hp.loaiMon).label})`,
                     }))}
                   />
                 </Form.Item>
               </Col>
             </Row>
           ) : null}
+
+          <Row gutter={12}>
+            <Col xs={24} md={16}>
+              <Form.Item name="tenDot" label="Tên đợt">
+                <Input placeholder={tenDotTuSinh || 'Thực tập tốt nghiệp HK1 2025-2026'} maxLength={100} />
+              </Form.Item>
+            </Col>
+            <Col xs={12} md={4}>
+              <Form.Item name="hocKy" label="Học kỳ" rules={[{ required: true, message: 'Nhập học kỳ.' }]}>
+                <Input placeholder="HK1" disabled={!editing && Boolean(hocPhanDaChon?.hocKy)} />
+              </Form.Item>
+            </Col>
+            <Col xs={12} md={4}>
+              <Form.Item name="namHoc" label="Năm học" rules={[{ required: true, message: 'Nhập năm học.' }]}>
+                <Input placeholder="2025-2026" disabled={!editing && Boolean(hocPhanDaChon?.namHoc)} />
+              </Form.Item>
+            </Col>
+          </Row>
 
           {!editing && hocPhanDaChon ? (
             <Descriptions
@@ -852,6 +856,7 @@ export function DotOjtPage() {
               column={{ xs: 1, sm: 2 }}
               style={{ marginBottom: 12 }}
               items={[
+                { key: 'tenDot', label: 'Tên đợt', children: tenDotTuSinh || '—' },
                 { key: 'maQldt', label: 'Mã QLDT', children: hocPhanDaChon.maQldt ?? '—' },
                 { key: 'maCtdt', label: 'Mã CTĐT', children: hocPhanDaChon.maCtdt ?? '—' },
                 { key: 'loai', label: 'Loại học phần', children: meta(LOAI_HOC_PHAN, hocPhanDaChon.loaiMon).label },
@@ -861,18 +866,10 @@ export function DotOjtPage() {
                 {
                   key: 'hieuLuc',
                   label: 'Ngày hiệu lực (QLDT)',
-                  children: hocPhanDaChon.ngayHieuLuc ? formatDate(hocPhanDaChon.ngayHieuLuc) : 'Chưa có — import danh mục QLDT ở nút trên trang Đợt',
+                  children: hocPhanDaChon.ngayHieuLuc ? formatDate(hocPhanDaChon.ngayHieuLuc) : '—',
                 },
                 { key: 'khoa', label: 'Khoa áp dụng', children: hocPhanDaChon.khoaApDung ?? '—' },
               ]}
-            />
-          ) : null}
-          {!editing && !hocPhanDaChon ? (
-            <Alert
-              type="info"
-              showIcon
-              style={{ marginBottom: 12 }}
-              message="Chọn học phần để lấy học kỳ, năm học và ngày hiệu lực từ danh mục QLDT; ngày bắt đầu đợt ở bước 2 sẽ mặc định theo ngày hiệu lực."
             />
           ) : null}
           </>
@@ -1297,6 +1294,13 @@ export function DotOjtPage() {
         dot={dangKyDot}
         onClose={() => setDangKyTarget(null)}
         onChanged={list.reload}
+      />
+
+      <ImportDangKyDotModal
+        open={dotDangImport !== null}
+        dot={dotDangImport}
+        onClose={() => setDotDangImport(null)}
+        onDone={list.reload}
       />
     </div>
   )
