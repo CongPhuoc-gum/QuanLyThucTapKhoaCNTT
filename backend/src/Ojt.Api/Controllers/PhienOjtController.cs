@@ -49,7 +49,7 @@ public class PhienOjtController : ControllerBase
 
     /// <summary>Giáo vụ tạo phiên thực tập cho sinh viên.</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PhienOjtResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -68,7 +68,7 @@ public class PhienOjtController : ControllerBase
     /// sinh viên và doanh nghiệp còn thiếu theo tùy chọn; dòng lỗi được báo lại riêng.
     /// </summary>
     [HttpPost("import")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<ImportPhienOjtResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -86,7 +86,7 @@ public class PhienOjtController : ControllerBase
 
     /// <summary>Cập nhật doanh nghiệp, mentor, giảng viên hướng dẫn của phiên.</summary>
     [HttpPut("{maPhien}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PhienOjtResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -101,7 +101,7 @@ public class PhienOjtController : ControllerBase
 
     /// <summary>Đổi trạng thái phiên: hoàn thành / rút / bảo lưu / ngừng.</summary>
     [HttpPatch("{maPhien}/trang-thai")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<PhienOjtResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -116,7 +116,7 @@ public class PhienOjtController : ControllerBase
 
     /// <summary>Xoá mềm phiên thực tập (chỉ khi chưa có nhật ký / bài nộp).</summary>
     [HttpDelete("{maPhien}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
