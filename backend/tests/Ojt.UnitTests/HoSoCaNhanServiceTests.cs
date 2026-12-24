@@ -92,6 +92,32 @@ public class HoSoCaNhanServiceTests
     }
 
     [Fact]
+    public async Task Tao_LinkHoSoNangLucSoHopLe_LuuVaTraVe()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "https://hosonanglucso.example.vn/sv001";
+
+        var kq = await service.TaoAsync(req);
+
+        Assert.Equal("https://hosonanglucso.example.vn/sv001", kq.UrlHoSoNangLucSo);
+    }
+
+    [Fact]
+    public async Task Tao_LinkHoSoNangLucSoSaiDinhDang_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "khong-phai-url";
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(req));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task Tao_NhieuHoSo_ChoPhep()
     {
         var c = await ChuanBiAsync();

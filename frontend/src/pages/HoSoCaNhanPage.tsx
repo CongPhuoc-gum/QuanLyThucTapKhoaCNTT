@@ -38,6 +38,7 @@ interface FormValues {
   tieuDe: string
   viTriMongMuon?: string
   urlFileCv?: string
+  urlHoSoNangLucSo?: string
   thuGioiThieu?: string
   maKyNangs: string[]
   maKinhNghiems: string[]
@@ -73,7 +74,7 @@ export function HoSoCaNhanPage() {
     const cacMuc: { ten: string; co: boolean }[] = [
       { ten: 'vị trí mong muốn', co: Boolean(hoSo.viTriMongMuon) },
       { ten: 'thư giới thiệu', co: Boolean(hoSo.thuGioiThieu) },
-      { ten: 'file PDF', co: Boolean(hoSo.coFileCv || hoSo.urlFileCv) },
+      { ten: 'file PDF / link hồ sơ năng lực số', co: Boolean(hoSo.coFileCv || hoSo.urlFileCv || hoSo.urlHoSoNangLucSo) },
       { ten: 'kỹ năng', co: hoSo.kyNangs.length > 0 },
       { ten: 'kinh nghiệm', co: hoSo.kinhNghiems.length > 0 },
       { ten: 'chứng chỉ', co: hoSo.chungChis.length > 0 },
@@ -140,6 +141,7 @@ export function HoSoCaNhanPage() {
       tieuDe: hoSo.tieuDe,
       viTriMongMuon: hoSo.viTriMongMuon ?? undefined,
       urlFileCv: hoSo.urlFileCv ?? undefined,
+      urlHoSoNangLucSo: hoSo.urlHoSoNangLucSo ?? undefined,
       thuGioiThieu: hoSo.thuGioiThieu ?? undefined,
       maKyNangs: hoSo.kyNangs.map((item) => item.maKyNang),
       maKinhNghiems: hoSo.kinhNghiems.map((item) => item.maKinhNghiem),
@@ -155,6 +157,7 @@ export function HoSoCaNhanPage() {
       viTriMongMuon: values.viTriMongMuon?.trim() || null,
       // undefined = giữ nguyên link cũ (dữ liệu cũ); chuỗi rỗng = bỏ link.
       urlFileCv: dangSua?.urlFileCv ? (values.urlFileCv?.trim() ?? '') : undefined,
+      urlHoSoNangLucSo: values.urlHoSoNangLucSo?.trim() || null,
       thuGioiThieu: values.thuGioiThieu?.trim() || null,
       maKyNangs: kyNangs.map((k) => k.maKyNang),
       maKinhNghiems: kinhNghiems.map((k) => k.maKinhNghiem),
@@ -346,6 +349,18 @@ export function HoSoCaNhanPage() {
                     </Text>
                   )}
 
+                  {hoSo.urlHoSoNangLucSo ? (
+                    <Space wrap size={6}>
+                      <FileTextOutlined />
+                      <a href={hoSo.urlHoSoNangLucSo} target="_blank" rel="noreferrer">
+                        Hồ sơ năng lực số
+                      </a>
+                      <Tag color="geekblue" bordered={false}>
+                        Link năng lực số
+                      </Tag>
+                    </Space>
+                  ) : null}
+
                   {hoSo.thuGioiThieu ? (
                     <Paragraph type="secondary" ellipsis={{ rows: 3, expandable: true, symbol: 'Xem thêm' }} style={{ marginBottom: 0 }}>
                       {hoSo.thuGioiThieu}
@@ -479,6 +494,17 @@ export function HoSoCaNhanPage() {
                 <Button icon={<CloudUploadOutlined />}>{fileMoi || (dangSua?.coFileCv && !xoaFile) ? 'Chọn file khác' : 'Chọn file PDF'}</Button>
               </Upload>
             </Space>
+          </Form.Item>
+
+          <Form.Item
+            name="urlHoSoNangLucSo"
+            label="Link hồ sơ năng lực số (tùy chọn)"
+            rules={[
+              { max: 500, message: 'Tối đa 500 ký tự.' },
+              { pattern: /^https?:\/\//i, message: 'Đường dẫn phải bắt đầu bằng http:// hoặc https://' },
+            ]}
+          >
+            <Input placeholder="https://hosonanglucso.ute.udn.vn/…" maxLength={500} />
           </Form.Item>
 
           {dangSua?.urlFileCv ? (

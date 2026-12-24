@@ -93,6 +93,9 @@ public class HoSoUngTuyenResponse
     /// <summary>Link CV bên ngoài (dữ liệu cũ).</summary>
     public string? UrlFileCv { get; set; }
 
+    /// <summary>Link hồ sơ năng lực số sinh viên đã gắn trong CV dùng khi nộp (nếu có).</summary>
+    public string? UrlHoSoNangLucSo { get; set; }
+
     /// <summary>Hồ sơ có file PDF đính kèm hay không.</summary>
     public bool CoFileCv { get; set; }
 

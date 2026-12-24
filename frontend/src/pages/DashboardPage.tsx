@@ -16,7 +16,7 @@ import {
   TrophyOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { Alert, Button, Card, Col, Row, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, Row, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -27,6 +27,9 @@ import { SCHOOL_NAME_FULL } from '../constants/brand'
 import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { countOf } from '../lib/apiHelpers'
 import { useAsync } from '../lib/hooks'
+import { http } from '../lib/http'
+import type { PagedResult } from '../types/api'
+import type { PhienOjt } from '../types/models'
 import { R, R_QUAN_LY, R_XEM_TOAN_BO } from '../layout/navigation'
 
 const { Text } = Typography
@@ -305,6 +308,13 @@ export function DashboardPage() {
     return results
   }, [vaiTro, vaiTroNoiBo, user?.vaiTroPhu])
 
+  // Sinh viên: phiên chính đang thực tập (hiển thị doanh nghiệp trên tổng quan).
+  const phienHienTai = useAsync(async () => {
+    if (!hasRole(R.SinhVien)) return null
+    const data = await http.get<PagedResult<PhienOjt>>('/phien-ojt', { page: 1, pageSize: 20 })
+    return data.items.find((p) => p.laPhienChinh && p.trangThai === 'DangThucTap') ?? null
+  }, [vaiTro])
+
   const role = meta(VAI_TRO, vaiTro)
   const noiBoRole = vaiTroNoiBo ? meta(VAI_TRO_NOI_BO, vaiTroNoiBo) : null
   const vaiTroPhu = (user?.vaiTroPhu ?? '')
@@ -420,6 +430,46 @@ export function DashboardPage() {
           </Col>
         ))}
       </Row>
+
+      {hasRole(R.SinhVien) ? (
+        <Card
+          className="ojt-dash-card"
+          title="Đang thực tập"
+          style={{ marginTop: 16 }}
+          extra={<Link to="/phien-ojt">Xem phiên thực tập</Link>}
+        >
+          {phienHienTai.loading ? (
+            <Text type="secondary">Đang tải…</Text>
+          ) : phienHienTai.data ? (
+            <Space direction="vertical" size={4}>
+              <Text>
+                <Text type="secondary">Doanh nghiệp: </Text>
+                <Text strong>{phienHienTai.data.tenDoanhNghiep ?? '—'}</Text>
+              </Text>
+              <Text>
+                <Text type="secondary">Vị trí: </Text>
+                {phienHienTai.data.viTriThucTap ?? '—'}
+              </Text>
+              <Text>
+                <Text type="secondary">Mentor: </Text>
+                {phienHienTai.data.tenNhanVien ?? '—'}
+                <Text type="secondary"> · GVHD: </Text>
+                {phienHienTai.data.tenGiangVien ?? '—'}
+              </Text>
+              <Text type="secondary">
+                {phienHienTai.data.ngayBatDau ? dayjs(phienHienTai.data.ngayBatDau).format('DD/MM/YYYY') : '—'}
+                {' → '}
+                {phienHienTai.data.ngayKetThuc ? dayjs(phienHienTai.data.ngayKetThuc).format('DD/MM/YYYY') : '—'}
+              </Text>
+            </Space>
+          ) : (
+            <Text type="secondary">
+              Bạn chưa có phiên thực tập đang diễn ra. Khi được doanh nghiệp tiếp nhận, thông tin nơi thực tập sẽ
+              hiện tại đây.
+            </Text>
+          )}
+        </Card>
+      ) : null}
 
       <Row gutter={[16, 16]} style={{ marginTop: 16 }}>
         <Col xs={24} lg={15}>

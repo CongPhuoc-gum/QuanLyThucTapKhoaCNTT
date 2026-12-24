@@ -238,7 +238,7 @@ export default function App() {
               <Route
                 path="/cham-diem-doanh-nghiep"
                 element={
-                  <RequireRole roles={[R.NhanVienDN, R.Admin]} noiBo={['Mentor', 'CaHai']}>
+                  <RequireRole roles={[R.NhanVienDN, R.Admin, R.SinhVien]} noiBo={['Mentor', 'CaHai']}>
                     <ChamDiemDoanhNghiepPage />
                   </RequireRole>
                 }
@@ -246,7 +246,7 @@ export default function App() {
               <Route
                 path="/cham-diem-san-pham"
                 element={
-                  <RequireRole roles={[R.GiangVien, ...R_VAN_HANH]}>
+                  <RequireRole roles={[R.GiangVien, R.SinhVien, ...R_VAN_HANH]}>
                     <ChamDiemSanPhamPage />
                   </RequireRole>
                 }

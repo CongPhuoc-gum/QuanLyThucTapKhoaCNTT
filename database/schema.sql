@@ -404,6 +404,7 @@ CREATE TABLE ho_so_ca_nhan (
     vi_tri_mong_muon VARCHAR(150),
     thu_gioi_thieu VARCHAR(2000),
     url_file_cv VARCHAR(255),
+    url_ho_so_nang_luc_so VARCHAR(500),
     ten_file_cv VARCHAR(255),
     loai_file_cv VARCHAR(100),
     kich_thuoc_file_cv INT,

@@ -652,6 +652,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.ViTriMongMuon).HasColumnName("vi_tri_mong_muon").HasMaxLength(150);
             e.Property(x => x.ThuGioiThieu).HasColumnName("thu_gioi_thieu").HasMaxLength(2000);
             e.Property(x => x.UrlFileCv).HasColumnName("url_file_cv").HasMaxLength(255);
+            e.Property(x => x.UrlHoSoNangLucSo).HasColumnName("url_ho_so_nang_luc_so").HasMaxLength(500);
             e.Property(x => x.TenFileCv).HasColumnName("ten_file_cv").HasMaxLength(255);
             e.Property(x => x.LoaiFileCv).HasColumnName("loai_file_cv").HasMaxLength(100);
             e.Property(x => x.KichThuocFileCv).HasColumnName("kich_thuoc_file_cv");

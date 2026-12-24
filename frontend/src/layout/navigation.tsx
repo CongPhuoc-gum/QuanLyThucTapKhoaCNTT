@@ -231,14 +231,14 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/cham-diem-doanh-nghiep',
         label: 'Chấm điểm quá trình',
         icon: <CheckSquareOutlined />,
-        roles: [R.NhanVienDN, R.Admin],
+        roles: [R.NhanVienDN, R.Admin, R.SinhVien],
         noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/cham-diem-san-pham',
         label: 'Chấm điểm sản phẩm',
         icon: <StarOutlined />,
-        roles: [R.GiangVien, ...R_VAN_HANH],
+        roles: [R.GiangVien, R.SinhVien, ...R_VAN_HANH],
       },
       {
         path: '/diem-tong-ket',

@@ -20,6 +20,9 @@ public class HoSoCaNhan : BaseEntity, IDeleteAuditable
     /// <summary>Đường dẫn file CV bên ngoài (Drive/OneDrive...) — giữ cho dữ liệu cũ.</summary>
     public string? UrlFileCv { get; set; }
 
+    /// <summary>Link hồ sơ năng lực số (cách tạo CV thứ 2, giữ song song file PDF/nội dung web).</summary>
+    public string? UrlHoSoNangLucSo { get; set; }
+
     /// <summary>Tên file PDF gốc do sinh viên tải lên.</summary>
     public string? TenFileCv { get; set; }
 

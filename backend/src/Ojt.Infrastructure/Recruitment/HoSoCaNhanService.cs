@@ -75,6 +75,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
                 ViTriMongMuon = h.ViTriMongMuon,
                 ThuGioiThieu = h.ThuGioiThieu,
                 UrlFileCv = h.UrlFileCv,
+                UrlHoSoNangLucSo = h.UrlHoSoNangLucSo,
                 TenFileCv = h.TenFileCv,
                 LoaiFileCv = h.LoaiFileCv,
                 KichThuocFileCv = h.KichThuocFileCv,
@@ -106,6 +107,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
                 ViTriMongMuon = h.ViTriMongMuon,
                 ThuGioiThieu = h.ThuGioiThieu,
                 UrlFileCv = h.UrlFileCv,
+                UrlHoSoNangLucSo = h.UrlHoSoNangLucSo,
                 TenFileCv = h.TenFileCv,
                 LoaiFileCv = h.LoaiFileCv,
                 KichThuocFileCv = h.KichThuocFileCv,
@@ -140,6 +142,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             ViTriMongMuon = Chuoi(request.ViTriMongMuon),
             ThuGioiThieu = Chuoi(request.ThuGioiThieu),
             UrlFileCv = Chuoi(request.UrlFileCv),
+            UrlHoSoNangLucSo = KiemTraUrlHoSoNangLucSo(request.UrlHoSoNangLucSo),
             KyNangJson = JsonSerializer.Serialize(request.MaKyNangs.Distinct()),
             KinhNghiemJson = JsonSerializer.Serialize(request.MaKinhNghiems.Distinct()),
             ChungChiJson = JsonSerializer.Serialize(request.MaChungChis.Distinct())
@@ -184,6 +187,8 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         // null = giữ link cũ (dữ liệu cũ); chuỗi rỗng = bỏ link.
         if (request.UrlFileCv is not null)
             hoSo.UrlFileCv = Chuoi(request.UrlFileCv);
+        if (request.UrlHoSoNangLucSo is not null)
+            hoSo.UrlHoSoNangLucSo = KiemTraUrlHoSoNangLucSo(request.UrlHoSoNangLucSo);
         hoSo.KyNangJson = JsonSerializer.Serialize(request.MaKyNangs.Distinct());
         hoSo.KinhNghiemJson = JsonSerializer.Serialize(request.MaKinhNghiems.Distinct());
         hoSo.ChungChiJson = JsonSerializer.Serialize(request.MaChungChis.Distinct());
@@ -419,6 +424,24 @@ public class HoSoCaNhanService : IHoSoCaNhanService
     private static string? Chuoi(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    /// <summary>Link hồ sơ năng lực số: trống = null; có giá trị phải là URL http/https tuyệt đối (422).</summary>
+    private static string? KiemTraUrlHoSoNangLucSo(string? raw)
+    {
+        var giaTri = Chuoi(raw);
+        if (giaTri is null) return null;
+
+        if (!Uri.TryCreate(giaTri, UriKind.Absolute, out var uri)
+            || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            throw new AppException(
+                "Link hồ sơ năng lực số phải là đường dẫn http:// hoặc https:// hợp lệ.",
+                422,
+                new Dictionary<string, string[]> { ["urlHoSoNangLucSo"] = new[] { "Đường dẫn phải bắt đầu bằng http:// hoặc https://" } });
+        }
+
+        return giaTri;
+    }
+
     /// <summary>Mã kỹ năng/kinh nghiệm/chứng chỉ phải thuộc đúng sinh viên.</summary>
     private async Task KiemTraMaThamChieuAsync(string maSinhVien, LuuHoSoCaNhanRequest request, CancellationToken cancellationToken)
     {
@@ -572,6 +595,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             ViTriMongMuon = hoSo.ViTriMongMuon,
             ThuGioiThieu = hoSo.ThuGioiThieu,
             UrlFileCv = hoSo.UrlFileCv,
+            UrlHoSoNangLucSo = hoSo.UrlHoSoNangLucSo,
             CoFileCv = hoSo.TenFileCv is not null || hoSo.DuLieuFileCv is { Length: > 0 } || !string.IsNullOrWhiteSpace(hoSo.FileKey),
             TenFileCv = hoSo.TenFileCv,
             KichThuocFileCv = hoSo.KichThuocFileCv,

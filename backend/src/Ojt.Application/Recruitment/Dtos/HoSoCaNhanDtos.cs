@@ -26,6 +26,10 @@ public class LuuHoSoCaNhanRequest
     [MaxLength(255, ErrorMessage = "Đường dẫn file CV tối đa 255 ký tự.")]
     public string? UrlFileCv { get; set; }
 
+    /// <summary>Link hồ sơ năng lực số (tùy chọn — cách tạo CV thứ 2, giữ song song file PDF/nội dung web).</summary>
+    [MaxLength(500, ErrorMessage = "Link hồ sơ năng lực số tối đa 500 ký tự.")]
+    public string? UrlHoSoNangLucSo { get; set; }
+
     public List<string> MaKyNangs { get; set; } = new();
 
     public List<string> MaKinhNghiems { get; set; } = new();
@@ -50,6 +54,9 @@ public class HoSoCaNhanResponse
 
     /// <summary>Link CV bên ngoài (dữ liệu cũ); ưu tiên file PDF tải lên.</summary>
     public string? UrlFileCv { get; set; }
+
+    /// <summary>Link hồ sơ năng lực số (nếu sinh viên gắn).</summary>
+    public string? UrlHoSoNangLucSo { get; set; }
 
     public bool CoFileCv { get; set; }
     public string? TenFileCv { get; set; }

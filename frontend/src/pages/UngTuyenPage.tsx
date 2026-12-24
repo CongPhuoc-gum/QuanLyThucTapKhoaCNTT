@@ -550,6 +550,14 @@ export function UngTuyenPage() {
                   <Text type="secondary">CV chưa đính kèm file PDF.</Text>
                 )}
 
+                {cv.urlHoSoNangLucSo ? (
+                  <div>
+                    <a href={cv.urlHoSoNangLucSo} target="_blank" rel="noreferrer">
+                      Hồ sơ năng lực số của sinh viên
+                    </a>
+                  </div>
+                ) : null}
+
                 <div>
                   <Text strong>Kỹ năng ({cv.kyNangs.length})</Text>
                   {cv.kyNangs.length ? (
@@ -621,6 +629,14 @@ export function UngTuyenPage() {
             ) : (
               <Text type="secondary">Hồ sơ ứng tuyển này chưa có nội dung CV.</Text>
             )}
+
+            {detail.urlHoSoNangLucSo ? (
+              <div>
+                <a href={detail.urlHoSoNangLucSo} target="_blank" rel="noreferrer">
+                  Hồ sơ năng lực số của sinh viên
+                </a>
+              </div>
+            ) : null}
 
                     </>
                   ),
