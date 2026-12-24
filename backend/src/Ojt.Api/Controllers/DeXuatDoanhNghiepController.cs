@@ -26,9 +26,9 @@ public class DeXuatDoanhNghiepController : ControllerBase
 
     private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 
-    /// <summary>Tạo đề xuất doanh nghiệp mới (giảng viên/giáo vụ/Admin).</summary>
+    /// <summary>Tạo đề xuất doanh nghiệp mới (giảng viên/Admin/lãnh đạo khoa).</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.GiangVien},{VaiTro.Admin},{VaiTro.LanhDaoKhoa}")]
     [ProducesResponseType(typeof(ApiResponse<DeXuatDoanhNghiepResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

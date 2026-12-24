@@ -82,6 +82,9 @@ public class SuaNguoiDungRequest
     [MaxLength(100, ErrorMessage = "Họ tên tối đa 100 ký tự.")]
     public string HoTen { get; set; } = string.Empty;
 
+    /// <summary>Vai trò chính mới; null/trống = giữ nguyên. Chỉ Admin được đổi (service kiểm tra) và không tự đổi của mình.</summary>
+    public string? VaiTro { get; set; }
+
     /// <summary>Vai trò phụ (kiêm nhiệm); null = giữ nguyên, chuỗi rỗng = bỏ hết.</summary>
     public string? VaiTroPhu { get; set; }
 

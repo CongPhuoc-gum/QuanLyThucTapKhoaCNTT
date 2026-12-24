@@ -63,7 +63,7 @@ export function DeXuatDoanhNghiepPage() {
   const { message } = AntdApp.useApp()
   const navigate = useNavigate()
 
-  const canCreate = hasRole(R.GiangVien, ...R_VAN_HANH)
+  const canCreate = hasRole(R.GiangVien, R.LanhDaoKhoa, ...R_VAN_HANH)
   const canDuyet = hasRole(...R_DUYET_TO_TRINH)
   const canQuanLy = hasRole(...R_VAN_HANH)
   const canGuiMail = hasRole(R.GiaoVu, R.TrungBoMon, R.Admin)

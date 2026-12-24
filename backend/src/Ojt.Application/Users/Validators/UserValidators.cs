@@ -103,6 +103,11 @@ public class SuaNguoiDungRequestValidator : AbstractValidator<SuaNguoiDungReques
         RuleFor(x => x.HoTen).NotEmpty().WithMessage("Họ tên không được để trống.")
             .MaximumLength(100).WithMessage("Họ tên tối đa 100 ký tự.");
 
+        RuleFor(x => x.VaiTro)
+            .Must(v => VaiTro.TatCa.Contains(v))
+            .WithMessage("Vai trò chính không hợp lệ.")
+            .When(x => !string.IsNullOrWhiteSpace(x.VaiTro));
+
         RuleFor(x => x.SoDienThoai)
             .Matches(@"^[0-9]{10,11}$").WithMessage("Số điện thoại phải gồm 10-11 chữ số.")
             .When(x => !string.IsNullOrWhiteSpace(x.SoDienThoai));

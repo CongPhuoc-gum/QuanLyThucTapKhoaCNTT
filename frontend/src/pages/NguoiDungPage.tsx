@@ -36,6 +36,7 @@ import {
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { useRef, useState } from 'react'
+import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
@@ -99,6 +100,8 @@ interface NguoiDungFormValues {
 /** Quản lý tài khoản người dùng (P1.4–P1.7): cấp mới, sửa, khóa, mở khóa, import hàng loạt. */
 export function NguoiDungPage() {
   const { message } = AntdApp.useApp()
+  const { hasRole } = useAuth()
+  const laAdmin = hasRole(R.Admin)
 
   const [vaiTro, setVaiTro] = useState<string | undefined>(undefined)
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
@@ -210,6 +213,8 @@ export function NguoiDungPage() {
       if (editing) {
         await http.put(`/nguoi-dung/${editing.maNguoiDung}`, {
           hoTen: values.hoTen.trim(),
+          // Chỉ Admin đổi được vai trò chính (backend kiểm tra); để nguyên khi không đổi.
+          vaiTro: values.vaiTro || undefined,
           // Chuỗi rỗng = bỏ hết vai trò phụ; null = giữ nguyên.
           vaiTroPhu: values.vaiTroPhu ?? '',
           soDienThoai: values.soDienThoai?.trim() || null,
@@ -769,7 +774,7 @@ export function NguoiDungPage() {
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="vaiTro" label="Vai trò" rules={[{ required: true, message: 'Chọn vai trò.' }]}>
-                <Select disabled={Boolean(editing)} options={VAI_TRO_OPTIONS} />
+                <Select disabled={Boolean(editing) && !laAdmin} options={VAI_TRO_OPTIONS} />
               </Form.Item>
             </Col>
           </Row>

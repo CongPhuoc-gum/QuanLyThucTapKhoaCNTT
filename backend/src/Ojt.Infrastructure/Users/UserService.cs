@@ -189,7 +189,27 @@ public class UserService : IUserService
             .FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy người dùng.");
 
-        var truoc = new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTroPhu };
+        var truoc = new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTro, nguoiDung.VaiTroPhu };
+
+        // Đổi vai trò chính: chỉ Admin (chính), không tự đổi của mình, không chuyển sang SinhVien/NhanVienDN
+        // (hai nhóm đó cần hồ sơ sinh_vien/nhan_vien_dn riêng — tạo tài khoản mới thay vì đổi).
+        var vaiTroMoi = string.IsNullOrWhiteSpace(request.VaiTro) ? null : request.VaiTro.Trim();
+        if (vaiTroMoi is not null && vaiTroMoi != nguoiDung.VaiTro)
+        {
+            if (!string.Equals(_currentUser.VaiTro, VaiTro.Admin, StringComparison.Ordinal))
+                throw AppException.Forbidden("Chỉ Admin được đổi vai trò chính của tài khoản.");
+            if (nguoiDung.Id == _currentUser.MaNguoiDung)
+                throw new AppException("Không thể tự đổi vai trò chính của chính mình.", 422);
+            if (vaiTroMoi is not (VaiTro.GiangVien or VaiTro.GiaoVu or VaiTro.Admin
+                or VaiTro.LanhDaoKhoa or VaiTro.TrungKhoa or VaiTro.TrungBoMon))
+                throw new AppException(
+                    "Không chuyển trực tiếp sang vai trò SinhVien/NhanVienDN bằng chức năng này; hãy tạo tài khoản mới kèm hồ sơ tương ứng.",
+                    422);
+            nguoiDung.VaiTro = vaiTroMoi;
+            // Vai trò phụ chỉ hợp lệ khi vai trò chính là GiangVien/GiaoVu/Admin — chuyển sang lãnh đạo thì bỏ phụ cũ.
+            if (vaiTroMoi is VaiTro.LanhDaoKhoa or VaiTro.TrungKhoa or VaiTro.TrungBoMon)
+                nguoiDung.VaiTroPhu = null;
+        }
 
         nguoiDung.HoTen = request.HoTen.Trim();
         nguoiDung.SoDienThoai = request.SoDienThoai;
@@ -212,7 +232,7 @@ public class UserService : IUserService
             HanhDong.Sua, TenBang.NguoiDung, nguoiDung.Id,
             moTa: "Cập nhật thông tin người dùng",
             giaTriCu: truoc,
-            giaTriMoi: new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTroPhu },
+            giaTriMoi: new { nguoiDung.HoTen, nguoiDung.SoDienThoai, nguoiDung.DiaChiThuongTru, nguoiDung.VaiTro, nguoiDung.VaiTroPhu },
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);

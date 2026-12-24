@@ -311,6 +311,75 @@ public class UserServiceTests
         Assert.Equal(409, ex.StatusCode);
     }
 
+    [Fact]
+    public async Task Sua_AdminDoiVaiTroChinhSangLanhDaoKhoa_XoaVaiTroPhu()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+
+        var tao = await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Cô Lệ Test",
+            Email = "le-test@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            VaiTroPhu = "TrungBoMon",
+            HoSo = new HoSoRequest { MaSoGiangVien = "GVLE01" }
+        });
+
+        var kq = await service.SuaAsync(tao.MaNguoiDung, new SuaNguoiDungRequest
+        {
+            HoTen = "Cô Lệ Test",
+            VaiTro = VaiTro.LanhDaoKhoa
+        });
+
+        Assert.Equal(VaiTro.LanhDaoKhoa, kq.VaiTro);
+        Assert.True(string.IsNullOrEmpty(kq.VaiTroPhu));
+    }
+
+    [Fact]
+    public async Task Sua_GiaoVuDoiVaiTroChinh_BiCam403()
+    {
+        await using var db = TestSupport.TaoDb();
+        var tao = await TaoService(db).TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Test",
+            Email = "gv-test2@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { MaSoGiangVien = "GVTEST2" }
+        });
+
+        var giaoVu = TaoService(db, new FakeCurrentUser { VaiTro = VaiTro.GiaoVu });
+        var ex = await Assert.ThrowsAsync<AppException>(() => giaoVu.SuaAsync(tao.MaNguoiDung, new SuaNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Test",
+            VaiTro = VaiTro.LanhDaoKhoa
+        }));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sua_AdminDoiSangSinhVien_BiCam422()
+    {
+        await using var db = TestSupport.TaoDb();
+        var service = TaoService(db);
+        var tao = await service.TaoAsync(new TaoNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Test",
+            Email = "gv-test3@ute.udn.vn",
+            VaiTro = VaiTro.GiangVien,
+            HoSo = new HoSoRequest { MaSoGiangVien = "GVTEST3" }
+        });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.SuaAsync(tao.MaNguoiDung, new SuaNguoiDungRequest
+        {
+            HoTen = "Giảng Viên Test",
+            VaiTro = VaiTro.SinhVien
+        }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
     // ---------------------------------------------------------------------
     // P1.7 — import tài khoản hàng loạt (file Excel)
     // ---------------------------------------------------------------------
