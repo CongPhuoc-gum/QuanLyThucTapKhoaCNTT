@@ -239,7 +239,19 @@ export function DotOjtPage() {
     form.setFieldValue('hanNopDiem', ketThuc.add(1, 'month').endOf('day'))
   }
 
-  const submit = async (values: DotFormValues) => {
+  const submit = async (giaTriMount: DotFormValues) => {
+    // onFinish chỉ trả field đang mount ở bước cuối; field các bước trước (đã unmount) bị thiếu
+    // dù Form preserve → lấy toàn bộ từ store rồi phủ field đang mount (bỏ qua giá trị undefined).
+    const values: DotFormValues = { ...(form.getFieldsValue(true) as DotFormValues) }
+    for (const [k, val] of Object.entries(giaTriMount ?? {})) {
+      if (val !== undefined) (values as unknown as Record<string, unknown>)[k] = val
+    }
+    if (!values.thoiGian?.[0] || !values.thoiGian?.[1]) {
+      message.error('Thiếu thời gian đợt — quay lại bước 2 để chọn lại.')
+      setBuoc(1)
+      return
+    }
+
     if (tongTrongSo !== 100) {
       message.error(`Tổng trọng số các thành phần điểm phải bằng 100 (hiện tại ${tongTrongSo}).`)
       return
@@ -772,7 +784,20 @@ export function DotOjtPage() {
             { title: 'Trọng số & xác nhận' },
           ]}
         />
-        <Form<DotFormValues> form={form} layout="vertical" preserve onFinish={submit} onValuesChange={khiDoiGiaTri}>
+        <Form<DotFormValues>
+          form={form}
+          layout="vertical"
+          preserve
+          onFinish={submit}
+          onValuesChange={khiDoiGiaTri}
+          onFinishFailed={({ errorFields }) => {
+            // Lỗi validate ở bước trước không hiện tại bước cuối → nhảy về bước chứa lỗi và báo rõ, tránh cảm giác "bấm không chạy".
+            const cacTen = errorFields.flatMap((e) => e.name.map(String))
+            if (cacTen.some((n) => ['tenDot', 'hocKy', 'namHoc', 'maHocPhanLienKet'].includes(n))) setBuoc(0)
+            else if (cacTen.some((n) => ['thoiGian', 'hanUngTuyen', 'ngayChotDanhSach', 'hanNopDiem', 'ngayCongBoDiem'].includes(n))) setBuoc(1)
+            message.error('Chưa lưu được đợt — kiểm tra lại các trường được đánh dấu.')
+          }}
+        >
           {buoc === 0 ? (
           <>
           <Row gutter={12}>
