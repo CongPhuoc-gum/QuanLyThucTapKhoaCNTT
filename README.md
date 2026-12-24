@@ -10,6 +10,16 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 - Hướng dẫn deploy lại: [`deploy/README.md`](deploy/README.md).
 - Đây là môi trường demo; không nhập dữ liệu cá nhân thật.
 
+## Deploy lên Vercel — vì sao push GitHub rồi mà web chưa đổi?
+
+Project Vercel `ojt-ute` hiện deploy **bằng CLI từ máy dev** (`vercel --prod --regions sin1` ở thư mục gốc repo) — các lần lên sóng gần đây đều đi đường này, **không phải** Git push tự động kích hoạt. Vercel chỉ tự deploy khi **cả ba** điều kiện đúng:
+
+1. Project đã nối GitHub repo (Vercel Dashboard → Project `ojt-ute` → Settings → Git → Connected Repository);
+2. Push vào đúng **Production Branch** (thường là `main`) — push nhánh `feature/*` chỉ sinh bản Preview, không đổi bản production;
+3. Auto Deploy đang bật (mặc định bật khi nối Git lần đầu).
+
+Nếu push `main` mà ~2 phút sau web vẫn cũ: vào Dashboard → **Deployments** xem có deployment mới không (có mà lỗi → mở log xem build fail ở đâu); không có deployment nào → webhook GitHub ↔ Vercel bị đứt: ngắt kết nối rồi nối lại ở Settings → Git. Cách chắc chắn nhất hiện nay: commit + push, rồi ở thư mục gốc chạy `vercel --prod --regions sin1` (CLI deploy chính code trong thư mục hiện tại — nhớ commit trước để bản trên web khớp GitHub). Nếu schema đổi, áp migration lên Neon **trước** khi deploy code (xem `deploy/README.md` mục 5).
+
 ## Công nghệ
 
 | Lớp | Công nghệ |
@@ -43,7 +53,7 @@ Hệ thống quản lý thực tập tốt nghiệp cho Khoa Công nghệ số (
 │   ├── nginx.conf               # SPA fallback + proxy /api → api:80
 │   └── src/                     # React Router + Ant Design (8 vai trò)
 ├── database/
-│   ├── schema.sql               # DDL 34 bảng PostgreSQL
+│   ├── schema.sql               # DDL 49 bảng PostgreSQL
 │   ├── seed.sql                 # Dữ liệu mẫu (9 tài khoản, đợt OJT, rubric...)
 │   └── migrations/              # Script nâng cấp cho volume đã có dữ liệu
 ├── docker-compose.yml           # postgres + redis + mailhog + api + frontend + pgadmin
@@ -140,7 +150,7 @@ Get-ChildItem database\migrations\*.sql | Sort-Object Name | ForEach-Object {
 }
 ```
 
-Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **34**
+Kiểm tra: `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';` → **49**
 
 ### 3. Backend
 
@@ -185,13 +195,14 @@ Màn hình theo vai trò:
 
 | Vai trò | Khu chức năng |
 |---------|---------------|
-| Sinh viên | Tổng quan, **bảng tin thực tập** (`/bang-tin`), bài tuyển dụng + ứng tuyển (chọn CV), **hồ sơ cá nhân (nhiều CV)**, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, điểm của tôi, thông báo |
+| Sinh viên | Tổng quan (**thẻ “Đang thực tập”** hiện doanh nghiệp/vị trí/GVHD), **bảng tin thực tập** (`/bang-tin`), bài tuyển dụng + ứng tuyển (chọn CV), **hồ sơ cá nhân (nhiều CV — PDF, nội dung web hoặc link hồ sơ năng lực số)**, phiên thực tập, nhật ký tuần, bài nộp, tờ trình DN ngoài, **xem phiếu chấm DN/GV của mình khi đã chấm**, điểm của tôi, thông báo |
 | Nhân viên DN — **HR** | Tổng quan, bài tuyển dụng (đăng/sửa/đóng), hồ sơ ứng tuyển (lọc, mời PV, kết quả, **gán mentor**), phiên thực tập, thông báo. **Không** duyệt nhật ký / chấm điểm |
 | Nhân viên DN — **Mentor** | Tổng quan, hồ sơ & phiên **được gán**, duyệt nhật ký, chấm điểm quá trình, chấm bài nộp, rubric. **Không** đăng/sửa/đóng bài, không gán mentor |
 | Nhân viên DN — **Cả hai** | Làm được cả HR và Mentor (kiêm nhiệm) |
-| Giảng viên | Tổng quan, phiên thực tập, đánh giá/duyệt thay nhật ký, **chấm điểm bài nộp (0–10)**, rubric, chấm điểm sản phẩm, điểm tổng kết, **thêm SV vào bài tuyển dụng** |
-| Giáo vụ / Admin | Toàn bộ: đợt OJT, duyệt/đóng bài tuyển dụng, gán mentor, phiên, lịch nộp, tờ trình, rubric, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản, nhật ký hệ thống, thông báo. **Không chấm/duyệt bài nộp** (chỉ xem) |
-| Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, **tờ trình DN ngoài**, điểm tổng kết, thống kê điểm. **Không** xem bài nộp / phiếu chấm |
+| Giảng viên | Tổng quan, phiên thực tập, đánh giá/duyệt thay nhật ký, **chấm điểm bài nộp (0–10)**, rubric, chấm điểm sản phẩm, thành viên **hội đồng chấm mù**, điểm tổng kết, **thêm SV vào bài tuyển dụng** |
+| Giáo vụ (đã thu hẹp) | **Gửi thư/thông báo** (trang Gửi mail) + **cấp/đặt lại mật khẩu tài khoản**. Các nghiệp vụ vận hành (đợt, bài, phiên…) chuyển sang Trưởng bộ môn/Admin |
+| Admin | Toàn bộ quản trị: đợt OJT, duyệt/đóng bài, gán mentor, phiên, lịch nộp, tờ trình, rubric, hội đồng, xác minh chứng chỉ, điểm tổng kết + dashboard + CSV, tài khoản (**kể cả đổi vai trò chính**), nhật ký hệ thống, thông báo. **Không chấm/duyệt bài nộp** (chỉ xem) |
+| Lãnh đạo khoa / Trung khoa / Trung bộ môn | Xem (chỉ đọc): đợt, bài tuyển dụng, phiên, nhật ký, **đề xuất + tờ trình DN ngoài** (Lãnh đạo khoa tạo được đề xuất DN), điểm tổng kết, thống kê điểm. **Không** xem bài nộp / phiếu chấm. Gồm cả tài khoản **Lãnh đạo nhà trường** (`lanhdaonhatruong@ute.udn.vn`, vai trò Lãnh đạo khoa) |
 
 ### 5. Test
 
@@ -211,7 +222,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\smoke-test.p
 
 Script tự khởi động API ở cổng 5080, chạy **409 test case** (happy path + 401/403/404/409/422/423, phủ P1 → P5 + HR/Mentor), dọn dữ liệu test + khoá Redis rồi tắt API. Kết quả mong đợi: `409/409 PASS`.
 
-Unit test: **215/215 PASS**, build `0 warning / 0 error`.
+Unit test: **396/396 PASS**, build `0 warning / 0 error`.
 
 | Tham số | Ý nghĩa |
 |---------|---------|
@@ -238,6 +249,8 @@ Mật khẩu mặc định khi giáo vụ cấp tài khoản mới: **`Abc123456
 > Bảng trên áp dụng cho **seed local**. Bản demo online dùng cùng mật khẩu mặc định
 > `Abc123456@` cho mọi tài khoản (xem `deploy/README.md`).
 
+> Tài khoản demo online bổ sung: `nthquyen@ute.udn.vn` (Giảng viên kiêm Trưởng bộ môn), `htmle@ute.udn.vn` (**nay là Lãnh đạo khoa chính thức** — chuyển từ vai trò chính Giảng viên ngày 24/12/2026), `lanhdaonhatruong@ute.udn.vn` (Lãnh đạo nhà trường, vai trò Lãnh đạo khoa), SV Phước `22115141122115@sv.ute.udn.vn` — mật khẩu đều `Abc123456@`. Đổi vai trò chính của tài khoản: Admin sửa trong màn Tài khoản (ô Vai trò bật khi Admin đăng nhập; backend chặn Giáo vụ đổi vai trò chính, tự đổi của mình, và chuyển sang SinhVien/NhanVienDN).
+
 ### Dữ liệu demo cho giao diện
 
 `seed.sql` chỉ có dữ liệu danh mục (đợt, lịch, rubric, tài khoản). Để có dữ liệu đầy đủ cho mọi màn hình, chạy script gọi API thật theo đúng luồng nghiệp vụ:
@@ -259,6 +272,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File backend\scripts\demo-seed.ps
 Kết quả: 3 bài tuyển dụng (1 đã duyệt, 1 trả về, 1 chờ duyệt) do **HR** đăng, 1 hồ sơ ứng tuyển đã tiếp nhận và **gán mentor**, 1 phiên OJT, nhật ký tuần, lịch nộp + bài nộp, tờ trình DN ngoài đã duyệt, 2 chứng chỉ, kỹ năng/kinh nghiệm, phiếu chấm DN + GV, điểm tổng kết đã khoá 87.5, thông báo và nhật ký hệ thống. Script chạy lại an toàn (bỏ qua bản ghi đã có). Có thể chạy gọn bằng `.\run.ps1 -Demo`.
 
 Muốn khôi phục trạng thái "bắt buộc đổi mật khẩu lần đầu" như seed: `UPDATE nguoi_dung SET phai_doi_mat_khau = TRUE WHERE vai_tro <> 'Admin';`.
+
+## Nghiệp vụ bổ sung (góp ý giảng viên 24/12/2026)
+
+- **Ngành của trường**: bảng `nganh` gồm 17 ngành; `sinh_vien.ma_nganh` + `bai_tuyen_dung.ma_nganh` (để trống = tuyển mọi ngành, SV ngành khác ứng tuyển bình thường); lọc/tag ngành ở danh sách bài + bảng tin; SV tự chọn ngành trong Hồ sơ cá nhân (`GET/PUT /ho-so-sinh-vien/thong-tin`).
+- **Tạo đợt gắn QLDT**: bắt buộc chọn học phần **đã có mã QLDT** (chỉ học phần đã import/đồng bộ từ QLDT mới tạo đợt được; thiếu/không phải QLDT → 422); ngày bắt đầu đợt không trước ngày hiệu lực QLDT (`hoc_phan.ngay_hieu_luc`); hạn nộp điểm tự tính = **ngày kết thúc + 1 tháng** (cuối ngày giờ VN; ngày kết thúc mặc định = ngày bắt đầu + 5 tháng ⇒ hạn = bắt đầu + 6 tháng). **Không còn thời gian thực tập cấp đợt** — mỗi SV một khoảng riêng nằm ở phiên OJT.
+- **Đăng ký môn theo đợt**: import Excel từng học phần (Học kỳ doanh nghiệp / Thực tập tốt nghiệp), mỗi SV 1 học phần/đợt; Trưởng bộ môn/Admin import được ngay trong wizard tạo đợt (tự mở hộp import sau khi tạo xong); SV xem học phần đã đăng ký ở `/dang-ky-cua-toi`.
+- **Mẫu chấm điểm (rubric)**: ở bước “Thành phần điểm” khi tạo đợt, **Import mẫu chấm điểm** từ Excel (sheet `TieuChi`: `Loai` DN/GV, `TenBo`, `TenTieuChi`, `MoTa` gắn CLO, `DiemToiDa` — tổng mỗi bộ đúng **10 điểm**, hệ thống quy đổi ×10 ra trọng số %) để tạo bộ rubric cho đợt; DN/GV chấm từng tiêu chí 0–10 ngay trên web thay vì mở Excel. Mẫu từ đề cương chi tiết nằm ở `chamdiem/mau_cham_diem_*.xlsx`. Hội đồng chấm mù 0–10 theo đường riêng (không dùng rubric DN/GV).
+- **Hội đồng**: Trưởng bộ môn tạo hàng loạt theo đợt (wizard chia SV đều vòng tròn theo lớp/MSSV; mỗi SV tối đa 1 hội đồng/đợt); GV thành viên nhập điểm mù (chưa đủ thành viên thì không thấy điểm nhau); đủ thành viên → điểm hội đồng = trung bình × 10 vào thành phần điểm.
+- **Đơn SV đổi chỗ / làm thêm DN thứ 2**: phải được Trưởng bộ môn/Trưởng khoa/Admin duyệt trước (“giấy xin phép”); duyệt đổi chỗ → phiên cũ chuyển `Rut` (giữ nguyên ngày đã thực tập + lý do), tạo phiên chính mới ở DN đích; DN mới chỉ thấy CV/hồ sơ ứng tuyển, không thấy lịch sử phiên ở DN cũ.
+- **CV cách 2 — hồ sơ năng lực số**: ngoài file PDF/nội dung web, SV gắn link `url_ho_so_nang_luc_so` (validate http/https); hiện trên thẻ CV và trong chi tiết hồ sơ ứng tuyển để DN/GV bấm xem.
+- **Đề xuất doanh nghiệp**: **không bắt buộc thông tin HR/Mentor** (chỉ cần thông tin doanh nghiệp + liên hệ); cấp tài khoản HR/Mentor chỉ khi đề xuất có email; Lãnh đạo khoa cũng tạo được đề xuất.
+- **Doanh nghiệp thật**: 10 DN từ danh sách Khoa cấp (`DSDoanhNghiep_UTE_CNS.xlsx`) đã nạp qua luồng Đề xuất → Duyệt → Tạo DN (chống trùng theo MST chuẩn hoá, trạng thái Đang hợp tác, người đại diện/số lượng max nằm ở ghi chú); dữ liệu mẫu seed (DN Sao Việt + tài khoản `hr01`/`mentor01`) được giữ cho demo. Lưu ý MST của VNNIC trong file gốc bất thường (`02435564944(909`) — cần Khoa xác nhận lại.
 
 ## API đã có (P1)
 
@@ -292,19 +317,19 @@ Quy tắc nghiệp vụ P1:
 |--------|----------|-------|
 | GET | `/api/v1/dot-ojt` | Đã đăng nhập |
 | GET | `/api/v1/dot-ojt/{maDot}` | Đã đăng nhập |
-| POST | `/api/v1/dot-ojt` | Admin, GiaoVu |
-| PUT | `/api/v1/dot-ojt/{maDot}` | Admin, GiaoVu |
-| PATCH | `/api/v1/dot-ojt/{maDot}/trang-thai` | Admin, GiaoVu |
-| DELETE | `/api/v1/dot-ojt/{maDot}` | Admin, GiaoVu |
+| POST | `/api/v1/dot-ojt` | TrungBoMon, Admin |
+| PUT | `/api/v1/dot-ojt/{maDot}` | TrungBoMon, Admin |
+| PATCH | `/api/v1/dot-ojt/{maDot}/trang-thai` | TrungBoMon, Admin |
+| DELETE | `/api/v1/dot-ojt/{maDot}` | TrungBoMon, Admin |
 | GET | `/api/v1/bai-tuyen-dung` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/bai-tuyen-dung/ky-nang` | Đã đăng nhập |
 | GET | `/api/v1/bai-tuyen-dung/{maBai}` | Đã đăng nhập (DataScope) |
 | POST | `/api/v1/bai-tuyen-dung` | NhanVienDN (HR/CaHai) |
 | PUT | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN (HR/CaHai) |
-| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/duyet` | Admin, GiaoVu |
-| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/tra-ve` | Admin, GiaoVu |
-| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/dong` | NhanVienDN (HR/CaHai), Admin, GiaoVu |
-| DELETE | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN (HR/CaHai), Admin, GiaoVu |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/duyet` | TrungBoMon, Admin |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/tra-ve` | TrungBoMon, Admin |
+| PATCH | `/api/v1/bai-tuyen-dung/{maBai}/dong` | NhanVienDN (HR/CaHai), Admin |
+| DELETE | `/api/v1/bai-tuyen-dung/{maBai}` | NhanVienDN (HR/CaHai), Admin |
 | GET | `/api/v1/ung-tuyen` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/ung-tuyen/{maHoSo}` | Đã đăng nhập (DataScope) |
 | POST | `/api/v1/ung-tuyen` | SinhVien (bắt buộc `maHoSoCaNhan`) |
@@ -317,7 +342,7 @@ Quy tắc nghiệp vụ P1:
 Quy tắc nghiệp vụ P2:
 
 - `dot_ojt`: unique `(hoc_ky, nam_hoc)`; trạng thái `ChuanBi → DangDienRa → DaKetThuc → DaKhoa`; tổng trọng số DN + GV phải bằng 100; chỉ xoá được đợt `ChuanBi` chưa có bài tuyển dụng.
-- `bai_tuyen_dung`: **HR** (hoặc `CaHai`) đăng → `ChoDuyet` (SV chưa thấy) → Giáo vụ **duyệt** mới hiện cho SV; có thể **trả về** kèm lý do (HR sửa xong quay lại `ChoDuyet`); bài lưu `ma_hr_phu_trach`. Bài đã duyệt không xoá được, chỉ **đóng**: DN chỉ đóng khi `soLuongConLai = 0`; Giáo vụ/Admin đóng được mọi bài đã duyệt (spam/sai nội dung) + thông báo cho DN + audit.
+- `bai_tuyen_dung`: **HR** (hoặc `CaHai`) đăng → `ChoDuyet` (SV chưa thấy) → Trưởng bộ môn/Admin **duyệt** mới hiện cho SV; có thể **trả về** kèm lý do (HR sửa xong quay lại `ChoDuyet`); bài lưu `ma_hr_phu_trach`, chọn được **ngành tuyển dụng** (`ma_nganh`, để trống = mọi ngành). Bài đã duyệt không xoá được, chỉ **đóng**: DN chỉ đóng khi `soLuongConLai = 0`; Admin đóng được mọi bài đã duyệt (spam/sai nội dung) + thông báo cho DN + audit.
 - `ho_so_ung_tuyen`: mỗi SV chỉ 1 hồ sơ / bài (unique `(ma_sinh_vien, ma_bai)`); khi ứng tuyển **bắt buộc chọn 1 CV** (`maHoSoCaNhan`) thuộc chính SV, thiếu hoặc CV của người khác → 422.
 - **HR / Mentor trong DN**: HR lọc – xét – mời PV – nhập kết quả – **gán mentor**; Mentor chỉ thấy hồ sơ/phiên/bài nộp **được gán**. Khi tiếp nhận, nếu DN đã có mentor thì **bắt buộc chọn mentor**; HR `CaHai` không chọn thì tự gán chính mình. Mentor thuần không đăng/sửa/đóng bài, không xét hồ sơ (403).
 - **Thêm SV trực tiếp**: Giảng viên/Giáo vụ/Admin thêm SV vào bài đã duyệt (`POST /ung-tuyen/them-sinh-vien`), trạng thái `TiepNhan`, bỏ qua hạn nộp/chỉ tiêu; nếu bài còn slot thì trừ slot, có audit + thông báo.
@@ -338,10 +363,10 @@ Mọi response theo envelope:
 |--------|----------|-------|
 | GET | `/api/v1/phien-ojt` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/phien-ojt/{maPhien}` | Đã đăng nhập (DataScope) |
-| POST | `/api/v1/phien-ojt` | Admin, GiaoVu |
-| PUT | `/api/v1/phien-ojt/{maPhien}` | Admin, GiaoVu |
-| PATCH | `/api/v1/phien-ojt/{maPhien}/trang-thai` | Admin, GiaoVu |
-| DELETE | `/api/v1/phien-ojt/{maPhien}` | Admin, GiaoVu |
+| POST | `/api/v1/phien-ojt` | TrungBoMon, Admin |
+| PUT | `/api/v1/phien-ojt/{maPhien}` | TrungBoMon, Admin |
+| PATCH | `/api/v1/phien-ojt/{maPhien}/trang-thai` | TrungBoMon, Admin |
+| DELETE | `/api/v1/phien-ojt/{maPhien}` | TrungBoMon, Admin |
 | GET | `/api/v1/nhat-ky-tuan` | Đã đăng nhập (DataScope) |
 | GET | `/api/v1/nhat-ky-tuan/{maNhatKy}` | Đã đăng nhập (DataScope) |
 | POST | `/api/v1/nhat-ky-tuan` | SinhVien |
@@ -403,13 +428,13 @@ Quy tắc nghiệp vụ P3:
 |--------|----------|-------|
 | GET | `/api/v1/rubrics` | Đã đăng nhập |
 | GET | `/api/v1/rubrics/{maBoRubric}` | Đã đăng nhập |
-| POST | `/api/v1/rubrics` | Admin, GiaoVu |
-| PUT | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu |
-| PATCH | `/api/v1/rubrics/{maBoRubric}/trang-thai` | Admin, GiaoVu |
-| DELETE | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu |
-| POST | `/api/v1/rubrics/{maBoRubric}/tieu-chi` | Admin, GiaoVu |
-| PUT | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
-| DELETE | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu |
+| POST | `/api/v1/rubrics` | Admin, GiaoVu, TrungBoMon |
+| PUT | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu, TrungBoMon |
+| PATCH | `/api/v1/rubrics/{maBoRubric}/trang-thai` | Admin, GiaoVu, TrungBoMon |
+| DELETE | `/api/v1/rubrics/{maBoRubric}` | Admin, GiaoVu, TrungBoMon |
+| POST | `/api/v1/rubrics/{maBoRubric}/tieu-chi` | Admin, GiaoVu, TrungBoMon |
+| PUT | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu, TrungBoMon |
+| DELETE | `/api/v1/rubrics/{maBoRubric}/tieu-chi/{maTieuChi}` | Admin, GiaoVu, TrungBoMon |
 | GET | `/api/v1/danh-gia-thuc-tap` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
 | GET | `/api/v1/danh-gia-thuc-tap/{maDanhGia}` | Đã đăng nhập (DataScope; lãnh đạo → 403) |
 | POST | `/api/v1/danh-gia-thuc-tap` | NhanVienDN (Mentor/CaHai) |
