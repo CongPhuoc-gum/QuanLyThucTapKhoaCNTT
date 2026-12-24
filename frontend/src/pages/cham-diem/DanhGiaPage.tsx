@@ -1,4 +1,4 @@
-import { CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AppstoreOutlined, CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -30,6 +30,7 @@ import { http, toApiError } from '../../lib/http'
 import { R, R_VAN_HANH } from '../../layout/navigation'
 import type { PagedResult } from '../../types/api'
 import type { DotOjt, PhieuDanhGia } from '../../types/models'
+import { ChamDiemLuoiModal } from './ChamDiemLuoiModal'
 import { PhieuChamModal } from './PhieuChamModal'
 
 interface Props {
@@ -67,6 +68,7 @@ export function DanhGiaPage({ loai }: Props) {
 
   const [detail, setDetail] = useState<PhieuDanhGia | null>(null)
   const [formOpen, setFormOpen] = useState(false)
+  const [luoiOpen, setLuoiOpen] = useState(false)
   const [editing, setEditing] = useState<PhieuDanhGia | null>(null)
   const [confirmTarget, setConfirmTarget] = useState<PhieuDanhGia | null>(null)
   const [confirmForm] = Form.useForm<{ xacNhan: boolean; ghiChu?: string }>()
@@ -211,16 +213,21 @@ export function DanhGiaPage({ loai }: Props) {
               Làm mới
             </Button>
             {canCham ? (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => {
-                  setEditing(null)
-                  setFormOpen(true)
-                }}
-              >
-                Chấm điểm
-              </Button>
+              <>
+                <Button icon={<AppstoreOutlined />} onClick={() => setLuoiOpen(true)}>
+                  Chấm dạng lưới theo đợt
+                </Button>
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => {
+                    setEditing(null)
+                    setFormOpen(true)
+                  }}
+                >
+                  Chấm điểm
+                </Button>
+              </>
             ) : null}
           </Space>
         }
@@ -384,6 +391,15 @@ export function DanhGiaPage({ loai }: Props) {
         onClose={() => setFormOpen(false)}
         onSaved={list.reload}
       />
+
+      {luoiOpen ? (
+        <ChamDiemLuoiModal
+          loai={loai}
+          open={luoiOpen}
+          onClose={() => setLuoiOpen(false)}
+          onSaved={list.reload}
+        />
+      ) : null}
 
       <Modal
         open={Boolean(confirmTarget)}

@@ -1,4 +1,4 @@
-import { MailOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { BankOutlined, MailOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -20,19 +20,22 @@ import {
   Tag,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { NHOM_PHAN_CONG, TRANG_THAI_TUYEN, TRANG_THAI_YEU_CAU_SLOT } from '../constants/labels'
-import { useAsync } from '../lib/hooks'
+import { taiHetTheoTrang, useAsync } from '../lib/hooks'
+import { useDoanhNghiepOptions } from '../lib/lookups'
 import { http, toApiError } from '../lib/http'
 import { R, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type {
   BaiTuyenDung,
+  DangKyMon,
   DotOjt,
+  PhienOjt,
   GanGvhdItem,
   GvhdConfirmKetQua,
   GvhdPreview,
@@ -125,6 +128,83 @@ export function PhanCongPage() {
 
   const reloadSauThaoTac = () => {
     duLieu.reload()
+  }
+
+  // ---- Gán tập trung cả lớp vào 1 công ty (KTPPM / Công nghệ mới): SV không tự tìm DN,
+  // TBM chọn 1 doanh nghiệp chịu được số lượng lớn rồi hệ thống tạo phiên cho toàn bộ SV đã đăng ký môn đó.
+  const [tapTrungDn, setTapTrungDn] = useState<string | undefined>(undefined)
+  const [tapTrungHp, setTapTrungHp] = useState<string | undefined>(undefined)
+  const [dangGanTapTrung, setDangGanTapTrung] = useState(false)
+  const dnTapTrung = useDoanhNghiepOptions(canGhi)
+
+  const dangKyTapTrung = useAsync(async () => {
+    if (!maDot) return [] as DangKyMon[]
+    const res = await taiHetTheoTrang<DangKyMon>((page, pageSize) =>
+      http.get<PagedResult<DangKyMon>>(`/dot-ojt/${maDot}/dang-ky`, { page, pageSize }),
+    )
+    return res.items.filter((d) => d.trangThai === 'DaDangKy')
+  }, [maDot])
+
+  const phienTapTrung = useAsync(async () => {
+    if (!maDot) return [] as PhienOjt[]
+    const res = await taiHetTheoTrang<PhienOjt>((page, pageSize) =>
+      http.get<PagedResult<PhienOjt>>('/phien-ojt', { page, pageSize, maDot }),
+    )
+    return res.items
+  }, [maDot])
+
+  const cacHocPhanTapTrung = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const d of dangKyTapTrung.data ?? []) map.set(d.maHocPhan, `${d.tenHocPhan} (${d.loaiMon === 'ThucTapTotNghiep' ? 'TTTN' : 'HKDN'})`)
+    return [...map.entries()].map(([value, label]) => ({ value, label }))
+  }, [dangKyTapTrung.data])
+
+  const svTapTrung = useMemo(() => {
+    if (!tapTrungHp) return [] as DangKyMon[]
+    const daCoPhien = new Set(
+      (phienTapTrung.data ?? []).filter((p) => p.laPhienChinh && p.trangThai === 'DangThucTap').map((p) => p.maSinhVien),
+    )
+    return (dangKyTapTrung.data ?? []).filter((d) => d.maHocPhan === tapTrungHp && !daCoPhien.has(d.maSinhVien))
+  }, [dangKyTapTrung.data, phienTapTrung.data, tapTrungHp])
+
+  const ganTapTrung = async () => {
+    if (!maDot || !tapTrungDn || !tapTrungHp || !svTapTrung.length) return
+    const dotChon = (dots.data ?? []).find((d) => d.maDot === maDot)
+    setDangGanTapTrung(true)
+    let thanhCong = 0
+    let boQua = 0
+    let loiDau = ''
+    try {
+      for (const dk of svTapTrung) {
+        try {
+          await http.post('/phien-ojt', {
+            maDot,
+            maSinhVien: dk.maSinhVien,
+            maDoanhNghiep: tapTrungDn,
+            viTriThucTap: dk.tenHocPhan,
+            ngayBatDau: dotChon?.ngayBatDau ?? null,
+            ngayKetThuc: dotChon?.ngayKetThuc ?? null,
+          })
+          thanhCong++
+        } catch (err) {
+          const st = (err as { response?: { status?: number } })?.response?.status
+          if (st === 409) boQua++
+          else if (!loiDau) loiDau = `${dk.hoTen}: ${toApiError(err).message}`
+        }
+      }
+    } finally {
+      setDangGanTapTrung(false)
+    }
+    if (thanhCong > 0) {
+      message.success(
+        `Đã gán tập trung ${thanhCong} sinh viên vào công ty${boQua > 0 ? `, bỏ qua ${boQua} dòng (đã có phiên/trùng)` : ''}`,
+      )
+      reloadSauThaoTac()
+      phienTapTrung.reload()
+      dangKyTapTrung.reload()
+    }
+    if (loiDau) message.warning(loiDau)
+    if (!thanhCong && !loiDau) message.info('Không có sinh viên nào mới để gán.')
   }
 
   // ---- Random chốt danh sách ----
@@ -516,6 +596,50 @@ export function PhanCongPage() {
           </>
         )}
       </Card>
+
+      {canGhi && maDot ? (
+        <Card title="Gán tập trung cả lớp vào 1 công ty (KTPPM / Công nghệ mới)" style={{ marginTop: 16 }}>
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 12 }}
+            message="Dùng cho môn được Khoa chỉ định thực hiện tại một công ty chịu được số lượng lớn: chọn học phần + doanh nghiệp đích, hệ thống tạo phiên thực tập cho toàn bộ SV đã đăng ký môn đó mà chưa có phiên đang thực tập (mentor/GVHD gán sau)."
+          />
+          <Space wrap>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn học phần"
+              style={{ minWidth: 300 }}
+              value={tapTrungHp}
+              onChange={setTapTrungHp}
+              loading={dangKyTapTrung.loading}
+              options={cacHocPhanTapTrung}
+            />
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn doanh nghiệp đích"
+              style={{ minWidth: 300 }}
+              value={tapTrungDn}
+              onChange={setTapTrungDn}
+              loading={dnTapTrung.loading}
+              options={(dnTapTrung.data ?? []).map((d) => ({ value: d.maDoanhNghiep, label: d.tenDoanhNghiep }))}
+            />
+            <Button
+              type="primary"
+              icon={<BankOutlined />}
+              loading={dangGanTapTrung}
+              disabled={!tapTrungDn || !tapTrungHp || svTapTrung.length === 0}
+              onClick={() => void ganTapTrung()}
+            >
+              Gán {svTapTrung.length} SV vào công ty
+            </Button>
+          </Space>
+        </Card>
+      ) : null}
 
       <Card title="Tin tuyển dụng còn slot (mọi đợt) — xin thêm chỉ tiêu" style={{ marginTop: 16 }}>
         <Table<BaiTuyenDung>
