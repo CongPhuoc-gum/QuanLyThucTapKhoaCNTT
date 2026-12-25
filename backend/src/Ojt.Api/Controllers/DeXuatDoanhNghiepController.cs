@@ -97,9 +97,9 @@ public class DeXuatDoanhNghiepController : ControllerBase
         return Ok(ApiResponse<DeXuatDoanhNghiepResponse>.Ok(data, "Đã từ chối đề xuất doanh nghiệp.", TraceId));
     }
 
-    /// <summary>Giáo vụ/Admin tạo doanh nghiệp từ đề xuất đã duyệt (trùng MST → dùng lại bản ghi cũ, reused=true).</summary>
+    /// <summary>Trưởng bộ môn/Admin tạo doanh nghiệp từ đề xuất đã duyệt (trùng MST → dùng lại bản ghi cũ, reused=true).</summary>
     [HttpPost("{maDeXuat}/tao-doanh-nghiep")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<TaoDoanhNghiepTuDeXuatResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -116,11 +116,11 @@ public class DeXuatDoanhNghiepController : ControllerBase
     }
 
     /// <summary>
-    /// Giáo vụ/Admin cấp tài khoản HR/Mentor từ đề xuất (mỗi người 1 mail riêng;
+    /// Trưởng bộ môn/Admin cấp tài khoản HR/Mentor từ đề xuất (mỗi người 1 mail riêng;
     /// response trả mật khẩu mặc định 1 lần để gửi lại bằng tay khi mail lỗi).
     /// </summary>
     [HttpPost("{maDeXuat}/cap-tai-khoan")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<CapTaiKhoanDeXuatResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

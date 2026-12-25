@@ -336,7 +336,7 @@ public class ScoringServiceTests
         var cham = await TaoDanhGiaThucTapService(c, Mentor1(c))
             .ChamAsync(ChamRequest(c, c.Phien1, c.RubricDn, 8m, 7m, 9m, 10m));
 
-        var xacNhan = await TaoDanhGiaThucTapService(c, QuanLy())
+        var xacNhan = await TaoDanhGiaThucTapService(c, VanHanh())
             .XacNhanAsync(cham.MaDanhGia, new XacNhanDanhGiaRequest { XacNhan = true });
 
         Assert.Equal(TrangThaiDanhGia.DaXacNhan, xacNhan.TrangThai);
@@ -381,7 +381,7 @@ public class ScoringServiceTests
         var cham = await TaoDanhGiaThucTapService(c, Mentor1(c))
             .ChamAsync(ChamRequest(c, c.Phien1, c.RubricDn, 8m, 7m, 9m, 10m));
 
-        await TaoDanhGiaThucTapService(c, QuanLy()).XoaAsync(cham.MaDanhGia);
+        await TaoDanhGiaThucTapService(c, VanHanh()).XoaAsync(cham.MaDanhGia);
 
         var lai = await TaoDanhGiaThucTapService(c, Mentor1(c))
             .ChamAsync(ChamRequest(c, c.Phien1, c.RubricDn, 9m, 9m, 9m, 9m));
@@ -1144,6 +1144,13 @@ public class ScoringServiceTests
     {
         MaNguoiDung = "00000000-0000-0000-0000-00000000admi",
         VaiTro = VaiTro.GiaoVu
+    };
+
+    /// <summary>Trưởng bộ môn — vai trò xác nhận/xoá phiếu đánh giá.</summary>
+    private static FakeCurrentUser VanHanh() => new()
+    {
+        MaNguoiDung = "00000000-0000-0000-0000-00000000vanha",
+        VaiTro = VaiTro.TrungBoMon
     };
 
     /// <summary>Trưởng khoa — vai trò được khóa/mở khóa điểm (Đợt 0).</summary>

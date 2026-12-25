@@ -121,7 +121,7 @@ export function HoSoSinhVienPage() {
         message.success('Đã cập nhật chứng chỉ, chờ xác minh lại')
       } else {
         await http.post('/ho-so-sinh-vien/chung-chi', payload)
-        message.success('Đã thêm chứng chỉ, chờ giáo vụ xác minh')
+        message.success('Đã thêm chứng chỉ, chờ Khoa xác minh')
       }
       setCcOpen(false)
       chungChis.reload()

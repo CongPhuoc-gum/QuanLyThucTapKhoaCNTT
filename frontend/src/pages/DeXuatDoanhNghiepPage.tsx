@@ -56,7 +56,7 @@ interface DeXuatFormValues {
 
 /**
  * Đề xuất doanh nghiệp mới (Đợt 1): GV/giáo vụ/Admin đề xuất, Trưởng bộ môn/Trưởng khoa/Admin duyệt,
- * Giáo vụ/Admin tạo doanh nghiệp và cấp tài khoản HR/Mentor.
+ * Trưởng bộ môn/Admin tạo doanh nghiệp và cấp tài khoản HR/Mentor.
  */
 export function DeXuatDoanhNghiepPage() {
   const { hasRole } = useAuth()
@@ -331,7 +331,7 @@ export function DeXuatDoanhNghiepPage() {
     <div>
       <PageHeader
         title="Đề xuất doanh nghiệp"
-        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Giáo vụ tạo hồ sơ doanh nghiệp (không cần thông tin HR/Mentor)."
+        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Trưởng bộ môn/Admin tạo hồ sơ doanh nghiệp và cấp tài khoản (không cần thông tin HR/Mentor)."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>

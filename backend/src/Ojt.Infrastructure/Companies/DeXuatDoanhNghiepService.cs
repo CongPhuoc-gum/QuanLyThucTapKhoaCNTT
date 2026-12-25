@@ -48,9 +48,10 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
     private string? VaiTroDuyet => _currentUser.CacVaiTro
         .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa or VaiTro.Admin);
 
-    // Tạo DN/cấp tài khoản: Giáo vụ/Admin (kể cả kiêm nhiệm qua CacVaiTro).
+    // Tạo DN/cấp tài khoản: Trưởng bộ môn/Admin (kể cả kiêm nhiệm qua CacVaiTro) —
+    // khớp nút bấm trên giao diện (R_VAN_HANH) và phân quyền đã thu hẹp Giáo vụ.
     private string? VaiTroQuanLy => _currentUser.CacVaiTro
-        .FirstOrDefault(v => v is VaiTro.GiaoVu or VaiTro.Admin);
+        .FirstOrDefault(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
 
     private bool LaXemTatCa => _currentUser.CacVaiTro.Any(v =>
         v is VaiTro.GiaoVu or VaiTro.Admin or VaiTro.TrungBoMon or VaiTro.LanhDaoKhoa);
@@ -74,7 +75,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
     private void YeuCauQuyenQuanLy()
     {
         if (VaiTroQuanLy is null)
-            throw AppException.Forbidden("Chỉ Giáo vụ hoặc Admin được tạo doanh nghiệp/cấp tài khoản.");
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được tạo doanh nghiệp/cấp tài khoản.");
     }
 
     private void YeuCauQuyenXem()

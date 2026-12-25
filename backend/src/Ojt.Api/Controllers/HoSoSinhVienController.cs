@@ -100,9 +100,9 @@ public class HoSoSinhVienController : ControllerBase
         return Ok(ApiResponse<ChungChiResponse>.Ok(data, "Đã cập nhật chứng chỉ ngoại ngữ.", TraceId));
     }
 
-    /// <summary>Giáo vụ xác minh hoặc từ chối chứng chỉ ngoại ngữ.</summary>
+    /// <summary>Trưởng bộ môn/Admin xác minh hoặc từ chối chứng chỉ ngoại ngữ.</summary>
     [HttpPatch("chung-chi/{maChungChi}/xac-minh")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<ChungChiResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

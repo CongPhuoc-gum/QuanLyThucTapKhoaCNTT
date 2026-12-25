@@ -335,7 +335,7 @@ export function DiemTongKetPage() {
     <div>
       <PageHeader
         title="Điểm tổng kết"
-        description="Giảng viên chốt điểm sau khi đủ 2 phiếu chấm; giáo vụ khóa để công bố cho sinh viên xem."
+        description="Giảng viên chốt điểm sau khi đủ 2 phiếu chấm; Trưởng khoa khóa để công bố cho sinh viên xem."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>

@@ -26,7 +26,7 @@ import { BaiTuyenDungDetail } from './BaiTuyenDungDetail'
 import { BaiTuyenDungForm } from './BaiTuyenDungForm'
 import { ThemSinhVienModal } from './ThemSinhVienModal'
 
-/** Danh sách bài tuyển dụng: DN đăng bài, giáo vụ duyệt, sinh viên ứng tuyển. */
+/** Danh sách bài tuyển dụng: DN đăng bài, Trưởng bộ môn duyệt, sinh viên ứng tuyển. */
 export function BaiTuyenDungPage() {
   const { user, hasRole } = useAuth()
   const { message } = AntdApp.useApp()
@@ -205,7 +205,7 @@ export function BaiTuyenDungPage() {
     <div>
       <PageHeader
         title="Bài tuyển dụng thực tập"
-        description="Doanh nghiệp đăng vị trí thực tập, giáo vụ duyệt, sinh viên ứng tuyển."
+        description="Doanh nghiệp đăng vị trí thực tập, Trưởng bộ môn duyệt, sinh viên ứng tuyển."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>

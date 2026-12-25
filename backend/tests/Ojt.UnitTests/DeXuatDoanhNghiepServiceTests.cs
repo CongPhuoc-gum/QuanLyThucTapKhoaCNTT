@@ -182,12 +182,24 @@ public class DeXuatDoanhNghiepServiceTests
     // Tạo doanh nghiệp từ đề xuất
     // -------------------------------------------------------------------
     [Fact]
+    public async Task TaoDoanhNghiep_GiaoVu_Tra403()
+    {
+        var c = await ChuanBiAsync();
+        var daDuyet = await TaoVaDuyetAsync(c);
+
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(daDuyet.MaDeXuat));
+
+        Assert.Equal(403, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task TaoDoanhNghiep_TuDeXuat_Moi_DangHopTacVaNguonGocDeXuat()
     {
         var c = await ChuanBiAsync();
         var deXuat = await TaoVaDuyetAsync(c, DeXuatRequest(maSoThue: "0312 345-678"));
 
-        var kq = await TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
 
         Assert.False(kq.Reused);
         var dn = await c.Db.DoanhNghieps.AsNoTracking().FirstAsync(d => d.Id == kq.MaDoanhNghiep);
@@ -210,7 +222,7 @@ public class DeXuatDoanhNghiepServiceTests
         await c.Db.SaveChangesAsync();
 
         var deXuat = await TaoVaDuyetAsync(c, DeXuatRequest(maSoThue: "0312-345 678"));
-        var kq = await TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
 
         Assert.True(kq.Reused);
         Assert.Equal(dnCu.Id, kq.MaDoanhNghiep);
@@ -224,14 +236,14 @@ public class DeXuatDoanhNghiepServiceTests
         var deXuat = await TaoService(c, NguoiDeXuat(c)).TaoAsync(DeXuatRequest());
 
         var ex = await Assert.ThrowsAsync<AppException>(() =>
-            TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(deXuat.MaDeXuat));
+            TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(deXuat.MaDeXuat));
         Assert.Equal(409, ex.StatusCode);
 
         var daDuyet = await TaoService(c, TruongBoMon()).DuyetAsync(deXuat.MaDeXuat);
-        await TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(daDuyet.MaDeXuat);
+        await TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(daDuyet.MaDeXuat);
 
         var ex2 = await Assert.ThrowsAsync<AppException>(() =>
-            TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(daDuyet.MaDeXuat));
+            TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(daDuyet.MaDeXuat));
         Assert.Equal(409, ex2.StatusCode);
     }
 
@@ -243,7 +255,7 @@ public class DeXuatDoanhNghiepServiceTests
     {
         var c = await ChuanBiAsync();
         var deXuat = await TaoVaDuyetAsync(c, request);
-        await TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
+        await TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
         return (c, deXuat);
     }
 
@@ -253,7 +265,7 @@ public class DeXuatDoanhNghiepServiceTests
         var (c, deXuat) = await ChuanBiDaTaoDnAsync();
         c.Email.DaGui.Clear();
 
-        var kq = await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
 
         Assert.Equal(2, kq.TaiKhoanDaTao.Count);
         Assert.Equal("Abc123456@", kq.MatKhauBanDau);
@@ -297,7 +309,7 @@ public class DeXuatDoanhNghiepServiceTests
         req.EmailMentor = null;
         var (c, deXuat) = await ChuanBiDaTaoDnAsync(req);
 
-        var kq = await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
 
         Assert.Empty(kq.TaiKhoanDaTao);
         Assert.Contains("chưa có thông tin HR/Mentor", kq.CanhBao ?? string.Empty);
@@ -311,7 +323,7 @@ public class DeXuatDoanhNghiepServiceTests
             DeXuatRequest(emailHr: "chung@congty.vn", emailMentor: "chung@congty.vn"));
         c.Email.DaGui.Clear();
 
-        var kq = await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
 
         var taiKhoan = Assert.Single(kq.TaiKhoanDaTao);
         Assert.Equal(VaiTroNoiBo.CaHai, taiKhoan.VaiTroNoiBo);
@@ -325,7 +337,7 @@ public class DeXuatDoanhNghiepServiceTests
         var (c, deXuat) = await ChuanBiDaTaoDnAsync(DeXuatRequest(emailMentor: null));
         c.Email.DaGui.Clear();
 
-        var kq = await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        var kq = await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
 
         Assert.Contains("chưa có email", kq.CanhBao ?? string.Empty);
         Assert.Contains(kq.TaiKhoanDaTao, t => t.VaiTroNoiBo == VaiTroNoiBo.Hr && t.DaGuiMail);
@@ -351,7 +363,7 @@ public class DeXuatDoanhNghiepServiceTests
         await c.Db.SaveChangesAsync();
 
         var ex = await Assert.ThrowsAsync<AppException>(() =>
-            TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat));
+            TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat));
 
         Assert.Equal(409, ex.StatusCode);
         Assert.Contains("hr@congty.vn", ex.Message);
@@ -364,14 +376,14 @@ public class DeXuatDoanhNghiepServiceTests
         var deXuat = await TaoVaDuyetAsync(c);
 
         var ex = await Assert.ThrowsAsync<AppException>(() =>
-            TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat));
+            TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat));
         Assert.Equal(409, ex.StatusCode);
 
-        await TaoService(c, GiaoVu()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
-        await TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        await TaoService(c, TruongBoMon()).TaoDoanhNghiepAsync(deXuat.MaDeXuat);
+        await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
 
         var ex2 = await Assert.ThrowsAsync<AppException>(() =>
-            TaoService(c, GiaoVu()).CapTaiKhoanAsync(deXuat.MaDeXuat));
+            TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat));
         Assert.Equal(409, ex2.StatusCode);
         Assert.Contains("Đã cấp tài khoản", ex2.Message);
     }

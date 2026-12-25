@@ -159,7 +159,7 @@ export function CvMucModal({ open, loai, editing, danhMucKyNangs, onCancel, onSa
         } else {
           const created = await http.post<ChungChi>('/ho-so-sinh-vien/chung-chi', payload)
           maMuc = created.maChungChi
-          thongDiep = 'Đã thêm chứng chỉ, chờ giáo vụ xác minh'
+          thongDiep = 'Đã thêm chứng chỉ, chờ Khoa xác minh'
         }
       }
 

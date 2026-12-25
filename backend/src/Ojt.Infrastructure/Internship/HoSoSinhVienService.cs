@@ -27,6 +27,9 @@ public class HoSoSinhVienService : IHoSoSinhVienService
 
     private bool LaQuanLy => VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro);
 
+    /// <summary>Trưởng bộ môn/Admin (kể cả kiêm nhiệm) — vai trò vận hành xác minh chứng chỉ, khớp giao diện.</summary>
+    private bool LaVanHanh => _currentUser.CacVaiTro.Any(v => v is VaiTro.TrungBoMon or VaiTro.Admin);
+
     private bool LaSinhVien => _currentUser.IsInRole(VaiTro.SinhVien);
 
     // ===================================================================
@@ -167,7 +170,7 @@ public class HoSoSinhVienService : IHoSoSinhVienService
         XacMinhChungChiRequest request,
         CancellationToken cancellationToken = default)
     {
-        if (!LaQuanLy)
+        if (!LaVanHanh)
             throw AppException.NotFound("Không tìm thấy chứng chỉ ngoại ngữ.");
 
         var chungChi = await _db.ChungChiNgoaiNgus

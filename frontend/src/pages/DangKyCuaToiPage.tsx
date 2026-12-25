@@ -65,7 +65,7 @@ export function DangKyCuaToiPage() {
     <div>
       <PageHeader
         title="Học phần đã đăng ký"
-        description="Giáo vụ đăng ký học phần cho bạn theo danh sách của Khoa. Mỗi đợt bạn chỉ đăng ký một học phần."
+        description="Nhà trường đăng ký học phần cho bạn theo từng đợt. Mỗi đợt bạn chỉ đăng ký một học phần."
         actions={
           <Button icon={<ReloadOutlined />} onClick={state.reload}>
             Làm mới
@@ -83,7 +83,7 @@ export function DangKyCuaToiPage() {
         <Card>
           <EmptyState
             icon={<BookOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
-            title="Bạn chưa được đăng ký học phần nào. Liên hệ giáo vụ khoa nếu danh sách của bạn bị thiếu."
+            title="Bạn chưa được đăng ký học phần nào. Liên hệ Khoa nếu danh sách của bạn bị thiếu."
           />
         </Card>
       ) : (
@@ -96,7 +96,7 @@ export function DangKyCuaToiPage() {
                 ? `Bạn đã đăng ký: ${meta(LOAI_HOC_PHAN, danhSach[0].loaiMon).label} — đợt ${danhSach[0].tenDot}.`
                 : `Bạn đã đăng ký ${danhSach.length} học phần theo đợt.`
             }
-            description="Nếu học phần hoặc đợt không đúng, liên hệ giáo vụ khoa để điều chỉnh trước khi đợt chốt danh sách."
+            description="Nếu học phần hoặc đợt không đúng, liên hệ Khoa để điều chỉnh trước khi đợt chốt danh sách."
           />
 
           <Card>

@@ -126,7 +126,7 @@ export function ToTrinhPage() {
         message.success('Đã cập nhật tờ trình')
       } else {
         await http.post('/to-trinh-dn-ngoai', { maDot: values.maDot, ...payload })
-        message.success('Đã nộp tờ trình doanh nghiệp ngoài, chờ giáo vụ duyệt')
+        message.success('Đã nộp tờ trình doanh nghiệp ngoài, chờ Trưởng bộ môn/Trưởng khoa duyệt')
       }
       setFormOpen(false)
       list.reload()
@@ -258,7 +258,7 @@ export function ToTrinhPage() {
     <div>
       <PageHeader
         title="Tờ trình doanh nghiệp ngoài"
-        description="Sinh viên xin thực tập tại doanh nghiệp chưa liên kết; giáo vụ kiểm tra, duyệt và hệ thống tự tạo doanh nghiệp."
+        description="Sinh viên xin thực tập tại doanh nghiệp chưa liên kết; Trưởng bộ môn/Trưởng khoa kiểm tra, duyệt và hệ thống tự tạo doanh nghiệp."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>

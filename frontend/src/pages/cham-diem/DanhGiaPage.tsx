@@ -49,7 +49,7 @@ const CAU_HINH = {
     endpoint: '/danh-gia-san-pham',
     tieuDe: 'Chấm điểm sản phẩm (giảng viên)',
     moTa:
-      'Giảng viên hướng dẫn chấm điểm báo cáo/sản phẩm theo bộ rubric loại GV. Giáo vụ xác nhận phiếu trước khi chốt điểm.',
+      'Giảng viên hướng dẫn chấm điểm báo cáo/sản phẩm theo bộ rubric loại GV. Trưởng bộ môn xác nhận phiếu trước khi chốt điểm.',
     vaiTroCham: [R.GiangVien],
   },
 } as const

@@ -147,7 +147,7 @@ function buildStatsForRole(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
       },
       {
         key: 'bai-nop',
-        title: 'Bài nộp chờ duyệt',
+        title: 'Bài nộp chờ chấm',
         icon: <FileProtectOutlined />,
         link: '/bai-nop',
         load: () => countOf('/bai-nop', { trangThaiDuyet: 'ChoDuyet' }),
@@ -163,6 +163,9 @@ function buildStatsForRole(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
   }
 
   if (R_QUAN_LY.includes(vaiTro)) {
+    // Giáo vụ chỉ còn gửi mail + quản lý tài khoản: thẻ chờ duyệt bài/tờ trình
+    // (việc của Trưởng bộ môn) chỉ hiện với Admin.
+    const laAdmin = vaiTro === R.Admin
     return [
       {
         key: 'dot',
@@ -178,20 +181,24 @@ function buildStatsForRole(vaiTro: string, vaiTroNoiBo?: string): StatItem[] {
         link: '/nguoi-dung',
         load: () => countOf('/nguoi-dung'),
       },
-      {
-        key: 'bai-cho-duyet',
-        title: 'Bài tuyển dụng chờ duyệt',
-        icon: <BankOutlined />,
-        link: '/bai-tuyen-dung',
-        load: () => countOf('/bai-tuyen-dung', { trangThaiDuyet: 'ChoDuyet' }),
-      },
-      {
-        key: 'to-trinh',
-        title: 'Tờ trình chờ duyệt',
-        icon: <SolutionOutlined />,
-        link: '/to-trinh',
-        load: () => countOf('/to-trinh-dn-ngoai', { trangThaiDuyet: 'ChoDuyet' }),
-      },
+      ...(laAdmin
+        ? [
+            {
+              key: 'bai-cho-duyet',
+              title: 'Bài tuyển dụng chờ duyệt',
+              icon: <BankOutlined />,
+              link: '/bai-tuyen-dung',
+              load: () => countOf('/bai-tuyen-dung', { trangThaiDuyet: 'ChoDuyet' }),
+            } satisfies StatItem,
+            {
+              key: 'to-trinh',
+              title: 'Tờ trình chờ duyệt',
+              icon: <SolutionOutlined />,
+              link: '/to-trinh',
+              load: () => countOf('/to-trinh-dn-ngoai', { trangThaiDuyet: 'ChoDuyet' }),
+            } satisfies StatItem,
+          ]
+        : []),
     ]
   }
 

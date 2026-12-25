@@ -42,6 +42,13 @@ public class PhienOjtService : IPhienOjtService
 
         var q = await ApDungDataScopeAsync(_db.PhienOjts.AsNoTracking(), cancellationToken);
 
+        // Phiên chỉ hiển thị khi SV (+tài khoản), doanh nghiệp và đợt chưa bị xoá mềm:
+        // projection bên dưới join các bảng này theo query filter (bỏ bản ghi thừa),
+        // nên Count cũng phải áp cùng điều kiện để totalItems khớp số Items thực tế.
+        q = q.Where(p => _db.SinhViens.Any(s => s.Id == p.MaSinhVien && _db.NguoiDungs.Any(u => u.Id == s.MaNguoiDung))
+                         && _db.DoanhNghieps.Any(d => d.Id == p.MaDoanhNghiep)
+                         && _db.DotOjts.Any(d => d.Id == p.MaDot));
+
         if (!string.IsNullOrWhiteSpace(query.MaDot))
             q = q.Where(p => p.MaDot == query.MaDot);
 

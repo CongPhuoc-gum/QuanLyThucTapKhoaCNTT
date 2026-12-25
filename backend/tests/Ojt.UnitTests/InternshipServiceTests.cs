@@ -293,6 +293,24 @@ public class InternshipServiceTests
         Assert.Equal(422, ex.StatusCode);
     }
 
+    [Fact]
+    public async Task DanhSach_SvDaXoaMem_KhongBiDemThuaTotalItems()
+    {
+        var c = await ChuanBiAsync();
+        await TaoPhienAsync(c);
+
+        // SV + tài khoản bị xoá mềm nhưng phiên vẫn còn: danh sách không được
+        // đếm thừa phiên này vào TotalItems (lệch tổng khi join bên dưới).
+        c.SinhVien.DaXoa = true;
+        c.SinhVien.NguoiDung!.DaXoa = true;
+        await c.Db.SaveChangesAsync();
+
+        var kq = await TaoPhienService(c, GiaoVu()).DanhSachAsync(new PhienOjtQuery { Page = 1, PageSize = 100 });
+
+        Assert.Equal(kq.Items.Count, kq.TotalItems);
+        Assert.Empty(kq.Items);
+    }
+
     private static async Task<LichBaoCaoResponse> TaoLichAsync(BoiCanh c, DateTime? hanNop = null)
         => await TaoLichService(c, NguoiDuyetToTrinh()).TaoAsync(new TaoLichBaoCaoRequest
         {
@@ -1410,7 +1428,7 @@ public class InternshipServiceTests
 
         Assert.Equal(TrangThaiXacMinhChungChi.ChoXacMinh, chungChi.TrangThaiXacMinh);
 
-        var daXacMinh = await TaoHoSoService(c, GiaoVu()).XacMinhChungChiAsync(
+        var daXacMinh = await TaoHoSoService(c, NguoiDuyetToTrinh()).XacMinhChungChiAsync(
             chungChi.MaChungChi,
             new XacMinhChungChiRequest { Duyet = true, GhiChu = "Đã đối chiếu bản gốc" });
 

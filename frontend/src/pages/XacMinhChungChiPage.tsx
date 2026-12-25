@@ -24,12 +24,16 @@ import { TRANG_THAI_XAC_MINH, optionsOf } from '../constants/labels'
 import { formatDate } from '../lib/format'
 import { useAsync } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
+import { useAuth } from '../auth/AuthContext'
+import { R } from '../layout/navigation'
 import { useNguoiDungTheoVaiTro } from '../lib/lookups'
 import type { ChungChi } from '../types/models'
 
-/** Giáo vụ xác minh / từ chối chứng chỉ ngoại ngữ do sinh viên khai (P3.7a). */
+/** Trưởng bộ môn/Admin xác minh / từ chối chứng chỉ ngoại ngữ do sinh viên khai (P3.7a). */
 export function XacMinhChungChiPage() {
   const { message } = AntdApp.useApp()
+  const { hasRole } = useAuth()
+  const canXacMinh = hasRole(R.TrungBoMon, R.Admin)
 
   const [trangThai, setTrangThai] = useState<string | undefined>('ChoXacMinh')
   const [maSinhVien, setMaSinhVien] = useState<string | undefined>(undefined)
@@ -129,7 +133,7 @@ export function XacMinhChungChiPage() {
       key: 'actions',
       width: 160,
       render: (_, record) =>
-        record.trangThaiXacMinh === 'ChoXacMinh' ? (
+        record.trangThaiXacMinh === 'ChoXacMinh' && canXacMinh ? (
           <Space>
             <Button
               size="small"
@@ -155,7 +159,7 @@ export function XacMinhChungChiPage() {
             />
           </Space>
         ) : (
-          <span className="ojt-muted">Đã xử lý</span>
+          <span className="ojt-muted">{record.trangThaiXacMinh === 'ChoXacMinh' ? 'Chờ xác minh' : 'Đã xử lý'}</span>
         ),
     },
   ]

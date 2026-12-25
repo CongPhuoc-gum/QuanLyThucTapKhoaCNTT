@@ -195,8 +195,9 @@ public class DanhGiaThucTapService : IDanhGiaThucTapService
     public async Task<DanhGiaThucTapResponse> XacNhanAsync(
         string maDanhGia, XacNhanDanhGiaRequest request, CancellationToken cancellationToken = default)
     {
-        if (!VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro))
-            throw AppException.Forbidden("Chỉ Admin hoặc Giáo vụ được xác nhận phiếu đánh giá.");
+        // Xác nhận/bỏ xác nhận phiếu: Trưởng bộ môn/Admin (khớp nút bấm R_VAN_HANH trên giao diện).
+        if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.TrungBoMon or VaiTro.Admin))
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được xác nhận phiếu đánh giá.");
 
         var dg = await _db.DanhGiaThucTaps
             .Include(x => x.PhienOjt)
@@ -246,13 +247,21 @@ public class DanhGiaThucTapService : IDanhGiaThucTapService
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
 
-        return await ChiTietAsync(dg.Id, cancellationToken);
+        // Trả phiếu vừa xác nhận trực tiếp (không qua ChiTietAsync): Trưởng bộ môn thuần
+        // không có quyền xem chi tiết phiếu theo chốt "lãnh đạo không xem phiếu chấm",
+        // nhưng vẫn xác nhận được phiếu trên màn hình vận hành của mình.
+        var daTaiLai = await _db.DanhGiaThucTaps.AsNoTracking()
+            .Include(x => x.PhienOjt).ThenInclude(p => p!.SinhVien).ThenInclude(s => s!.NguoiDung)
+            .Include(x => x.PhienOjt).ThenInclude(p => p!.DotOjt)
+            .Include(x => x.PhienOjt).ThenInclude(p => p!.DoanhNghiep)
+            .FirstOrDefaultAsync(x => x.Id == dg.Id, cancellationToken);
+        return Map(daTaiLai ?? dg);
     }
 
     public async Task XoaAsync(string maDanhGia, CancellationToken cancellationToken = default)
     {
-        if (!VaiTro.LaQuanLyDaoTao(_currentUser.VaiTro))
-            throw AppException.Forbidden("Chỉ Admin hoặc Giáo vụ được xoá phiếu đánh giá.");
+        if (!_currentUser.CacVaiTro.Any(v => v is VaiTro.TrungBoMon or VaiTro.Admin))
+            throw AppException.Forbidden("Chỉ Trưởng bộ môn hoặc Admin được xoá phiếu đánh giá.");
 
         var dg = await _db.DanhGiaThucTaps
             .Include(x => x.PhienOjt)

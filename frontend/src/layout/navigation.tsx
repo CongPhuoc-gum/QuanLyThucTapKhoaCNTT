@@ -226,12 +226,14 @@ export const NAV_GROUPS: NavGroup[] = [
         label: 'Trung tâm chấm điểm',
         icon: <StarOutlined />,
         roles: [R.GiangVien, R.NhanVienDN, R.TrungBoMon, R.TrungKhoa, R.LanhDaoKhoa],
+        noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/rubric',
         label: 'Bộ rubric',
         icon: <ProfileOutlined />,
         roles: [R.NhanVienDN, R.GiangVien, ...R_VAN_HANH],
+        noiBo: ['Mentor', 'CaHai'],
       },
       {
         path: '/cham-diem-doanh-nghiep',

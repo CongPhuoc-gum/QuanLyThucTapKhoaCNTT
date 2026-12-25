@@ -26,7 +26,7 @@ export function DiemCuaToiPage() {
     <div>
       <PageHeader
         title="Điểm của tôi"
-        description="Điểm tổng kết chỉ hiển thị sau khi giáo vụ khóa và công bố."
+        description="Điểm tổng kết chỉ hiển thị sau khi Trưởng khoa khóa và công bố."
         actions={
           <Button icon={<ReloadOutlined />} onClick={state.reload}>
             Làm mới
@@ -44,7 +44,7 @@ export function DiemCuaToiPage() {
         <Card>
           <EmptyState
             icon={<TrophyOutlined style={{ fontSize: 56, color: '#94a3b8' }} />}
-            title="Điểm chưa được công bố. Vui lòng quay lại sau khi giáo vụ khóa điểm."
+            title="Điểm chưa được công bố. Vui lòng quay lại sau khi Trưởng khoa khóa điểm."
           />
         </Card>
       ) : (
