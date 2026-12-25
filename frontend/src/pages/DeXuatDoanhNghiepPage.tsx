@@ -331,7 +331,7 @@ export function DeXuatDoanhNghiepPage() {
     <div>
       <PageHeader
         title="Đề xuất doanh nghiệp"
-        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Trưởng bộ môn/Admin tạo hồ sơ doanh nghiệp và cấp tài khoản (không cần thông tin HR/Mentor)."
+        description="Đề xuất đối tác doanh nghiệp mới; Trưởng bộ môn/Trưởng khoa duyệt, Trưởng bộ môn/Admin tạo hồ sơ doanh nghiệp và cấp tài khoản đăng nhập cho HR/Mentor theo thông tin đã nhập."
         actions={
           <Space wrap>
             <Button icon={<ReloadOutlined />} onClick={list.reload}>
@@ -467,6 +467,40 @@ export function DeXuatDoanhNghiepPage() {
             </Col>
             <Col xs={24} md={8}>
               <Form.Item name="dienThoaiLienHe" label="Điện thoại liên hệ">
+                <Input maxLength={15} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Title level={5}>Thông tin HR / Mentor (để cấp tài khoản đăng nhập)</Title>
+          <Row gutter={12}>
+            <Col xs={24} md={8}>
+              <Form.Item name="hoTenHr" label="Họ tên HR">
+                <Input placeholder="Người phụ trách tuyển dụng" maxLength={150} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="emailHr" label="Email HR" rules={[{ type: 'email', message: 'Email HR không hợp lệ.' }]}>
+                <Input placeholder="hr@congty.vn" maxLength={100} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="dienThoaiHr" label="SĐT HR">
+                <Input maxLength={15} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="hoTenMentor" label="Họ tên Mentor">
+                <Input placeholder="Người hướng dẫn thực tập" maxLength={150} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="emailMentor" label="Email Mentor" rules={[{ type: 'email', message: 'Email Mentor không hợp lệ.' }]}>
+                <Input placeholder="mentor@congty.vn" maxLength={100} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="dienThoaiMentor" label="SĐT Mentor">
                 <Input maxLength={15} />
               </Form.Item>
             </Col>
