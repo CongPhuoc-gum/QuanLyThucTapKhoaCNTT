@@ -1,4 +1,4 @@
-import { CheckOutlined, CloseOutlined, EyeOutlined, MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CheckOutlined, CloseOutlined, EditOutlined, EyeOutlined, MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -92,6 +92,8 @@ export function DeXuatDoanhNghiepPage() {
   const [rejectForm] = Form.useForm<{ lyDo: string }>()
   const [capKetQua, setCapKetQua] = useState<CapTaiKhoanDeXuat | null>(null)
   const [daCapTrongPhien, setDaCapTrongPhien] = useState(false)
+  const [hrMentorOpen, setHrMentorOpen] = useState(false)
+  const [hrMentorForm] = Form.useForm<DeXuatFormValues>()
 
   const list = usePagedList<DeXuatDoanhNghiep>(
     (page, pageSize) =>
@@ -212,8 +214,51 @@ export function DeXuatDoanhNghiepPage() {
     try {
       const kq = await http.post<CapTaiKhoanDeXuat>(`/de-xuat-doanh-nghiep/${detail.maDeXuat}/cap-tai-khoan`)
       setCapKetQua(kq)
-      setDaCapTrongPhien(true)
-      message.success('Đã cấp tài khoản nhân viên doanh nghiệp')
+      if (kq.canhBao) {
+        // Chưa có email HR/Mentor: chưa cấp được tài khoản nào — giữ nút để nhập thông tin rồi cấp lại.
+        message.warning(kq.canhBao)
+      } else {
+        setDaCapTrongPhien(true)
+        message.success('Đã cấp tài khoản nhân viên doanh nghiệp')
+      }
+    } catch (err) {
+      message.error(toApiError(err).message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  /** Mở form nhập/bổ sung thông tin HR/Mentor (dùng khi đề xuất ban đầu chưa có mail liên hệ). */
+  const moNhapHrMentor = () => {
+    if (!detail) return
+    hrMentorForm.setFieldsValue({
+      hoTenHr: detail.hoTenHr || undefined,
+      emailHr: detail.emailHr || undefined,
+      dienThoaiHr: detail.dienThoaiHr || undefined,
+      hoTenMentor: detail.hoTenMentor || undefined,
+      emailMentor: detail.emailMentor || undefined,
+      dienThoaiMentor: detail.dienThoaiMentor || undefined,
+    })
+    setHrMentorOpen(true)
+  }
+
+  const submitHrMentor = async (values: DeXuatFormValues) => {
+    if (!detail) return
+    setSaving(true)
+    try {
+      await http.patch(`/de-xuat-doanh-nghiep/${detail.maDeXuat}/thong-tin-hr-mentor`, {
+        hoTenHr: values.hoTenHr?.trim() || null,
+        emailHr: values.emailHr?.trim() || null,
+        dienThoaiHr: values.dienThoaiHr?.trim() || null,
+        hoTenMentor: values.hoTenMentor?.trim() || null,
+        emailMentor: values.emailMentor?.trim() || null,
+        dienThoaiMentor: values.dienThoaiMentor?.trim() || null,
+      })
+      message.success('Đã lưu thông tin HR/Mentor — bấm Cấp tài khoản để tạo tài khoản đăng nhập')
+      setHrMentorOpen(false)
+      setCapKetQua(null)
+      setDaCapTrongPhien(false)
+      await refreshDetail()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -521,6 +566,55 @@ export function DeXuatDoanhNghiepPage() {
         </Form>
       </Modal>
 
+      <Modal
+        title="Thông tin HR/Mentor để cấp tài khoản"
+        open={hrMentorOpen}
+        onCancel={() => setHrMentorOpen(false)}
+        onOk={() => hrMentorForm.submit()}
+        confirmLoading={saving}
+        width={"min(680px, calc(100vw - 32px))"}
+        destroyOnHidden
+      >
+        <div className="ojt-muted" style={{ marginBottom: 12 }}>
+          Nhập email HR/Mentor của doanh nghiệp — hệ thống dùng các email này để cấp tài khoản đăng nhập
+          (mật khẩu mặc định được gửi qua mail). Bỏ trống loại nào thì chưa cấp tài khoản loại đó.
+        </div>
+        <Form form={hrMentorForm} layout="vertical" onFinish={submitHrMentor}>
+          <Row gutter={12}>
+            <Col xs={24} md={8}>
+              <Form.Item name="hoTenHr" label="Họ tên HR">
+                <Input placeholder="Người phụ trách tuyển dụng" maxLength={150} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="emailHr" label="Email HR" rules={[{ type: 'email', message: 'Email HR không hợp lệ.' }]}>
+                <Input placeholder="hr@congty.vn" maxLength={100} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="dienThoaiHr" label="SĐT HR">
+                <Input maxLength={15} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="hoTenMentor" label="Họ tên Mentor">
+                <Input placeholder="Người hướng dẫn thực tập" maxLength={150} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="emailMentor" label="Email Mentor" rules={[{ type: 'email', message: 'Email Mentor không hợp lệ.' }]}>
+                <Input placeholder="mentor@congty.vn" maxLength={100} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item name="dienThoaiMentor" label="SĐT Mentor">
+                <Input maxLength={15} />
+              </Form.Item>
+            </Col>
+          </Row>
+        </Form>
+      </Modal>
+
       <Drawer
         title={detail ? `Đề xuất — ${detail.tenDoanhNghiep}` : ''}
         open={Boolean(detail)}
@@ -559,10 +653,19 @@ export function DeXuatDoanhNghiepPage() {
                   Gửi thư cảm ơn doanh nghiệp
                 </Button>
               ) : null}
-              {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep && !daCapTrongPhien && (detail.emailHr || detail.emailMentor) ? (
+              {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep ? (
+                <Button icon={<EditOutlined />} loading={saving} onClick={moNhapHrMentor}>
+                  {detail.emailHr || detail.emailMentor ? 'Cập nhật thông tin HR/Mentor' : 'Nhập thông tin HR/Mentor'}
+                </Button>
+              ) : null}
+              {canQuanLy && detail.trangThai === 'DaDuyet' && detail.maDoanhNghiep && !daCapTrongPhien ? (
                 <Popconfirm
                   title="Cấp tài khoản HR/Mentor từ đề xuất?"
-                  description="Mỗi người nhận 1 mail riêng gồm tài khoản và mật khẩu mặc định."
+                  description={
+                    detail.emailHr || detail.emailMentor
+                      ? 'Mỗi người nhận 1 mail riêng gồm tài khoản và mật khẩu mặc định.'
+                      : 'Đề xuất chưa có email HR/Mentor — hãy bấm Nhập thông tin HR/Mentor, lưu lại rồi mới cấp được tài khoản.'
+                  }
                   okText="Cấp tài khoản"
                   cancelText="Hủy"
                   onConfirm={() => void actCapTaiKhoan()}
@@ -579,7 +682,7 @@ export function DeXuatDoanhNghiepPage() {
                 type="warning"
                 showIcon
                 style={{ marginBottom: 12 }}
-                message="Đã cấp tài khoản — gửi lại mật khẩu cho người dùng nếu mail lỗi"
+                message={capKetQua.canhBao ? 'Chưa cấp được tài khoản' : 'Đã cấp tài khoản — gửi lại mật khẩu cho người dùng nếu mail lỗi'}
                 description={
                   <div>
                     {capKetQua.canhBao ? <div>{capKetQua.canhBao}</div> : null}

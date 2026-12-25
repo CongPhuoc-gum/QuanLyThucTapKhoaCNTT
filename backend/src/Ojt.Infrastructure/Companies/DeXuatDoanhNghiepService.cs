@@ -429,6 +429,58 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
         };
     }
 
+    /// <summary>
+    /// Cập nhật thông tin HR/Mentor của đề xuất — dùng khi lúc gửi đề xuất chưa có thông tin
+    /// (hoặc cần sửa mail): nhập bổ sung sau khi đã duyệt/tạo DN rồi mới cấp tài khoản đăng nhập.
+    /// </summary>
+    public async Task<DeXuatDoanhNghiepResponse> CapNhatThongTinHrMentorAsync(
+        string maDeXuat,
+        CapNhatThongTinHrMentorRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenQuanLy();
+
+        var deXuat = await _db.DeXuatDoanhNghieps
+            .FirstOrDefaultAsync(d => d.Id == maDeXuat, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy đề xuất doanh nghiệp.");
+
+        if (deXuat.TrangThai == TrangThaiDeXuatDoanhNghiep.DaTuChoi)
+            throw AppException.Conflict("Đề xuất đã bị từ chối nên không cập nhật được thông tin HR/Mentor.");
+
+        var truoc = new
+        {
+            deXuat.HoTenHr, deXuat.EmailHr, deXuat.DienThoaiHr,
+            deXuat.HoTenMentor, deXuat.EmailMentor, deXuat.DienThoaiMentor
+        };
+
+        deXuat.HoTenHr = ChuanHoa(request.HoTenHr) ?? string.Empty;
+        deXuat.EmailHr = ChuanHoaEmail(request.EmailHr) ?? string.Empty;
+        deXuat.DienThoaiHr = ChuanHoa(request.DienThoaiHr);
+        deXuat.HoTenMentor = ChuanHoa(request.HoTenMentor);
+        deXuat.EmailMentor = ChuanHoaEmail(request.EmailMentor);
+        deXuat.DienThoaiMentor = ChuanHoa(request.DienThoaiMentor);
+        deXuat.NgaySua = DateTime.UtcNow;
+
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.DeXuatDoanhNghiep, deXuat.Id,
+            moTa: "Cập nhật thông tin HR/Mentor để cấp tài khoản đăng nhập",
+            giaTriCu: truoc,
+            giaTriMoi: new
+            {
+                deXuat.HoTenHr, deXuat.EmailHr, deXuat.DienThoaiHr,
+                deXuat.HoTenMentor, deXuat.EmailMentor, deXuat.DienThoaiMentor,
+                VaiTroChinh = _currentUser.VaiTro,
+                VaiTroThaoTac = VaiTroQuanLy
+            },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(maDeXuat, cancellationToken);
+    }
+
     public async Task<CapTaiKhoanDeXuatResponse> CapTaiKhoanAsync(
         string maDeXuat,
         CancellationToken cancellationToken = default)
@@ -465,7 +517,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
                 MaDoanhNghiep = maDoanhNghiep,
                 MatKhauBanDau = null,
                 CanhBao = "Đề xuất chưa có thông tin HR/Mentor nên chưa cấp được tài khoản nào. "
-                          + "Doanh nghiệp vẫn hoạt động bình thường; bổ sung thông tin liên hệ trong đề xuất nếu cần cấp tài khoản về sau.",
+                          + "Doanh nghiệp vẫn hoạt động bình thường; bấm nút nhập thông tin HR/Mentor trong chi tiết đề xuất, lưu lại rồi cấp tài khoản.",
                 TaiKhoanDaTao = new List<TaiKhoanNhanVienDnDaCap>()
             };
         }

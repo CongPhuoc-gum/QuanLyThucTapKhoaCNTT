@@ -124,6 +124,33 @@ public class TaiKhoanNhanVienDnDaCap
     public bool DaGuiMail { get; set; }
 }
 
+/// <summary>
+/// Cập nhật thông tin HR/Mentor của đề xuất (nhập bổ sung sau khi đã tạo DN khi lúc đầu đề xuất chưa có).
+/// Mọi trường không bắt buộc — để trống nghĩa là xoá giá trị cũ của trường đó.
+/// </summary>
+public class CapNhatThongTinHrMentorRequest
+{
+    [MaxLength(100, ErrorMessage = "Họ tên HR tối đa 100 ký tự.")]
+    public string? HoTenHr { get; set; }
+
+    [MaxLength(150, ErrorMessage = "Email HR tối đa 150 ký tự.")]
+    [EmailAddress(ErrorMessage = "Email HR không hợp lệ.")]
+    public string? EmailHr { get; set; }
+
+    [MaxLength(15, ErrorMessage = "Số điện thoại HR tối đa 15 ký tự.")]
+    public string? DienThoaiHr { get; set; }
+
+    [MaxLength(100, ErrorMessage = "Họ tên mentor tối đa 100 ký tự.")]
+    public string? HoTenMentor { get; set; }
+
+    [MaxLength(150, ErrorMessage = "Email mentor tối đa 150 ký tự.")]
+    [EmailAddress(ErrorMessage = "Email mentor không hợp lệ.")]
+    public string? EmailMentor { get; set; }
+
+    [MaxLength(15, ErrorMessage = "Số điện thoại mentor tối đa 15 ký tự.")]
+    public string? DienThoaiMentor { get; set; }
+}
+
 /// <summary>Kết quả cấp tài khoản HR/Mentor từ đề xuất. Mật khẩu trả 1 lần để giáo vụ gửi lại bằng tay khi mail lỗi.</summary>
 public class CapTaiKhoanDeXuatResponse
 {

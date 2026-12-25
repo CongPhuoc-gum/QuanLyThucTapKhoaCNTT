@@ -317,6 +317,37 @@ public class DeXuatDoanhNghiepServiceTests
     }
 
     [Fact]
+    public async Task CapNhatThongTinHrMentor_SauDuyet_BoSungMailDeCapTaiKhoan()
+    {
+        var req = DeXuatRequest();
+        req.HoTenHr = null;
+        req.EmailHr = null;
+        req.HoTenMentor = null;
+        req.EmailMentor = null;
+        var (c, deXuat) = await ChuanBiDaTaoDnAsync(req);
+
+        // Giáo vụ không được cập nhật thông tin HR/Mentor.
+        var ex = await Assert.ThrowsAsync<AppException>(() =>
+            TaoService(c, GiaoVu()).CapNhatThongTinHrMentorAsync(deXuat.MaDeXuat,
+                new CapNhatThongTinHrMentorRequest { EmailHr = "hr@congty.vn" }));
+        Assert.Equal(403, ex.StatusCode);
+
+        // Trưởng bộ môn bổ sung thông tin sau khi đã tạo DN, rồi cấp tài khoản bình thường.
+        var capNhat = await TaoService(c, TruongBoMon()).CapNhatThongTinHrMentorAsync(deXuat.MaDeXuat,
+            new CapNhatThongTinHrMentorRequest
+            {
+                HoTenHr = "HR Bổ Sung",
+                EmailHr = "hr@congty.vn",
+                HoTenMentor = "Mentor Bổ Sung",
+                EmailMentor = "mentor@congty.vn"
+            });
+        Assert.Equal("hr@congty.vn", capNhat.EmailHr);
+
+        var kq = await TaoService(c, TruongBoMon()).CapTaiKhoanAsync(deXuat.MaDeXuat);
+        Assert.Equal(2, kq.TaiKhoanDaTao.Count);
+    }
+
+    [Fact]
     public async Task CapTaiKhoan_CungEmail_ChiMotTaiKhoanCaHai()
     {
         var (c, deXuat) = await ChuanBiDaTaoDnAsync(

@@ -116,6 +116,25 @@ public class DeXuatDoanhNghiepController : ControllerBase
     }
 
     /// <summary>
+    /// Trưởng bộ môn/Admin nhập/cập nhật thông tin HR/Mentor của đề xuất — dùng khi lúc gửi
+    /// đề xuất chưa có thông tin liên hệ: bổ sung sau khi đã duyệt/tạo DN, trước khi cấp tài khoản.
+    /// </summary>
+    [HttpPatch("{maDeXuat}/thong-tin-hr-mentor")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<DeXuatDoanhNghiepResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CapNhatThongTinHrMentor(
+        string maDeXuat, [FromBody] CapNhatThongTinHrMentorRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.CapNhatThongTinHrMentorAsync(maDeXuat, request, cancellationToken);
+        return Ok(ApiResponse<DeXuatDoanhNghiepResponse>.Ok(data, "Đã cập nhật thông tin HR/Mentor.", TraceId));
+    }
+
+    /// <summary>
     /// Trưởng bộ môn/Admin cấp tài khoản HR/Mentor từ đề xuất (mỗi người 1 mail riêng;
     /// response trả mật khẩu mặc định 1 lần để gửi lại bằng tay khi mail lỗi).
     /// </summary>
