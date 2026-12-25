@@ -152,6 +152,22 @@ public class InternshipServiceTests
             DangHoatDong = true
         });
 
+        // SinhVien chinh da dang ky 1 hoc phan trong dot (dieu kien tao phien tu 24/12/2026);
+        // SinhVienKhac co tinh chua dang ky de test chan 422.
+        var hocPhanCtx = new HocPhan
+        {
+            TenHocPhan = "Học kỳ doanh nghiệp",
+            LoaiMon = LoaiHocPhan.HocKyDoanhNghiep
+        };
+        db.HocPhans.Add(hocPhanCtx);
+        db.DangKyMons.Add(new DangKyMon
+        {
+            MaSinhVien = sinhVien.Id,
+            MaHocPhan = hocPhanCtx.Id,
+            MaDot = dot.Id,
+            TrangThai = TrangThaiDangKyMon.DaDangKy
+        });
+
         await db.SaveChangesAsync();
 
         return new BoiCanh
@@ -257,6 +273,25 @@ public class InternshipServiceTests
             MaGiangVien = maGiangVien ?? c.MaGiangVien,
             ViTriThucTap = "Thực tập Backend"
         });
+
+    [Fact]
+    public async Task P31_TaoPhien_ChuaDangKyMonTrongDot_Tra422()
+    {
+        var c = await ChuanBiAsync();
+
+        // SinhVienKhac chưa đăng ký học phần nào trong đợt → bị chặn 422.
+        var ex = await Assert.ThrowsAsync<AppException>(() => TaoPhienService(c, GiaoVu()).TaoAsync(new TaoPhienOjtRequest
+        {
+            MaDot = c.MaDot,
+            MaSinhVien = c.SinhVienKhac.Id,
+            MaDoanhNghiep = MaDoanhNghiep,
+            MaNhanVien = c.MaNhanVien,
+            MaGiangVien = c.MaGiangVien,
+            ViTriThucTap = "Thực tập Backend"
+        }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
 
     private static async Task<LichBaoCaoResponse> TaoLichAsync(BoiCanh c, DateTime? hanNop = null)
         => await TaoLichService(c, NguoiDuyetToTrinh()).TaoAsync(new TaoLichBaoCaoRequest
@@ -396,6 +431,18 @@ public class InternshipServiceTests
         await c.Db.SaveChangesAsync();
 
         await TaoPhienAsync(c);
+
+        // SV khác cũng phải đã đăng ký môn trong đợt mới đi tới được bước kiểm tra tải GVHD.
+        var hocPhan2 = new HocPhan { TenHocPhan = "Học kỳ doanh nghiệp", LoaiMon = LoaiHocPhan.HocKyDoanhNghiep };
+        c.Db.HocPhans.Add(hocPhan2);
+        c.Db.DangKyMons.Add(new DangKyMon
+        {
+            MaSinhVien = c.SinhVienKhac.Id,
+            MaHocPhan = hocPhan2.Id,
+            MaDot = c.MaDot,
+            TrangThai = TrangThaiDangKyMon.DaDangKy
+        });
+        await c.Db.SaveChangesAsync();
 
         var loi = await Assert.ThrowsAsync<AppException>(() => TaoPhienService(c, GiaoVu()).TaoAsync(new TaoPhienOjtRequest
         {

@@ -150,6 +150,19 @@ public class PhienOjtService : IPhienOjtService
             .FirstOrDefaultAsync(s => s.Id == request.MaSinhVien, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy sinh viên.");
 
+        // SV chỉ được thêm vào thực tập khi đã đăng ký học phần (DaDangKy) trong đợt này —
+        // danh sách import/gán tập trung theo từng môn đều dựa trên đăng ký môn tương ứng.
+        var daDangKy = await _db.DangKyMons.AsNoTracking().AnyAsync(
+            d => d.MaSinhVien == sv.Id && d.MaDot == dot.Id && d.TrangThai == TrangThaiDangKyMon.DaDangKy,
+            cancellationToken);
+        if (!daDangKy)
+        {
+            throw new AppException(
+                "Sinh viên chưa đăng ký học phần nào trong đợt này nên chưa thể thêm vào thực tập. Hãy import đăng ký môn cho sinh viên trước.",
+                422,
+                new Dictionary<string, string[]> { ["maSinhVien"] = new[] { "Sinh viên chưa đăng ký môn trong đợt này." } });
+        }
+
         var dn = await _db.DoanhNghieps.LayDoanhNghiepHoacNemAsync(request.MaDoanhNghiep, cancellationToken);
 
         var maNhanVien = request.MaNhanVien;
