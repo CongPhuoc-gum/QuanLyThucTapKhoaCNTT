@@ -80,9 +80,9 @@ public class DanhGiaThucTapController : ControllerBase
         return Ok(ApiResponse<DanhGiaThucTapResponse>.Ok(data, "Đã cập nhật điểm thực tập.", TraceId));
     }
 
-    /// <summary>Giáo vụ/Admin xác nhận hoặc bỏ xác nhận phiếu doanh nghiệp.</summary>
+    /// <summary>Trưởng bộ môn/Admin xác nhận hoặc bỏ xác nhận phiếu doanh nghiệp.</summary>
     [HttpPatch("{maDanhGia}/xac-nhan")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<DanhGiaThucTapResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -98,9 +98,9 @@ public class DanhGiaThucTapController : ControllerBase
             TraceId));
     }
 
-    /// <summary>Giáo vụ/Admin xoá mềm phiếu doanh nghiệp (chưa xác nhận, điểm chưa khóa).</summary>
+    /// <summary>Trưởng bộ môn/Admin xoá mềm phiếu doanh nghiệp (chưa xác nhận, điểm chưa khóa).</summary>
     [HttpDelete("{maDanhGia}")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
