@@ -499,6 +499,7 @@ export function HoSoCaNhanPage() {
           <Form.Item
             name="urlHoSoNangLucSo"
             label="Link hồ sơ năng lực số (tùy chọn)"
+            extra="Dán link hồ sơ của chính bạn (https://<ten>.id.vn) — hệ thống kiểm tra trang có đúng họ tên/mã sinh viên của bạn và thuộc Trường ĐH Sư phạm Kỹ thuật - ĐH Đà Nẵng; link của người khác sẽ bị chặn."
             rules={[
               { max: 500, message: 'Tối đa 500 ký tự.' },
               { pattern: /^https?:\/\//i, message: 'Đường dẫn phải bắt đầu bằng http:// hoặc https://' },

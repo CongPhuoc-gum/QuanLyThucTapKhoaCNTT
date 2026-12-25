@@ -91,17 +91,83 @@ public class HoSoCaNhanServiceTests
         Assert.Equal(c.SinhVien.Id, kq.MaSinhVien);
     }
 
+    private static HoSoCaNhanService TaoServiceVoiTrangHoSo(BoiCanh c, Func<string, Task<string>> taiTrang)
+        => new(c.Db, SinhVien(c), new FakeAuditLogger(), null, taiTrang);
+
     [Fact]
     public async Task Tao_LinkHoSoNangLucSoHopLe_LuuVaTraVe()
     {
         var c = await ChuanBiAsync();
-        var service = TaoService(c, SinhVien(c));
+        // Trang ho so khop ho ten cua SV + thuoc truong UTE (khong hien MSSV).
+        var service = TaoServiceVoiTrangHoSo(c, _ => Task.FromResult(
+            "<html><body><h1>Sinh viên CV</h1><p>Trường Đại học Sư phạm Kỹ thuật - Đại học Đà Nẵng</p></body></html>"));
         var req = Request(c);
-        req.UrlHoSoNangLucSo = "https://hosonanglucso.example.vn/sv001";
+        req.UrlHoSoNangLucSo = "https://sinhvientest.id.vn";
 
         var kq = await service.TaoAsync(req);
 
-        Assert.Equal("https://hosonanglucso.example.vn/sv001", kq.UrlHoSoNangLucSo);
+        Assert.Equal("https://sinhvientest.id.vn", kq.UrlHoSoNangLucSo);
+    }
+
+    [Fact]
+    public async Task Tao_LinkHoSoCuaSinhVienKhac_Tra422SinhVienKhac()
+    {
+        var c = await ChuanBiAsync();
+        c.SinhVien.MaSoSinhVien = "22115141122115";
+        await c.Db.SaveChangesAsync();
+        // Trang ho so co MSSV 14 so khac voi cua SV dang dang nhap.
+        var service = TaoServiceVoiTrangHoSo(c, _ => Task.FromResult(
+            "<html><body><h1>Nguyen Van A</h1><p>MSSV: 22115141122116</p><p>Trường Đại học Sư phạm Kỹ thuật - Đại học Đà Nẵng</p></body></html>"));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "https://nguoikhac.id.vn";
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(req));
+
+        Assert.Equal(422, ex.StatusCode);
+        Assert.Contains("sinh viên khác", ex.Message);
+    }
+
+    [Fact]
+    public async Task Tao_LinkTrangTimKiemCvso_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c, SinhVien(c));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "https://cvso.danhba.id.vn/cv";
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(req));
+
+        Assert.Equal(422, ex.StatusCode);
+        Assert.Contains("trang tìm kiếm", ex.Message);
+    }
+
+    [Fact]
+    public async Task Tao_LinkHoSoTruongKhac_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoServiceVoiTrangHoSo(c, _ => Task.FromResult(
+            "<html><body><h1>Sinh viên CV</h1><p>Trường Đại học Khánh Hòa</p></body></html>"));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "https://sinhvientest.id.vn";
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(req));
+
+        Assert.Equal(422, ex.StatusCode);
+        Assert.Contains("thuộc trường khác", ex.Message);
+    }
+
+    [Fact]
+    public async Task Tao_LinkHoSoKhongTaiDuocTrang_Tra422()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoServiceVoiTrangHoSo(c, _ => Task.FromException<string>(new HttpRequestException("off")));
+        var req = Request(c);
+        req.UrlHoSoNangLucSo = "https://sinhvientest.id.vn";
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(req));
+
+        Assert.Equal(422, ex.StatusCode);
+        Assert.Contains("Không kiểm tra được", ex.Message);
     }
 
     [Fact]

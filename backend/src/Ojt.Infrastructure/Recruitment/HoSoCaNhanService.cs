@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Ojt.Application.Audit;
 using Ojt.Application.Common;
@@ -21,13 +24,30 @@ public class HoSoCaNhanService : IHoSoCaNhanService
     private readonly ICurrentUser _currentUser;
     private readonly IAuditLogger _audit;
     private readonly IFileStorage? _storage;
+    private readonly Func<string, Task<string>> _taiTrangUrl;
 
-    public HoSoCaNhanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IFileStorage? storage = null)
+    private static readonly HttpClient HttpTrang = new() { Timeout = TimeSpan.FromSeconds(10) };
+
+    public HoSoCaNhanService(IAppDbContext db, ICurrentUser currentUser, IAuditLogger audit, IFileStorage? storage = null,
+        Func<string, Task<string>>? taiTrangUrl = null)
     {
         _db = db;
         _currentUser = currentUser;
         _audit = audit;
         _storage = storage;
+        _taiTrangUrl = taiTrangUrl ?? TaiTrangMacDinh;
+    }
+
+    /// <summary>Tải trang hồ sơ năng lực số để đối chiếu chủ hồ sơ (chỉ dùng khi SV dán link).</summary>
+    private static async Task<string> TaiTrangMacDinh(string url)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, url);
+        req.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36");
+        req.Headers.AcceptLanguage.ParseAdd("vi-VN,vi;q=0.9");
+        using var resp = await HttpTrang.SendAsync(req);
+        resp.EnsureSuccessStatusCode();
+        var html = await resp.Content.ReadAsStringAsync();
+        return html.Length > 2_000_000 ? html[..2_000_000] : html;
     }
 
     private bool LaQuanLy => _currentUser.IsInRole(VaiTro.Admin) || _currentUser.IsInRole(VaiTro.GiaoVu);
@@ -40,6 +60,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
 
     private Task<SinhVien?> LaySinhVienCuaToiAsync(CancellationToken cancellationToken)
         => _db.SinhViens.AsNoTracking()
+            .Include(s => s.NguoiDung)
             .FirstOrDefaultAsync(s => s.MaNguoiDung == _currentUser.MaNguoiDung, cancellationToken);
 
     public async Task<List<HoSoCaNhanResponse>> DanhSachAsync(HoSoCaNhanQuery query, CancellationToken cancellationToken = default)
@@ -142,7 +163,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
             ViTriMongMuon = Chuoi(request.ViTriMongMuon),
             ThuGioiThieu = Chuoi(request.ThuGioiThieu),
             UrlFileCv = Chuoi(request.UrlFileCv),
-            UrlHoSoNangLucSo = KiemTraUrlHoSoNangLucSo(request.UrlHoSoNangLucSo),
+            UrlHoSoNangLucSo = await KiemTraUrlHoSoNangLucSoAsync(request.UrlHoSoNangLucSo, sv, cancellationToken),
             KyNangJson = JsonSerializer.Serialize(request.MaKyNangs.Distinct()),
             KinhNghiemJson = JsonSerializer.Serialize(request.MaKinhNghiems.Distinct()),
             ChungChiJson = JsonSerializer.Serialize(request.MaChungChis.Distinct())
@@ -188,7 +209,7 @@ public class HoSoCaNhanService : IHoSoCaNhanService
         if (request.UrlFileCv is not null)
             hoSo.UrlFileCv = Chuoi(request.UrlFileCv);
         if (request.UrlHoSoNangLucSo is not null)
-            hoSo.UrlHoSoNangLucSo = KiemTraUrlHoSoNangLucSo(request.UrlHoSoNangLucSo);
+            hoSo.UrlHoSoNangLucSo = await KiemTraUrlHoSoNangLucSoAsync(request.UrlHoSoNangLucSo, sv, cancellationToken);
         hoSo.KyNangJson = JsonSerializer.Serialize(request.MaKyNangs.Distinct());
         hoSo.KinhNghiemJson = JsonSerializer.Serialize(request.MaKinhNghiems.Distinct());
         hoSo.ChungChiJson = JsonSerializer.Serialize(request.MaChungChis.Distinct());
@@ -424,22 +445,92 @@ public class HoSoCaNhanService : IHoSoCaNhanService
     private static string? Chuoi(string? value)
         => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    /// <summary>Link hồ sơ năng lực số: trống = null; có giá trị phải là URL http/https tuyệt đối (422).</summary>
-    private static string? KiemTraUrlHoSoNangLucSo(string? raw)
+    /// <summary>
+    /// Kiểm tra link hồ sơ năng lực số (cvso.danhba.id.vn — mỗi SV có tên miền cá nhân *.id.vn):
+    /// chỉ nhận miền *.id.vn (chặn link trang tìm kiếm), tải trang về đối chiếu chủ hồ sơ với tài khoản —
+    /// ưu tiên MSSV (nếu hồ sơ có hiển thị), tiếp đến họ tên; trường phải là UTE - ĐH Đà Nẵng.
+    /// Trả về link đã chuẩn hoá khi hợp lệ; mọi trường hợp không khớp đều 422 với thông báo rõ thuộc về ai.
+    /// </summary>
+    private async Task<string?> KiemTraUrlHoSoNangLucSoAsync(string? raw, SinhVien sv, CancellationToken cancellationToken)
     {
         var giaTri = Chuoi(raw);
         if (giaTri is null) return null;
 
+        AppException Loi422(string message) => new(message, 422,
+            new Dictionary<string, string[]> { ["urlHoSoNangLucSo"] = new[] { message } });
+
         if (!Uri.TryCreate(giaTri, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new AppException(
-                "Link hồ sơ năng lực số phải là đường dẫn http:// hoặc https:// hợp lệ.",
-                422,
-                new Dictionary<string, string[]> { ["urlHoSoNangLucSo"] = new[] { "Đường dẫn phải bắt đầu bằng http:// hoặc https://" } });
+            throw Loi422("Link hồ sơ năng lực số phải là đường dẫn http:// hoặc https:// hợp lệ.");
+        }
+
+        var host = uri.Host.ToLowerInvariant();
+        if (host == "cvso.danhba.id.vn")
+        {
+            throw Loi422("Đây là trang tìm kiếm hồ sơ trên cvso.danhba.id.vn — hãy dán link hồ sơ cá nhân của bạn (dạng https://<ten>.id.vn) lấy từ trang hồ sơ của mình.");
+        }
+        if (!host.EndsWith(".id.vn", StringComparison.Ordinal))
+        {
+            throw Loi422("Link hồ sơ năng lực số phải là tên miền cá nhân *.id.vn của bạn (ví dụ https://tensinhvien.id.vn).");
+        }
+
+        string html;
+        try
+        {
+            html = await _taiTrangUrl(giaTri);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException)
+        {
+            throw Loi422("Không kiểm tra được link hồ sơ năng lực số (không tải được trang hồ sơ). Kiểm tra lại link hoặc thử lại sau.");
+        }
+
+        // Chỉ tìm trong phần chữ hiển thị của trang (bỏ script/style/thẻ) để tránh nhiễu từ mã trang.
+        var vanBan = BoDauTrang(Regex.Replace(html, "<script.*?</script>|<style.*?</style>|<[^>]+>", " ", RegexOptions.Singleline | RegexOptions.IgnoreCase));
+        var mssvCuaToi = Chuoi(sv.MaSoSinhVien);
+        var cacMssv = Regex.Matches(vanBan, @"(?<!\d)\d{14}(?!\d)")
+            .Select(m => m.Value).Distinct(StringComparer.Ordinal).ToList();
+
+        if (!string.IsNullOrWhiteSpace(mssvCuaToi) && cacMssv.Contains(mssvCuaToi))
+            return giaTri; // Khớp MSSV — bằng chứng mạnh nhất.
+
+        if (cacMssv.Count > 0)
+        {
+            throw Loi422("Link hồ sơ này thuộc về sinh viên khác (trên hồ sơ có mã sinh viên khác với của bạn). Hãy dán link hồ sơ năng lực số của chính bạn.");
+        }
+
+        var coTruongTa = vanBan.Contains("su pham ky thuat")
+            || vanBan.Contains("ute.udn.vn")
+            || vanBan.Contains("dai hoc da nang");
+        var truongKhac = Regex.Match(vanBan, @"truong dai hoc ([a-z0-9 ]{3,60})");
+        var tenCuaToi = BoDauTrang(sv.NguoiDung?.HoTen ?? string.Empty);
+        var coTen = !string.IsNullOrWhiteSpace(tenCuaToi) && vanBan.Contains(tenCuaToi);
+
+        if (coTen && truongKhac.Success && !coTruongTa)
+        {
+            throw Loi422("Hồ sơ này thuộc trường khác (không phải Trường Đại học Sư phạm Kỹ thuật - Đại học Đà Nẵng). Hãy dán link hồ sơ năng lực số của sinh viên UTE.");
+        }
+        if (!coTen)
+        {
+            throw Loi422("Không xác minh được hồ sơ này thuộc về bạn: trên trang không có họ tên của bạn. Hãy dán link hồ sơ năng lực số của chính bạn (trang hồ sơ cá nhân của bạn trên cvso.danhba.id.vn).");
         }
 
         return giaTri;
+    }
+
+    /// <summary>Bỏ dấu + hạ thường để so khớp tên/trường không phân biệt dấu và hoa thường.</summary>
+    private static string BoDauTrang(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var daThay = text.Replace('đ', 'd').Replace('Đ', 'D');
+        var decomposed = daThay.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (var ch in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark)
+                sb.Append(ch);
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC).ToLowerInvariant();
     }
 
     /// <summary>Mã kỹ năng/kinh nghiệm/chứng chỉ phải thuộc đúng sinh viên.</summary>
