@@ -871,6 +871,46 @@ public class InternshipServiceTests
     }
 
     [Fact]
+    public async Task P32_NhatKy_UploadFileDinhKem_HopLeVaSaiMagicVaDaDuyet()
+    {
+        var c = await ChuanBiAsync();
+        var phien = await TaoPhienAsync(c);
+        var sv = TaoNhatKyService(c, NguoiDungSinhVien(c));
+        var nhatKy = await sv.TaoAsync(new TaoNhatKyTuanRequest
+        {
+            MaPhien = phien.MaPhien,
+            Tuan = 1,
+            NoiDungCongViec = "Làm API kèm ảnh minh chứng"
+        });
+        var pdf = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 minh chung nhat ky");
+
+        var kq = await sv.UploadFileAsync(nhatKy.MaNhatKy, "minh-chung.pdf", "application/pdf", pdf);
+        Assert.True(kq.CoFileDinhKem);
+        Assert.Equal("minh-chung.pdf", kq.TenFileDinhKem);
+
+        // Mentor của phiên xem được file; SV khác bị 404
+        var file = await TaoNhatKyService(c, NguoiDungMentor(c)).LayFileAsync(nhatKy.MaNhatKy);
+        Assert.Equal(pdf, file.DuLieu);
+        var loi404 = await Assert.ThrowsAsync<AppException>(() => TaoNhatKyService(c, NguoiDungSinhVienKhac(c)).LayFileAsync(nhatKy.MaNhatKy));
+        Assert.Equal(404, loi404.StatusCode);
+
+        // Sai magic bytes -> 422
+        var loi = await Assert.ThrowsAsync<AppException>(() => sv.UploadFileAsync(
+            nhatKy.MaNhatKy, "minh-chung.pdf", "application/pdf", System.Text.Encoding.ASCII.GetBytes("khong phai pdf")));
+        Assert.Equal(422, loi.StatusCode);
+
+        // Đã duyệt -> không sửa được file đính kèm (409)
+        await TaoNhatKyService(c, NguoiDungMentor(c)).DuyetAsync(nhatKy.MaNhatKy, new DuyetNhatKyRequest
+        {
+            Duyet = true,
+            DanhGia = 9,
+            NhanXet = "Tốt"
+        });
+        var loi409 = await Assert.ThrowsAsync<AppException>(() => sv.UploadFileAsync(nhatKy.MaNhatKy, "minh-chung.pdf", "application/pdf", pdf));
+        Assert.Equal(409, loi409.StatusCode);
+    }
+
+    [Fact]
     public async Task P33_MentorDuyet_CanDiem_GiangVienDanhGiaSauKhiDuyet()
     {
         var c = await ChuanBiAsync();
@@ -1456,6 +1496,34 @@ public class InternshipServiceTests
             .SuaChungChiAsync(chungChi.MaChungChi, new SuaChungChiRequest { TenChungChi = "TOEIC", SoDiem = 900m }));
 
         Assert.Equal(404, loi.StatusCode);
+    }
+
+    [Fact]
+    public async Task P37_ChungChi_UploadFileScan_HopLeVaSaiMagicVaSinhVienKhac()
+    {
+        var c = await ChuanBiAsync();
+        var sv = TaoHoSoService(c, NguoiDungSinhVien(c));
+        var chungChi = await sv.TaoChungChiAsync(new TaoChungChiRequest
+        {
+            TenChungChi = "IELTS",
+            SoDiem = 7m
+        });
+        var pdf = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 file scan mau");
+
+        var kq = await sv.UploadFileChungChiAsync(chungChi.MaChungChi, "scan.pdf", "application/pdf", pdf);
+        Assert.True(kq.CoFileScan);
+        Assert.Equal("scan.pdf", kq.TenFileScan);
+
+        var file = await TaoHoSoService(c, NguoiDuyetToTrinh()).LayFileChungChiAsync(chungChi.MaChungChi);
+        Assert.Equal(pdf, file.DuLieu);
+
+        var loi = await Assert.ThrowsAsync<AppException>(() => sv.UploadFileChungChiAsync(
+            chungChi.MaChungChi, "scan.pdf", "application/pdf", System.Text.Encoding.ASCII.GetBytes("khong phai pdf")));
+        Assert.Equal(422, loi.StatusCode);
+
+        var loi404 = await Assert.ThrowsAsync<AppException>(() => TaoHoSoService(c, NguoiDungSinhVienKhac(c))
+            .UploadFileChungChiAsync(chungChi.MaChungChi, "scan.pdf", "application/pdf", pdf));
+        Assert.Equal(404, loi404.StatusCode);
     }
 
     [Fact]

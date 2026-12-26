@@ -118,6 +118,40 @@ public class HoSoSinhVienController : ControllerBase
             TraceId));
     }
 
+    /// <summary>Sinh viên tải lên file scan chứng chỉ (ảnh/PDF tối đa 4MB, multipart).</summary>
+    [HttpPost("chung-chi/{maChungChi}/file")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<ChungChiResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> UploadFileChungChi(string maChungChi, IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(ApiResponse<object>.Fail("Chưa chọn file tải lên.", null, TraceId));
+
+        await using var stream = file.OpenReadStream();
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms, cancellationToken);
+        var data = await _service.UploadFileChungChiAsync(maChungChi, file.FileName, file.ContentType, ms.ToArray(), cancellationToken);
+        return Ok(ApiResponse<ChungChiResponse>.Ok(data, "Đã tải lên file scan chứng chỉ.", TraceId));
+    }
+
+    /// <summary>Xem/tải file scan chứng chỉ (SV chủ chứng chỉ, GVHD, Trưởng bộ môn/Lãnh đạo/Admin, Giáo vụ).</summary>
+    [HttpGet("chung-chi/{maChungChi}/file")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.Admin}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TaiFileChungChi(string maChungChi, CancellationToken cancellationToken)
+    {
+        var file = await _service.LayFileChungChiAsync(maChungChi, cancellationToken);
+        return File(file.DuLieu, file.ContentType, file.TenFile);
+    }
+
     /// <summary>Sinh viên xoá chứng chỉ chưa được xác minh.</summary>
     [HttpDelete("chung-chi/{maChungChi}")]
     [Authorize(Roles = VaiTro.SinhVien)]

@@ -733,6 +733,9 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.VanDeKhoKhan).HasColumnName("van_de_kho_khan").HasMaxLength(1000);
             e.Property(x => x.KeHoachTuanSau).HasColumnName("ke_hoach_tuan_sau").HasMaxLength(1000);
             e.Property(x => x.UrlFileKy).HasColumnName("url_file_ky").HasMaxLength(255);
+            e.Property(x => x.TenFileDinhKem).HasColumnName("ten_file_dinh_kem").HasMaxLength(150);
+            e.Property(x => x.ContentTypeFileDinhKem).HasColumnName("content_type_file_dinh_kem").HasMaxLength(100);
+            e.Property(x => x.DuLieuFileDinhKem).HasColumnName("du_lieu_file_dinh_kem").HasColumnType("bytea");
             e.Property(x => x.TrangThaiDuyet).HasColumnName("trang_thai_duyet").HasMaxLength(20).IsRequired();
             e.Property(x => x.NguoiDuyet).HasColumnName("nguoi_duyet").HasColumnType("char(36)");
             e.Property(x => x.NgayDuyet).HasColumnName("ngay_duyet");
@@ -870,6 +873,9 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.NgayHetHan).HasColumnName("ngay_het_han");
             e.Property(x => x.NoiCap).HasColumnName("noi_cap").HasMaxLength(100);
             e.Property(x => x.UrlFileScan).HasColumnName("url_file_scan").HasMaxLength(255);
+            e.Property(x => x.TenFileScan).HasColumnName("ten_file_scan").HasMaxLength(150);
+            e.Property(x => x.ContentTypeFileScan).HasColumnName("content_type_file_scan").HasMaxLength(100);
+            e.Property(x => x.DuLieuFileScan).HasColumnName("du_lieu_file_scan").HasColumnType("bytea");
             e.Property(x => x.TrangThaiXacMinh).HasColumnName("trang_thai_xac_minh").HasMaxLength(20);
             e.Property(x => x.NguoiXacMinh).HasColumnName("nguoi_xac_minh").HasColumnType("char(36)");
             e.Property(x => x.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);

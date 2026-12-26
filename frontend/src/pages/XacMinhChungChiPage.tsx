@@ -66,6 +66,15 @@ export function XacMinhChungChiPage() {
     }
   }
 
+  const xemFileScan = async (record: ChungChi) => {
+    try {
+      const { blob } = await http.download(`/ho-so-sinh-vien/chung-chi/${record.maChungChi}/file`)
+      window.open(URL.createObjectURL(blob), '_blank')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
   const columns: TableColumnsType<ChungChi> = [
     {
       title: 'Sinh viên',
@@ -105,9 +114,13 @@ export function XacMinhChungChiPage() {
     {
       title: 'File scan',
       dataIndex: 'urlFileScan',
-      width: 110,
-      render: (value: string | null) =>
-        value ? (
+      width: 130,
+      render: (value: string | null, record) =>
+        record.coFileScan ? (
+          <Button type="link" size="small" onClick={() => void xemFileScan(record)}>
+            Xem file scan{record.tenFileScan ? ` (${record.tenFileScan})` : ''}
+          </Button>
+        ) : value ? (
           <a href={value} target="_blank" rel="noreferrer">
             Xem file
           </a>

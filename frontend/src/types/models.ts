@@ -700,6 +700,8 @@ export interface NhatKyTuan {
   vanDeKhoKhan: string | null
   keHoachTuanSau: string | null
   urlFileKy: string | null
+  coFileDinhKem?: boolean
+  tenFileDinhKem?: string | null
   trangThaiDuyet: string
   nguoiDuyet: string | null
   ngayDuyet: string | null
@@ -850,6 +852,8 @@ export interface ChungChi {
   ngayHetHan: string | null
   noiCap: string | null
   urlFileScan: string | null
+  coFileScan?: boolean
+  tenFileScan?: string | null
   trangThaiXacMinh: string
   nguoiXacMinh: string | null
   ghiChu: string | null

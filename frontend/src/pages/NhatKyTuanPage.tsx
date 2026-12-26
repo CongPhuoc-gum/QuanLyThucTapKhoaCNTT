@@ -1,4 +1,4 @@
-import { EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { EditOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -15,6 +15,7 @@ import {
   Space,
   Switch,
   Tag,
+  Upload,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
@@ -219,6 +220,27 @@ export function NhatKyTuanPage() {
     }
   }
 
+  const xemFileDinhKem = async (record: NhatKyTuan) => {
+    try {
+      const { blob } = await http.download(`/nhat-ky-tuan/${record.maNhatKy}/file`)
+      window.open(URL.createObjectURL(blob), '_blank')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const taiLenFileDinhKem = async (record: NhatKyTuan, file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      await http.post(`/nhat-ky-tuan/${record.maNhatKy}/file`, fd)
+      message.success('Đã tải lên file đính kèm nhật ký')
+      list.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
   const columns: TableColumnsType<NhatKyTuan> = [
     {
       title: 'Tuần',
@@ -264,13 +286,32 @@ export function NhatKyTuanPage() {
     {
       title: '',
       key: 'actions',
-      width: 220,
+      width: 300,
       fixed: 'right' as const,
       render: (_, record) => (
         <Space wrap>
           <Button size="small" onClick={() => setDetail(record)}>
             Xem
           </Button>
+          {record.coFileDinhKem ? (
+            <Button size="small" icon={<EyeOutlined />} onClick={() => void xemFileDinhKem(record)}>
+              File
+            </Button>
+          ) : null}
+          {hasRole(R.SinhVien) && record.trangThaiDuyet === 'ChoDuyet' ? (
+            <Upload
+              showUploadList={false}
+              accept=".pdf,.png,.jpg,.jpeg"
+              beforeUpload={(file) => {
+                void taiLenFileDinhKem(record, file as File)
+                return false
+              }}
+            >
+              <Button size="small" icon={<UploadOutlined />}>
+                Đính kèm
+              </Button>
+            </Upload>
+          ) : null}
           {hasRole(R.SinhVien) && ['ChoDuyet', 'KhongDuyet'].includes(record.trangThaiDuyet) ? (
             <>
               <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />

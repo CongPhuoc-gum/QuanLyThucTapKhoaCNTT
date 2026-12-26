@@ -19,6 +19,11 @@ public class NhatKyTuan : BaseEntity, IDeleteAuditable
     public string? KeHoachTuanSau { get; set; }
     public string? UrlFileKy { get; set; }
 
+    /// <summary>File đính kèm nhật ký (ảnh/PDF ≤4MB, bytea) — bằng chứng công việc của tuần.</summary>
+    public string? TenFileDinhKem { get; set; }
+    public string? ContentTypeFileDinhKem { get; set; }
+    public byte[]? DuLieuFileDinhKem { get; set; }
+
     public string TrangThaiDuyet { get; set; } = Constants.TrangThaiDuyetNhatKy.ChoDuyet;
 
     public string? NguoiDuyet { get; set; }

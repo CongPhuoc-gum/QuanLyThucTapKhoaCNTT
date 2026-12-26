@@ -67,11 +67,23 @@ public class ChungChiResponse
     public string? NoiCap { get; set; }
     public string? UrlFileScan { get; set; }
 
+    /// <summary>Có file scan đính kèm thật (ảnh/PDF) hay không + tên file.</summary>
+    public bool CoFileScan { get; set; }
+    public string? TenFileScan { get; set; }
+
     public string TrangThaiXacMinh { get; set; } = string.Empty;
     public string? NguoiXacMinh { get; set; }
     public string? GhiChu { get; set; }
 
     public DateTime NgayTao { get; set; }
+}
+
+/// <summary>Nội dung file scan chứng chỉ để controller trả tải xuống/xem.</summary>
+public class FileChungChiResult
+{
+    public required byte[] DuLieu { get; init; }
+    public required string TenFile { get; init; }
+    public required string ContentType { get; init; }
 }
 
 // ---------------------------------------------------------------------------

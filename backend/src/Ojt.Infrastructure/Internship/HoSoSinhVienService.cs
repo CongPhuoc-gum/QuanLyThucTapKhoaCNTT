@@ -76,6 +76,8 @@ public class HoSoSinhVienService : IHoSoSinhVienService
                 NgayHetHan = c.NgayHetHan,
                 NoiCap = c.NoiCap,
                 UrlFileScan = c.UrlFileScan,
+                CoFileScan = c.DuLieuFileScan != null && c.DuLieuFileScan.Length > 0,
+                TenFileScan = c.TenFileScan,
                 TrangThaiXacMinh = c.TrangThaiXacMinh,
                 NguoiXacMinh = c.NguoiXacMinh,
                 GhiChu = c.GhiChu,
@@ -234,6 +236,104 @@ public class HoSoSinhVienService : IHoSoSinhVienService
             maNguoiDung: _currentUser.MaNguoiDung,
             ip: _currentUser.IpAddress,
             cancellationToken: cancellationToken);
+    }
+
+    // -------------------------------------------------------------------
+    // File scan đính kèm chứng chỉ (ảnh/PDF ≤4MB, bytea) — bằng chứng để xác minh
+    // -------------------------------------------------------------------
+    private const int KichThuocFileScanToiDa = 4 * 1024 * 1024;
+
+    private static AppException Loi422FileScan(string noiDung)
+        => new(noiDung, 422, new Dictionary<string, string[]> { ["file"] = new[] { noiDung } });
+
+    private static void KiemTraFileScanHopLe(string tenFile, byte[] duLieu)
+    {
+        var duoi = Path.GetExtension(tenFile).ToLowerInvariant();
+        if (duoi is not (".pdf" or ".png" or ".jpg" or ".jpeg"))
+            throw Loi422FileScan("Chỉ chấp nhận file scan .pdf/.png/.jpg/.jpeg.");
+        if (duLieu.Length == 0)
+            throw Loi422FileScan("File tải lên đang trống.");
+        if (duLieu.Length > KichThuocFileScanToiDa)
+            throw Loi422FileScan("File scan tối đa 4 MB.");
+        var hopLe = duoi switch
+        {
+            ".pdf" => duLieu.Length >= 5 && System.Text.Encoding.ASCII.GetString(duLieu, 0, 5) == "%PDF-",
+            ".png" => duLieu.Length >= 8 && duLieu[0] == 0x89 && duLieu[1] == 0x50 && duLieu[2] == 0x4E && duLieu[3] == 0x47,
+            _ => duLieu.Length >= 3 && duLieu[0] == 0xFF && duLieu[1] == 0xD8 && duLieu[2] == 0xFF
+        };
+        if (!hopLe)
+            throw Loi422FileScan("Nội dung file không khớp với đuôi file (kiểm tra magic bytes).");
+    }
+
+    public async Task<ChungChiResponse> UploadFileChungChiAsync(string maChungChi, string tenFile, string? contentType, byte[] duLieu, CancellationToken cancellationToken = default)
+    {
+        var chungChi = await _db.ChungChiNgoaiNgus
+            .FirstOrDefaultAsync(c => c.Id == maChungChi, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy chứng chỉ ngoại ngữ.");
+
+        await KiemTraLaSinhVienSoHuuAsync(chungChi.MaSinhVien, cancellationToken);
+
+        if (chungChi.TrangThaiXacMinh == TrangThaiXacMinhChungChi.DaXacMinh)
+            throw AppException.Conflict("Chứng chỉ đã được xác minh, không sửa được file scan.");
+
+        var tenChuan = Path.GetFileName((tenFile ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(tenChuan) || tenChuan.Length > 150)
+            throw Loi422FileScan("Tên file không hợp lệ.");
+        KiemTraFileScanHopLe(tenChuan, duLieu);
+
+        chungChi.TenFileScan = tenChuan;
+        chungChi.ContentTypeFileScan = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(100, contentType.Trim().Length)];
+        chungChi.DuLieuFileScan = duLieu;
+        chungChi.NgaySua = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.ChungChiNgoaiNgu, chungChi.Id,
+            moTa: $"Tải lên file scan chứng chỉ {tenChuan}",
+            giaTriMoi: new { chungChi.TenFileScan, KichThuoc = duLieu.LongLength },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietChungChiAsync(chungChi.Id, cancellationToken);
+    }
+
+    public async Task<FileChungChiResult> LayFileChungChiAsync(string maChungChi, CancellationToken cancellationToken = default)
+    {
+        var chungChi = await _db.ChungChiNgoaiNgus.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == maChungChi, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy chứng chỉ ngoại ngữ.");
+
+        var duocXem = false;
+        if (LaSinhVien)
+        {
+            duocXem = await LayMaSinhVienCuaToiAsync(cancellationToken) == chungChi.MaSinhVien;
+        }
+        else if (LaQuanLy || VaiTro.DuocXemToanBo(_currentUser.CacVaiTro))
+        {
+            duocXem = true;
+        }
+        else if (_currentUser.IsInRole(VaiTro.GiangVien))
+        {
+            var maGv = await _db.GiangViens.AsNoTracking()
+                .Where(g => g.MaNguoiDung == _currentUser.MaNguoiDung)
+                .Select(g => (string?)g.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            duocXem = maGv is not null && await _db.PhienOjts.AsNoTracking()
+                .AnyAsync(p => p.MaSinhVien == chungChi.MaSinhVien && p.MaGiangVien == maGv, cancellationToken);
+        }
+        if (!duocXem)
+            throw AppException.NotFound("Không tìm thấy chứng chỉ ngoại ngữ.");
+
+        if (chungChi.DuLieuFileScan is not { Length: > 0 })
+            throw AppException.NotFound("Chứng chỉ chưa có file scan đính kèm.");
+
+        return new FileChungChiResult
+        {
+            DuLieu = chungChi.DuLieuFileScan,
+            TenFile = string.IsNullOrWhiteSpace(chungChi.TenFileScan) ? "chung-chi-scan" : chungChi.TenFileScan!,
+            ContentType = string.IsNullOrWhiteSpace(chungChi.ContentTypeFileScan) ? "application/octet-stream" : chungChi.ContentTypeFileScan!
+        };
     }
 
     // ===================================================================
@@ -554,6 +654,8 @@ public class HoSoSinhVienService : IHoSoSinhVienService
             NgayHetHan = chungChi.NgayHetHan,
             NoiCap = chungChi.NoiCap,
             UrlFileScan = chungChi.UrlFileScan,
+            CoFileScan = chungChi.DuLieuFileScan is { Length: > 0 },
+            TenFileScan = chungChi.TenFileScan,
             TrangThaiXacMinh = chungChi.TrangThaiXacMinh,
             NguoiXacMinh = chungChi.NguoiXacMinh,
             GhiChu = chungChi.GhiChu,

@@ -89,6 +89,8 @@ public class NhatKyTuanService : INhatKyTuanService
                 VanDeKhoKhan = n.VanDeKhoKhan,
                 KeHoachTuanSau = n.KeHoachTuanSau,
                 UrlFileKy = n.UrlFileKy,
+                CoFileDinhKem = n.DuLieuFileDinhKem != null && n.DuLieuFileDinhKem.Length > 0,
+                TenFileDinhKem = n.TenFileDinhKem,
                 TrangThaiDuyet = n.TrangThaiDuyet,
                 NguoiDuyet = n.NguoiDuyet,
                 NgayDuyet = n.NgayDuyet,
@@ -420,6 +422,87 @@ public class NhatKyTuanService : INhatKyTuanService
     // -------------------------------------------------------------------
     // Hỗ trợ nội bộ
     // -------------------------------------------------------------------
+    // -------------------------------------------------------------------
+    // File đính kèm nhật ký (ảnh/PDF ≤4MB, bytea) — bằng chứng công việc của tuần
+    // -------------------------------------------------------------------
+    private const int KichThuocFileDinhKemToiDa = 4 * 1024 * 1024;
+
+    private static AppException Loi422FileNhatKy(string noiDung)
+        => new(noiDung, 422, new Dictionary<string, string[]> { ["file"] = new[] { noiDung } });
+
+    private static void KiemTraFileDinhKemHopLe(string tenFile, byte[] duLieu)
+    {
+        var duoi = Path.GetExtension(tenFile).ToLowerInvariant();
+        if (duoi is not (".pdf" or ".png" or ".jpg" or ".jpeg"))
+            throw Loi422FileNhatKy("Chỉ chấp nhận file đính kèm .pdf/.png/.jpg/.jpeg.");
+        if (duLieu.Length == 0)
+            throw Loi422FileNhatKy("File tải lên đang trống.");
+        if (duLieu.Length > KichThuocFileDinhKemToiDa)
+            throw Loi422FileNhatKy("File đính kèm nhật ký tối đa 4 MB.");
+        var hopLe = duoi switch
+        {
+            ".pdf" => duLieu.Length >= 5 && System.Text.Encoding.ASCII.GetString(duLieu, 0, 5) == "%PDF-",
+            ".png" => duLieu.Length >= 8 && duLieu[0] == 0x89 && duLieu[1] == 0x50 && duLieu[2] == 0x4E && duLieu[3] == 0x47,
+            _ => duLieu.Length >= 3 && duLieu[0] == 0xFF && duLieu[1] == 0xD8 && duLieu[2] == 0xFF
+        };
+        if (!hopLe)
+            throw Loi422FileNhatKy("Nội dung file không khớp với đuôi file (kiểm tra magic bytes).");
+    }
+
+    public async Task<NhatKyTuanResponse> UploadFileAsync(string maNhatKy, string tenFile, string? contentType, byte[] duLieu, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraLaSinhVienCuaPhienAsync(nhatKy.PhienOjt!, cancellationToken);
+
+        if (nhatKy.TrangThaiDuyet != TrangThaiDuyetNhatKy.ChoDuyet)
+            throw AppException.Conflict("Nhật ký đã được duyệt, không sửa được file đính kèm.");
+
+        var tenChuan = Path.GetFileName((tenFile ?? string.Empty).Trim());
+        if (string.IsNullOrWhiteSpace(tenChuan) || tenChuan.Length > 150)
+            throw Loi422FileNhatKy("Tên file không hợp lệ.");
+        KiemTraFileDinhKemHopLe(tenChuan, duLieu);
+
+        nhatKy.TenFileDinhKem = tenChuan;
+        nhatKy.ContentTypeFileDinhKem = string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Trim()[..Math.Min(100, contentType.Trim().Length)];
+        nhatKy.DuLieuFileDinhKem = duLieu;
+        nhatKy.NgaySua = DateTime.UtcNow;
+        await _db.SaveChangesAsync(cancellationToken);
+
+        await _audit.GhiAsync(
+            HanhDong.Sua, TenBang.NhatKyTuan, nhatKy.Id,
+            moTa: $"Tải lên file đính kèm nhật ký tuần {nhatKy.Tuan}: {tenChuan}",
+            giaTriMoi: new { nhatKy.TenFileDinhKem, KichThuoc = duLieu.LongLength },
+            maNguoiDung: _currentUser.MaNguoiDung,
+            ip: _currentUser.IpAddress,
+            cancellationToken: cancellationToken);
+
+        return await ChiTietAsync(nhatKy.Id, cancellationToken);
+    }
+
+    public async Task<FileNhatKyResult> LayFileAsync(string maNhatKy, CancellationToken cancellationToken = default)
+    {
+        var nhatKy = await _db.NhatKyTuans.AsNoTracking()
+            .Include(n => n.PhienOjt)
+            .FirstOrDefaultAsync(n => n.Id == maNhatKy, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy nhật ký tuần.");
+
+        await KiemTraQuyenXemAsync(nhatKy, cancellationToken);
+
+        if (nhatKy.DuLieuFileDinhKem is not { Length: > 0 })
+            throw AppException.NotFound("Nhật ký chưa có file đính kèm.");
+
+        return new FileNhatKyResult
+        {
+            DuLieu = nhatKy.DuLieuFileDinhKem,
+            TenFile = string.IsNullOrWhiteSpace(nhatKy.TenFileDinhKem) ? "nhat-ky-dinh-kem" : nhatKy.TenFileDinhKem!,
+            ContentType = string.IsNullOrWhiteSpace(nhatKy.ContentTypeFileDinhKem) ? "application/octet-stream" : nhatKy.ContentTypeFileDinhKem!
+        };
+    }
+
     private async Task<IQueryable<NhatKyTuan>> ApDungDataScopeAsync(IQueryable<NhatKyTuan> q, CancellationToken cancellationToken)
     {
         if (LaXemToanBo) return q;
@@ -564,6 +647,8 @@ public class NhatKyTuanService : INhatKyTuanService
         VanDeKhoKhan = n.VanDeKhoKhan,
         KeHoachTuanSau = n.KeHoachTuanSau,
         UrlFileKy = n.UrlFileKy,
+        CoFileDinhKem = n.DuLieuFileDinhKem is { Length: > 0 },
+        TenFileDinhKem = n.TenFileDinhKem,
         TrangThaiDuyet = n.TrangThaiDuyet,
         NguoiDuyet = n.NguoiDuyet,
         NgayDuyet = n.NgayDuyet,

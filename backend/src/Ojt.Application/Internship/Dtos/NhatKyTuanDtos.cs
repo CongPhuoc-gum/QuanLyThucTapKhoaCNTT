@@ -103,6 +103,10 @@ public class NhatKyTuanResponse
     public string? KeHoachTuanSau { get; set; }
     public string? UrlFileKy { get; set; }
 
+    /// <summary>Có file đính kèm thật (ảnh/PDF) hay không + tên file.</summary>
+    public bool CoFileDinhKem { get; set; }
+    public string? TenFileDinhKem { get; set; }
+
     public string TrangThaiDuyet { get; set; } = string.Empty;
     public string? NguoiDuyet { get; set; }
     public DateTime? NgayDuyet { get; set; }
@@ -118,4 +122,12 @@ public class NhatKyTuanResponse
     public string? HoTenSinhVien { get; set; }
 
     public DateTime NgayTao { get; set; }
+}
+
+/// <summary>Nội dung file đính kèm nhật ký để controller trả tải xuống/xem.</summary>
+public class FileNhatKyResult
+{
+    public required byte[] DuLieu { get; init; }
+    public required string TenFile { get; init; }
+    public required string ContentType { get; init; }
 }

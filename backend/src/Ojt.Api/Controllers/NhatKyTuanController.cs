@@ -47,6 +47,40 @@ public class NhatKyTuanController : ControllerBase
         return Ok(ApiResponse<NhatKyTuanResponse>.Ok(data, null, TraceId));
     }
 
+    /// <summary>Sinh viên tải lên file đính kèm nhật ký tuần chưa duyệt (ảnh/PDF tối đa 4MB, multipart).</summary>
+    [HttpPost("{maNhatKy}/file")]
+    [Authorize(Roles = VaiTro.SinhVien)]
+    [RequestSizeLimit(6 * 1024 * 1024)]
+    [ProducesResponseType(typeof(ApiResponse<NhatKyTuanResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> UploadFile(string maNhatKy, IFormFile? file, CancellationToken cancellationToken)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(ApiResponse<object>.Fail("Chưa chọn file tải lên.", null, TraceId));
+
+        await using var stream = file.OpenReadStream();
+        using var ms = new MemoryStream();
+        await stream.CopyToAsync(ms, cancellationToken);
+        var data = await _service.UploadFileAsync(maNhatKy, file.FileName, file.ContentType, ms.ToArray(), cancellationToken);
+        return Ok(ApiResponse<NhatKyTuanResponse>.Ok(data, "Đã tải lên file đính kèm nhật ký.", TraceId));
+    }
+
+    /// <summary>Xem/tải file đính kèm nhật ký (đúng DataScope xem chi tiết nhật ký).</summary>
+    [HttpGet("{maNhatKy}/file")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> TaiFile(string maNhatKy, CancellationToken cancellationToken)
+    {
+        var file = await _service.LayFileAsync(maNhatKy, cancellationToken);
+        return File(file.DuLieu, file.ContentType, file.TenFile);
+    }
+
     /// <summary>Sinh viên nộp nhật ký tuần (mỗi tuần một bản).</summary>
     [HttpPost]
     [Authorize(Roles = VaiTro.SinhVien)]

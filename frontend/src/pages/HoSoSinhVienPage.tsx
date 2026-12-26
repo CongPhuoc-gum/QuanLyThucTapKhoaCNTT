@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
@@ -19,6 +19,7 @@ import {
   Table,
   Tabs,
   Tag,
+  Upload,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
@@ -264,6 +265,27 @@ export function HoSoSinhVienPage() {
     }
   }
 
+  const xemFileScan = async (record: ChungChi) => {
+    try {
+      const { blob } = await http.download(`/ho-so-sinh-vien/chung-chi/${record.maChungChi}/file`)
+      window.open(URL.createObjectURL(blob), '_blank')
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const taiLenFileScan = async (record: ChungChi, file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    try {
+      await http.post(`/ho-so-sinh-vien/chung-chi/${record.maChungChi}/file`, fd)
+      message.success('Đã tải lên file scan chứng chỉ')
+      chungChis.reload()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
   const chungChiColumns: TableColumnsType<ChungChi> = [
     {
       title: 'Chứng chỉ',
@@ -296,12 +318,31 @@ export function HoSoSinhVienPage() {
     {
       title: '',
       key: 'actions',
-      width: 110,
+      width: 210,
       render: (_, record) =>
         record.trangThaiXacMinh === 'DaXacMinh' ? (
-          <span className="ojt-muted">Đã khóa sửa</span>
+          <Space wrap>
+            {record.coFileScan ? (
+              <Button size="small" icon={<EyeOutlined />} onClick={() => void xemFileScan(record)}>Scan</Button>
+            ) : (
+              <span className="ojt-muted">Đã khóa sửa</span>
+            )}
+          </Space>
         ) : (
-          <Space>
+          <Space wrap>
+            {record.coFileScan ? (
+              <Button size="small" icon={<EyeOutlined />} onClick={() => void xemFileScan(record)}>Scan</Button>
+            ) : null}
+            <Upload
+              showUploadList={false}
+              accept=".pdf,.png,.jpg,.jpeg"
+              beforeUpload={(file) => {
+                void taiLenFileScan(record, file as File)
+                return false
+              }}
+            >
+              <Button size="small" icon={<UploadOutlined />}>Đính kèm</Button>
+            </Upload>
             <Button size="small" icon={<EditOutlined />} onClick={() => openChungChi(record)} />
             <Popconfirm title="Xóa chứng chỉ?" okText="Xóa" cancelText="Hủy" onConfirm={() => void xoaChungChi(record)}>
               <Button size="small" danger icon={<DeleteOutlined />} />

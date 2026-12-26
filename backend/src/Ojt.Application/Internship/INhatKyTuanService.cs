@@ -11,6 +11,8 @@ public interface INhatKyTuanService
     Task<NhatKyTuanResponse> TaoAsync(TaoNhatKyTuanRequest request, CancellationToken cancellationToken = default);
     Task<NhatKyTuanResponse> SuaAsync(string maNhatKy, SuaNhatKyTuanRequest request, CancellationToken cancellationToken = default);
     Task XoaAsync(string maNhatKy, CancellationToken cancellationToken = default);
+    Task<NhatKyTuanResponse> UploadFileAsync(string maNhatKy, string tenFile, string? contentType, byte[] duLieu, CancellationToken cancellationToken = default);
+    Task<FileNhatKyResult> LayFileAsync(string maNhatKy, CancellationToken cancellationToken = default);
 
     /// <summary>Mentor tại doanh nghiệp duyệt (bước 1).</summary>
     Task<NhatKyTuanResponse> DuyetAsync(string maNhatKy, DuyetNhatKyRequest request, CancellationToken cancellationToken = default);

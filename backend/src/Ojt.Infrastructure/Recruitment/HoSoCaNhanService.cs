@@ -666,6 +666,8 @@ public class HoSoCaNhanService : IHoSoCaNhanService
                     NgayHetHan = c.NgayHetHan,
                     NoiCap = c.NoiCap,
                     UrlFileScan = c.UrlFileScan,
+                    CoFileScan = c.DuLieuFileScan != null && c.DuLieuFileScan.Length > 0,
+                    TenFileScan = c.TenFileScan,
                     TrangThaiXacMinh = c.TrangThaiXacMinh,
                     NguoiXacMinh = c.NguoiXacMinh,
                     GhiChu = c.GhiChu,

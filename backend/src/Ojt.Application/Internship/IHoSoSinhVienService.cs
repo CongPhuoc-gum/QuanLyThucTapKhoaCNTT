@@ -11,6 +11,8 @@ public interface IHoSoSinhVienService
     Task<ChungChiResponse> SuaChungChiAsync(string maChungChi, SuaChungChiRequest request, CancellationToken cancellationToken = default);
     Task<ChungChiResponse> XacMinhChungChiAsync(string maChungChi, XacMinhChungChiRequest request, CancellationToken cancellationToken = default);
     Task XoaChungChiAsync(string maChungChi, CancellationToken cancellationToken = default);
+    Task<ChungChiResponse> UploadFileChungChiAsync(string maChungChi, string tenFile, string? contentType, byte[] duLieu, CancellationToken cancellationToken = default);
+    Task<FileChungChiResult> LayFileChungChiAsync(string maChungChi, CancellationToken cancellationToken = default);
 
     // Kỹ năng
     Task<List<KyNangResponse>> DanhSachKyNangAsync(KyNangQuery query, CancellationToken cancellationToken = default);

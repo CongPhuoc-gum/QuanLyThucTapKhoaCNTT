@@ -17,6 +17,11 @@ public class ChungChiNgoaiNgu : BaseEntity, IDeleteAuditable
     public string? NoiCap { get; set; }
     public string? UrlFileScan { get; set; }
 
+    /// <summary>File scan đính kèm thật (ảnh/PDF ≤4MB, bytea) — bằng chứng để xác minh.</summary>
+    public string? TenFileScan { get; set; }
+    public string? ContentTypeFileScan { get; set; }
+    public byte[]? DuLieuFileScan { get; set; }
+
     /// <summary>ChoXacMinh / DaXacMinh / TuChoi.</summary>
     public string TrangThaiXacMinh { get; set; } = Constants.TrangThaiXacMinhChungChi.ChoXacMinh;
 
