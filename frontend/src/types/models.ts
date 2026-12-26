@@ -945,7 +945,8 @@ export interface TieuChiRubric {
 
 export interface BoRubric {
   maBoRubric: string
-  maDot: string
+  /** Null = mẫu chuẩn TBM tạo sẵn, chọn gắn vào đợt lúc Tạo đợt. */
+  maDot: string | null
   tenDot?: string | null
   loai: string
   tenBo: string

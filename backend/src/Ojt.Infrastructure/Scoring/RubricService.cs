@@ -34,6 +34,8 @@ public class RubricService : IRubricService
 
         if (!string.IsNullOrWhiteSpace(query.MaDot))
             q = q.Where(x => x.MaDot == query.MaDot);
+        else if (query.MauChuan.HasValue)
+            q = query.MauChuan.Value ? q.Where(x => x.MaDot == null) : q.Where(x => x.MaDot != null);
 
         if (!string.IsNullOrWhiteSpace(query.Loai))
             q = q.Where(x => x.Loai == query.Loai);
@@ -104,16 +106,21 @@ public class RubricService : IRubricService
     {
         YeuCauQuanLyDaoTao();
 
-        var dot = await _db.DotOjts.AsNoTracking()
-            .FirstOrDefaultAsync(x => x.Id == request.MaDot, cancellationToken)
-            ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
+        // MaDot trống = mẫu chuẩn TBM tạo sẵn (chọn gắn vào đợt lúc Tạo đợt); ngược lại gắn thẳng vào đợt.
+        DotOjt? dot = null;
+        if (!string.IsNullOrWhiteSpace(request.MaDot))
+        {
+            dot = await _db.DotOjts.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == request.MaDot, cancellationToken)
+                ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
-        if (dot.TrangThai == TrangThaiDotOjt.DaKhoa)
-            throw AppException.Conflict("Đợt đã khóa, không thể tạo bộ rubric.");
+            if (dot.TrangThai == TrangThaiDotOjt.DaKhoa)
+                throw AppException.Conflict("Đợt đã khóa, không thể tạo bộ rubric.");
+        }
 
         var bo = new BoRubric
         {
-            MaDot = dot.Id,
+            MaDot = dot?.Id,
             Loai = request.Loai,
             TenBo = request.TenBo.Trim(),
             MoTa = request.MoTa?.Trim(),
@@ -166,7 +173,12 @@ public class RubricService : IRubricService
             .FirstOrDefaultAsync(x => x.Id == request.MaBoRubricNguon, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy bộ rubric nguồn.");
 
+        // Nguồn là mẫu chuẩn (chưa gắn đợt): bắt buộc chọn đợt đích; bản gắn vào đợt dùng ngay
+        // (giữ trạng thái của mẫu, giữ tên mẫu) thay vì rơi về bản nháp như nhân bản từ đợt khác.
+        var laTuMauChuan = nguon.MaDot == null;
         var maDotDich = string.IsNullOrWhiteSpace(request.MaDotDich) ? nguon.MaDot : request.MaDotDich.Trim();
+        if (string.IsNullOrWhiteSpace(maDotDich))
+            throw new AppException("Bộ nguồn là mẫu chuẩn chưa gắn đợt — phải chọn đợt đích để nhân bản.", 422);
         var dotDich = await _db.DotOjts.AsNoTracking()
             .FirstOrDefaultAsync(x => x.Id == maDotDich, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt đích.");
@@ -174,7 +186,7 @@ public class RubricService : IRubricService
             throw AppException.Conflict("Đợt đích đã khóa, không thể nhân bản bộ rubric.");
 
         var tenMoi = string.IsNullOrWhiteSpace(request.TenBoMoi)
-            ? (nguon.TenBo.Length + 12 <= 150 ? $"{nguon.TenBo} (bản nháp)" : nguon.TenBo[..138] + " (bản nháp)")
+            ? (laTuMauChuan ? nguon.TenBo : nguon.TenBo.Length + 12 <= 150 ? $"{nguon.TenBo} (bản nháp)" : nguon.TenBo[..138] + " (bản nháp)")
             : request.TenBoMoi.Trim();
 
         var banSao = new BoRubric
@@ -183,7 +195,7 @@ public class RubricService : IRubricService
             Loai = nguon.Loai,
             TenBo = tenMoi,
             MoTa = nguon.MoTa,
-            TrangThai = TrangThaiBoRubric.NgungHoatDong,
+            TrangThai = laTuMauChuan ? nguon.TrangThai : TrangThaiBoRubric.NgungHoatDong,
             NguoiTao = _currentUser.MaNguoiDung
         };
         foreach (var tc in nguon.TieuChis.OrderBy(t => t.ThuTu))

@@ -9,6 +9,9 @@ public class RubricQuery
     public int PageSize { get; set; } = 20;
     public string? MaDot { get; set; }
 
+    /// <summary>true = chỉ lấy mẫu chuẩn (chưa gắn đợt: ma_dot IS NULL); false = chỉ bộ đã gắn đợt; null = không lọc theo mẫu.</summary>
+    public bool? MauChuan { get; set; }
+
     /// <summary>DN / GV.</summary>
     public string? Loai { get; set; }
 
@@ -32,11 +35,11 @@ public class TieuChiRubricRequest
     public int? ThuTu { get; set; }
 }
 
-/// <summary>Giáo vụ/Admin tạo bộ rubric kèm danh sách tiêu chí (tổng trọng số = 100).</summary>
+/// <summary>Giáo vụ/Admin/TBM tạo bộ rubric kèm danh sách tiêu chí (tổng trọng số = 100).
+/// Bỏ trống <c>MaDot</c> = tạo mẫu chuẩn để chọn gắn vào đợt lúc Tạo đợt.</summary>
 public class TaoBoRubricRequest
 {
-    [Required(ErrorMessage = "Đợt thực tập không được để trống.")]
-    public string MaDot { get; set; } = string.Empty;
+    public string? MaDot { get; set; }
 
     /// <summary>DN (doanh nghiệp chấm quá trình) / GV (giảng viên chấm sản phẩm).</summary>
     [Required(ErrorMessage = "Loại rubric không được để trống.")]
@@ -101,7 +104,8 @@ public class TieuChiRubricResponse
 public class BoRubricResponse
 {
     public string MaBoRubric { get; set; } = string.Empty;
-    public string MaDot { get; set; } = string.Empty;
+    /// <summary>Null khi là mẫu chuẩn chưa gắn đợt.</summary>
+    public string? MaDot { get; set; }
     public string? TenDot { get; set; }
 
     /// <summary>DN / GV.</summary>

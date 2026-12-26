@@ -45,12 +45,13 @@ import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf
 import { docFileDanhMucQldt, type DongQldtDoc, type KetQuaDocQldt } from '../lib/excelImportQldt'
 import { docFileMauRubric, taiFileMauRubricTrang, type KetQuaDocMauRubric } from '../lib/excelImportRubric'
 import { formatDate, toDateOnly, toIso } from '../lib/format'
-import { usePagedList } from '../lib/hooks'
+import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
 import { useHocPhanOptions } from '../lib/lookups'
 import { R_VAN_HANH, R_TRUONG_BO_MON_ADMIN } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type {
+  BoRubric,
   DongBoQldtPreview,
   DongXemTruocQldt,
   DotOjt,
@@ -125,6 +126,28 @@ export function DotOjtPage() {
   const [dotDangImport, setDotDangImport] = useState<DotOjt | null>(null)
   /** Mẫu chấm điểm (rubric) import từ Excel khi tạo đợt — áp cho đợt mới sau khi lưu. */
   const [mauRubric, setMauRubric] = useState<KetQuaDocMauRubric | null>(null)
+  /** Bộ rubric mẫu chuẩn (TBM tạo sẵn ở trang Bộ rubric) chọn gắn vào đợt lúc tạo — nhân bản sang đợt sau khi lưu. */
+  const [mauRubricDnId, setMauRubricDnId] = useState<string | undefined>(undefined)
+  const [mauRubricGvId, setMauRubricGvId] = useState<string | undefined>(undefined)
+  const mauRubricChuan = useAsync(
+    async () => {
+      if (!openForm || editing) return [] as BoRubric[]
+      const r = await http.get<PagedResult<BoRubric>>('/rubrics', {
+        mauChuan: true,
+        trangThai: 'DangHoatDong',
+        page: 1,
+        pageSize: 100,
+      })
+      return r.items
+    },
+    [openForm, editing],
+  )
+  const mauRubricOption = (b: BoRubric) => ({
+    value: b.maBoRubric,
+    label: `${b.tenBo} (${b.soTieuChi} tiêu chí · ${b.tongTrongSo}%)`,
+  })
+  const mauDnOptions = (mauRubricChuan.data ?? []).filter((b) => b.loai === 'DN').map(mauRubricOption)
+  const mauGvOptions = (mauRubricChuan.data ?? []).filter((b) => b.loai === 'GV').map(mauRubricOption)
   const [form] = Form.useForm<DotFormValues>()
 
   const hocPhans = useHocPhanOptions()
@@ -160,6 +183,8 @@ export function DotOjtPage() {
     setTomTat(null)
     setTomTatHocPhan(null)
     setMauRubric(null)
+    setMauRubricDnId(undefined)
+    setMauRubricGvId(undefined)
     setThanhPhan(THANH_PHAN_MAC_DINH)
     form.resetFields()
     form.setFieldsValue({
@@ -329,7 +354,22 @@ export function DotOjtPage() {
             message.warning('Đã tạo đợt nhưng chưa áp được mẫu chấm điểm — vào mục Bộ rubric để tạo lại.')
           }
           setMauRubric(null)
+        } else {
+          // Chọn bộ rubric mẫu chuẩn TBM tạo sẵn: nhân bản sang đợt mới để dùng chấm ngay.
+          const cacMauChon = [mauRubricDnId, mauRubricGvId].filter(Boolean) as string[]
+          if (cacMauChon.length) {
+            try {
+              for (const maMau of cacMauChon) {
+                await http.post('/rubrics/nhan-ban', { maBoRubricNguon: maMau, maDotDich: dotMoi.maDot })
+              }
+              message.success(`Đã gắn ${cacMauChon.length} bộ rubric mẫu vào đợt.`)
+            } catch {
+              message.warning('Đã tạo đợt nhưng chưa gắn được bộ rubric mẫu — vào mục Bộ rubric để gắn lại.')
+            }
+          }
         }
+        setMauRubricDnId(undefined)
+        setMauRubricGvId(undefined)
         // Tạo xong đợt là import Excel đăng ký học phần luôn cho đợt mới.
         setDotDangImport(dotMoi)
       }
@@ -1101,6 +1141,37 @@ export function DotOjtPage() {
                   </>
                 ) : null}
               </Space>
+              <Row gutter={8} style={{ marginTop: 10 }}>
+                <Col xs={24} md={12}>
+                  <Select
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: '100%' }}
+                    placeholder="Chọn mẫu rubric DN (Mentor chấm) — TBM tạo sẵn ở Bộ rubric"
+                    value={mauRubricDnId}
+                    onChange={setMauRubricDnId}
+                    loading={mauRubricChuan.loading}
+                    options={mauDnOptions}
+                  />
+                </Col>
+                <Col xs={24} md={12}>
+                  <Select
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: '100%' }}
+                    placeholder="Chọn mẫu rubric GV (Giảng viên chấm) — TBM tạo sẵn ở Bộ rubric"
+                    value={mauRubricGvId}
+                    onChange={setMauRubricGvId}
+                    loading={mauRubricChuan.loading}
+                    options={mauGvOptions}
+                  />
+                </Col>
+              </Row>
+              <div className="ojt-muted" style={{ marginTop: 6 }}>
+                Chọn mẫu có sẵn thì hệ thống nhân bản bộ đó vào đợt này để dùng chấm ngay. Đã import file Excel ở trên thì dùng file, bỏ qua lựa chọn này.
+              </div>
               {mauRubric?.loi.length ? (
                 <Alert
                   type="error"

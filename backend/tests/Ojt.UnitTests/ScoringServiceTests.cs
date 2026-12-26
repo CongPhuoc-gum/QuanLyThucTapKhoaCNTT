@@ -195,6 +195,78 @@ public class ScoringServiceTests
     }
 
     [Fact]
+    public async Task Rubric_TaoMauChuan_KhongGanDot_LocDanhSachDung()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var service = TaoRubricService(c, QuanLy());
+
+        var mau = await service.TaoAsync(new TaoBoRubricRequest
+        {
+            MaDot = null,
+            Loai = LoaiRubric.DoanhNghiep,
+            TenBo = "Mẫu HKDN DN",
+            TieuChis = new List<TieuChiRubricRequest> { new() { TenTieuChi = "A", TrongSo = 100 } }
+        });
+
+        Assert.Null(mau.MaDot);
+        Assert.Equal(TrangThaiBoRubric.DangHoatDong, mau.TrangThai);
+
+        var dsMau = await service.DanhSachAsync(new RubricQuery { MauChuan = true, PageSize = 100 });
+        Assert.Contains(dsMau.Items, x => x.MaBoRubric == mau.MaBoRubric);
+
+        var dsDot = await service.DanhSachAsync(new RubricQuery { MaDot = BoiCanh.MaDot, PageSize = 100 });
+        Assert.DoesNotContain(dsDot.Items, x => x.MaBoRubric == mau.MaBoRubric);
+    }
+
+    [Fact]
+    public async Task Rubric_NhanBanTuMauChuan_SangDot_GiuTenVaDangHoatDong()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var service = TaoRubricService(c, QuanLy());
+
+        var mau = await service.TaoAsync(new TaoBoRubricRequest
+        {
+            MaDot = null,
+            Loai = LoaiRubric.GiangVien,
+            TenBo = "Mẫu HKDN GV",
+            TieuChis = new List<TieuChiRubricRequest> { new() { TenTieuChi = "A", TrongSo = 100 } }
+        });
+
+        var banSao = await service.NhanBanAsync(new NhanBanBoRubricRequest
+        {
+            MaBoRubricNguon = mau.MaBoRubric,
+            MaDotDich = BoiCanh.MaDot
+        });
+
+        Assert.Equal(BoiCanh.MaDot, banSao.MaDot);
+        Assert.Equal("Mẫu HKDN GV", banSao.TenBo);
+        Assert.Equal(TrangThaiBoRubric.DangHoatDong, banSao.TrangThai);
+        Assert.Equal(100, banSao.TongTrongSo);
+    }
+
+    [Fact]
+    public async Task Rubric_NhanBanTuMauChuan_KhongChonDotDich_Tra422()
+    {
+        await using var c = await BoiCanh.TaoAsync();
+        var service = TaoRubricService(c, QuanLy());
+
+        var mau = await service.TaoAsync(new TaoBoRubricRequest
+        {
+            MaDot = null,
+            Loai = LoaiRubric.DoanhNghiep,
+            TenBo = "Mẫu chưa gắn đợt",
+            TieuChis = new List<TieuChiRubricRequest> { new() { TenTieuChi = "A", TrongSo = 100 } }
+        });
+
+        var ex = await Assert.ThrowsAsync<AppException>(() => service.NhanBanAsync(new NhanBanBoRubricRequest
+        {
+            MaBoRubricNguon = mau.MaBoRubric
+        }));
+
+        Assert.Equal(422, ex.StatusCode);
+    }
+
+    [Fact]
     public async Task Rubric_DaCoPhieuCham_KhongChoSua_Xoa()
     {
         await using var c = await BoiCanh.TaoAsync();

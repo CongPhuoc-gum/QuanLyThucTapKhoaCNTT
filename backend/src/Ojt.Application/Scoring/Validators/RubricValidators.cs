@@ -24,8 +24,6 @@ public class TaoBoRubricRequestValidator : AbstractValidator<TaoBoRubricRequest>
 {
     public TaoBoRubricRequestValidator()
     {
-        RuleFor(x => x.MaDot).NotEmpty().WithMessage("Đợt thực tập không được để trống.");
-
         RuleFor(x => x.Loai)
             .NotEmpty().WithMessage("Loại rubric không được để trống.")
             .Must(l => LoaiRubric.TatCa.Contains(l)).WithMessage("Loại rubric phải là DN hoặc GV.");

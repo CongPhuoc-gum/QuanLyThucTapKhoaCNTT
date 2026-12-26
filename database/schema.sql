@@ -322,7 +322,7 @@ CREATE TABLE lich_bao_cao (
 
 CREATE TABLE bo_rubric (
     ma_bo_rubric CHAR(36) PRIMARY KEY,
-    ma_dot CHAR(36) NOT NULL,
+    ma_dot CHAR(36), -- NULL = mẫu chuẩn TBM tạo sẵn, chọn gắn vào đợt lúc Tạo đợt
     loai VARCHAR(20) NOT NULL CHECK (loai IN ('DN','GV')),
     ten_bo VARCHAR(150) NOT NULL,
     mo_ta VARCHAR(500),

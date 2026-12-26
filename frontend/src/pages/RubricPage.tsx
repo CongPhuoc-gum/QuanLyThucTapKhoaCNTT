@@ -45,7 +45,10 @@ interface RubricValues {
   tieuChis: TieuChiValues[]
 }
 
-/** Bộ rubric chấm điểm theo đợt (P4.1) — giáo vụ cấu hình, GV/DN xem để chấm. */
+/** Giá trị ô chọn "Mẫu chuẩn" trong bộ lọc / form (maDot rỗng trên API = chưa gắn đợt). */
+const MAU_CHUAN_VALUE = '__MAU_CHUAN__'
+
+/** Bộ rubric chấm điểm theo đợt (P4.1) — TBM tạo sẵn mẫu chuẩn hoặc gắn theo đợt; GV/DN xem để chấm. */
 export function RubricPage() {
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
@@ -63,7 +66,15 @@ export function RubricPage() {
 
   const dots = useAsync(() => http.get<PagedResult<DotOjt>>('/dot-ojt', { page: 1, pageSize: 100 }).then((r) => r.items), [])
   const list = usePagedList<BoRubric>(
-    (page, pageSize) => http.get<PagedResult<BoRubric>>('/rubrics', { page, pageSize, maDot, loai, trangThai }),
+    (page, pageSize) =>
+      http.get<PagedResult<BoRubric>>('/rubrics', {
+        page,
+        pageSize,
+        maDot: maDot && maDot !== MAU_CHUAN_VALUE ? maDot : undefined,
+        mauChuan: maDot === MAU_CHUAN_VALUE ? true : undefined,
+        loai,
+        trangThai,
+      }),
     [maDot, loai, trangThai],
   )
 
@@ -95,7 +106,11 @@ export function RubricPage() {
         maBoRubricNguon: cloneTarget.maBoRubric,
         maDotDich: cloneDotDich || undefined,
       })
-      message.success('Đã nhân bản bộ rubric (bản nháp). Mở chi tiết để sửa trọng số rồi kích hoạt.')
+      message.success(
+        cloneTarget.maDot === null
+          ? 'Đã gắn bộ rubric mẫu vào đợt đích (đang hoạt động).'
+          : 'Đã nhân bản bộ rubric (bản nháp). Mở chi tiết để sửa trọng số rồi kích hoạt.',
+      )
       setCloneOpen(false)
       list.reload()
     } catch (err) {
@@ -125,7 +140,7 @@ export function RubricPage() {
       const data = await http.get<BoRubric>(`/rubrics/${record.maBoRubric}`)
       setEditing(data)
       form.setFieldsValue({
-        maDot: data.maDot,
+        maDot: data.maDot ?? MAU_CHUAN_VALUE,
         loai: data.loai,
         tenBo: data.tenBo,
         moTa: data.moTa ?? undefined,
@@ -168,7 +183,7 @@ export function RubricPage() {
         message.success('Đã cập nhật bộ rubric')
       } else {
         await http.post('/rubrics', {
-          maDot: values.maDot,
+          maDot: values.maDot === MAU_CHUAN_VALUE ? null : values.maDot,
           loai: values.loai,
           tenBo: values.tenBo.trim(),
           moTa: values.moTa?.trim() || null,
@@ -213,7 +228,7 @@ export function RubricPage() {
       render: (_, record) => (
         <div>
           <div style={{ fontWeight: 600 }}>{record.tenBo}</div>
-          <div className="ojt-muted">{record.tenDot ?? record.maDot}</div>
+          <div className="ojt-muted">{record.tenDot ?? 'Mẫu chuẩn (chưa gắn đợt)'}</div>
         </div>
       ),
     },
@@ -315,7 +330,10 @@ export function RubricPage() {
               value={maDot}
               onChange={setMaDot}
               loading={dots.loading}
-              options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+              options={[
+                { value: MAU_CHUAN_VALUE, label: 'Mẫu chuẩn (chưa gắn đợt)' },
+                ...(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot })),
+              ]}
             />
           </Col>
           <Col xs={12} sm={8} md={5}>
@@ -349,7 +367,7 @@ export function RubricPage() {
           renderMobileCard={(r) => (
             <div>
               <div style={{ fontWeight: 600 }}>{r.tenBo}</div>
-              <div className="ojt-muted">{r.tenDot ?? r.maDot}</div>
+              <div className="ojt-muted">{r.tenDot ?? 'Mẫu chuẩn (chưa gắn đợt)'}</div>
               <div>
                 {r.soTieuChi} tiêu chí · Tổng {r.tongTrongSo}%
               </div>
@@ -398,7 +416,7 @@ export function RubricPage() {
         {detail ? (
           <>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Đợt">{detail.tenDot ?? detail.maDot}</Descriptions.Item>
+              <Descriptions.Item label="Đợt">{detail.tenDot ?? 'Mẫu chuẩn (chưa gắn đợt)'}</Descriptions.Item>
               <Descriptions.Item label="Loại">
                 <StatusTag map={LOAI_RUBRIC} value={detail.loai} />
               </Descriptions.Item>
@@ -455,10 +473,18 @@ export function RubricPage() {
         <Form<RubricValues> form={form} layout="vertical" onFinish={submit}>
           <Row gutter={12}>
             <Col xs={24} md={9}>
-              <Form.Item name="maDot" label="Đợt thực tập" rules={[{ required: true, message: 'Chọn đợt.' }]}>
+              <Form.Item
+                name="maDot"
+                label="Đợt thực tập / Mẫu chuẩn"
+                extra="Chọn Mẫu chuẩn để tạo sẵn bộ rubric cho TBM chọn gắn vào đợt lúc Tạo đợt."
+                rules={[{ required: true, message: 'Chọn đợt hoặc Mẫu chuẩn.' }]}
+              >
                 <Select
                   disabled={Boolean(editing)}
-                  options={(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot }))}
+                  options={[
+                    { value: MAU_CHUAN_VALUE, label: 'Mẫu chuẩn — tạo sẵn để chọn lúc Tạo đợt' },
+                    ...(dots.data ?? []).map((item) => ({ value: item.maDot, label: item.tenDot })),
+                  ]}
                 />
               </Form.Item>
             </Col>

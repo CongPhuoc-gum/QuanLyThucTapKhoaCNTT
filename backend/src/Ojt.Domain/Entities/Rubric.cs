@@ -4,11 +4,13 @@ namespace Ojt.Domain.Entities;
 /// Bảng bo_rubric — bộ tiêu chí chấm điểm của một đợt thực tập (P4.1).
 /// Mỗi bộ chỉ dùng cho một loại: <c>DN</c> (doanh nghiệp chấm quá trình) hoặc
 /// <c>GV</c> (giảng viên chấm sản phẩm). Tổng trọng số các tiêu chí phải bằng 100.
+/// <c>MaDot = null</c> là mẫu chuẩn Trưởng bộ môn tạo sẵn để chọn gắn vào đợt lúc Tạo đợt
+/// (nhân bản sang đợt, không chấm trực tiếp bằng bộ mẫu).
 /// </summary>
 public class BoRubric : BaseEntity, IDeleteAuditable
 {
-    /// <summary>Đợt thực tập (FK dot_ojt).</summary>
-    public string MaDot { get; set; } = string.Empty;
+    /// <summary>Đợt thực tập (FK dot_ojt); null = mẫu chuẩn chưa gắn đợt.</summary>
+    public string? MaDot { get; set; }
 
     /// <summary>DN / GV (CHECK constraint bảng bo_rubric).</summary>
     public string Loai { get; set; } = Constants.LoaiRubric.DoanhNghiep;

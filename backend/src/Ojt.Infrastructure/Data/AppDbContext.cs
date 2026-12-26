@@ -937,7 +937,7 @@ public class AppDbContext : DbContext, IAppDbContext
             e.ToTable("bo_rubric");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("ma_bo_rubric").HasColumnType("char(36)").ValueGeneratedNever();
-            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)").IsRequired();
+            e.Property(x => x.MaDot).HasColumnName("ma_dot").HasColumnType("char(36)");
             e.Property(x => x.Loai).HasColumnName("loai").HasMaxLength(20).IsRequired();
             e.Property(x => x.TenBo).HasColumnName("ten_bo").HasMaxLength(150).IsRequired();
             e.Property(x => x.MoTa).HasColumnName("mo_ta").HasMaxLength(500);
