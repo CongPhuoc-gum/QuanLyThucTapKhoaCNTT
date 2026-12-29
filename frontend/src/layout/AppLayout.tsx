@@ -31,7 +31,7 @@ import { useAuth } from '../auth/AuthContext'
 import { LOGO_URL, SCHOOL_NAME, SCHOOL_NAME_FULL, SYSTEM_NAME, SYSTEM_SHORT_NAME } from '../constants/brand'
 import { meta, VAI_TRO, VAI_TRO_NOI_BO } from '../constants/labels'
 import { http } from '../lib/http'
-import { NAV_GROUPS, R, findNavGroup, findNavItem } from './navigation'
+import { NAV_GROUPS, R, ROLES_GIAO_VU_HIEN_THI, findNavGroup, findNavItem } from './navigation'
 
 const { Header, Sider, Content } = Layout
 
@@ -84,6 +84,8 @@ export function AppLayout() {
   // Một mục menu hiện hay không: theo vai trò đang hiển thị (có thể tắt vai trò phụ trên giao diện)
   // và giới hạn nội bộ HR/Mentor với tài khoản doanh nghiệp.
   const hienThiMuc = (item: (typeof NAV_GROUPS)[number]['items'][number]) => {
+    // Giáo vụ chỉ thao tác 2 việc: bổ sung sinh viên vào đợt (/dot-ojt) và cấp lại mật khẩu cho sinh viên (/nguoi-dung)
+    if (user?.vaiTro === R.GiaoVu && !ROLES_GIAO_VU_HIEN_THI.includes(item.path)) return false
     if (item.noiBo && laNhanVienDn && !item.noiBo.includes(user?.vaiTroNoiBo ?? '')) return false
     if (anVaiTroPhu && user?.vaiTro) {
       return item.roles.length === 0 || item.roles.includes(user.vaiTro)

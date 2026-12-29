@@ -59,7 +59,7 @@ public static class MauMailCatalog
         {
             MaMau = "ThuCamOnDn", TenMau = "Thư cảm ơn doanh nghiệp", NhomNguoiNhan = "DoanhNghiep",
             TieuDeMau = "Cảm ơn doanh nghiệp — Đề xuất hợp tác thực tập OJT đã được duyệt",
-            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ số cảm ơn doanh nghiệp đã quan tâm và đồng ý hợp tác trong chương trình thực tập (OJT) cho sinh viên. Đề xuất ghi nhận doanh nghiệp đã được Khoa phê duyệt.\n\nGiáo vụ sẽ liên hệ để tạo hồ sơ doanh nghiệp trên hệ thống và cấp tài khoản cho đầu mối nhân sự của doanh nghiệp.\nTrân trọng cảm ơn sự đồng hành của doanh nghiệp.",
+            NoiDungMau = "Kính gửi {TenDoanhNghiep},\n\nKhoa Công nghệ số cảm ơn doanh nghiệp đã quan tâm và đồng ý hợp tác trong chương trình thực tập (OJT) cho sinh viên. Đề xuất ghi nhận doanh nghiệp đã được Khoa phê duyệt.\n\nTrưởng bộ môn sẽ liên hệ để tạo hồ sơ doanh nghiệp trên hệ thống và cấp tài khoản cho đầu mối nhân sự của doanh nghiệp.\nTrân trọng cảm ơn sự đồng hành của doanh nghiệp.",
             UrlMacDinh = null,
             BienDung = new() { "{TenDoanhNghiep}" }
         },

@@ -59,7 +59,7 @@ public static class MailHtmlBuilder
                 </td></tr>
                 <tr><td style="padding:14px 24px;background:#f4f7fb;border-top:1px solid #dbe4ef;color:#5b6b7f;font-size:12px;line-height:1.6;">
                   Email này được gửi tự động từ Hệ thống OJT. Vui lòng không trả lời trực tiếp email này;<br>
-                  liên hệ Giáo vụ Khoa Công nghệ số nếu cần hỗ trợ.
+                  liên hệ Giáo vụ hoặc Trưởng bộ môn Khoa Công nghệ số nếu cần hỗ trợ.
                 </td></tr>
               </table>
             </td></tr>

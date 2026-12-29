@@ -260,7 +260,7 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
             deXuat.MaNguoiDeXuat,
             LoaiSuKienThongBao.HeThong,
             "Đề xuất doanh nghiệp đã được duyệt",
-            $"Đề xuất doanh nghiệp {deXuat.TenDoanhNghiep} đã được duyệt. Giáo vụ có thể tạo hồ sơ doanh nghiệp và cấp tài khoản HR/Mentor.",
+            $"Đề xuất doanh nghiệp {deXuat.TenDoanhNghiep} đã được duyệt. Trưởng bộ môn có thể tạo hồ sơ doanh nghiệp và cấp tài khoản HR/Mentor.",
             $"/de-xuat-doanh-nghiep/{deXuat.Id}",
             guiMail: false,
             cancellationToken);

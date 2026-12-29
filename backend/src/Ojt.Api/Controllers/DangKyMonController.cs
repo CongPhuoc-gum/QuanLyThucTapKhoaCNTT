@@ -26,7 +26,7 @@ public class DangKyMonController : ControllerBase
 
     private string TraceId => Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 
-    /// <summary>Danh sách sinh viên đã đăng ký môn trong một đợt (giáo vụ/admin/lãnh đạo xem).</summary>
+    /// <summary>Danh sách sinh viên đã đăng ký môn trong một đợt (Trưởng bộ môn/Trưởng khoa/Admin/Giáo vụ xem để đối chiếu).</summary>
     [HttpGet("dot-ojt/{maDot}/dang-ky")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<DangKyMonResponse>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
@@ -43,7 +43,7 @@ public class DangKyMonController : ControllerBase
     /// tài khoản được tạo tự động theo tùy chọn; dòng lỗi được báo lại riêng.
     /// </summary>
     [HttpPost("dot-ojt/{maDot}/dang-ky/import")]
-    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.GiaoVu},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<ImportDangKyMonResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -62,7 +62,7 @@ public class DangKyMonController : ControllerBase
             TraceId));
     }
 
-    /// <summary>Xoá mềm một đăng ký môn (giáo vụ/admin).</summary>
+    /// <summary>Xoá mềm một đăng ký môn (Trưởng bộ môn/Admin).</summary>
     [HttpDelete("dot-ojt/{maDot}/dang-ky/{maDangKy}")]
     [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]

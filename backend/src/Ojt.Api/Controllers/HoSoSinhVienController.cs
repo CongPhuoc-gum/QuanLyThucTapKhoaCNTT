@@ -142,7 +142,7 @@ public class HoSoSinhVienController : ControllerBase
 
     /// <summary>Xem/tải file scan chứng chỉ (SV chủ chứng chỉ, GVHD, Trưởng bộ môn/Lãnh đạo/Admin, Giáo vụ).</summary>
     [HttpGet("chung-chi/{maChungChi}/file")]
-    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.GiaoVu},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.SinhVien},{VaiTro.GiangVien},{VaiTro.TrungBoMon},{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.Admin}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

@@ -9,11 +9,11 @@ using Ojt.Domain.Constants;
 namespace Ojt.Api.Controllers;
 
 /// <summary>
-/// Quản lý tài khoản người dùng — chỉ Admin và Giáo vụ (P1.4 – P1.7).
+/// Quản lý tài khoản người dùng — Admin; Giáo vụ chỉ được cấp lại mật khẩu cho sinh viên.
 /// </summary>
 [ApiController]
 [Route("api/v1/nguoi-dung")]
-[Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu}")]
+[Authorize(Roles = VaiTro.Admin)]
 public class NguoiDungController : ControllerBase
 {
     private readonly IUserService _userService;
@@ -54,16 +54,6 @@ public class NguoiDungController : ControllerBase
         var data = await _userService.TaoAsync(request, cancellationToken);
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<TaoNguoiDungResponse>.Ok(data, "Cấp tài khoản thành công.", TraceId));
-    }
-
-    /// <summary>Đặt lại mật khẩu của một tài khoản về mật khẩu mặc định.</summary>
-    [HttpPost("{maNguoiDung}/dat-lai-mat-khau")]
-    [ProducesResponseType(typeof(ApiResponse<TaoNguoiDungResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DatLaiMatKhau(string maNguoiDung, CancellationToken cancellationToken)
-    {
-        var data = await _userService.DatLaiMatKhauAsync(maNguoiDung, cancellationToken);
-        return Ok(ApiResponse<TaoNguoiDungResponse>.Ok(data, "Đã đặt lại mật khẩu về mặc định.", TraceId));
     }
 
     /// <summary>Cập nhật thông tin người dùng.</summary>

@@ -147,6 +147,16 @@ public class UserService : IUserService
         };
     }
 
+    /// <summary>Giáo vụ/Admin chỉ được cấp lại mật khẩu cho tài khoản SinhVien.</summary>
+    public async Task<TaoNguoiDungResponse> DatLaiMatKhauChoSinhVienAsync(string maNguoiDung, CancellationToken cancellationToken = default)
+    {
+        var nguoiDung = await _db.NguoiDungs.FirstOrDefaultAsync(n => n.Id == maNguoiDung, cancellationToken)
+            ?? throw AppException.NotFound("Không tìm thấy người dùng.");
+        if (nguoiDung.VaiTro != VaiTro.SinhVien)
+            throw AppException.Forbidden("Giáo vụ chỉ được cấp lại mật khẩu cho sinh viên.");
+        return await DatLaiMatKhauAsync(maNguoiDung, cancellationToken);
+    }
+
     public async Task<TaoNguoiDungResponse> DatLaiMatKhauAsync(string maNguoiDung, CancellationToken cancellationToken = default)
     {
         var nguoiDung = await _db.NguoiDungs

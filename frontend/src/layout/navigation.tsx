@@ -14,7 +14,6 @@ import {
   FormOutlined,
   FolderOpenOutlined,
   IdcardOutlined,
-  MailOutlined,
   ProfileOutlined,
   ReadOutlined,
   SafetyCertificateOutlined,
@@ -63,6 +62,9 @@ export const R_XEM_TOAN_BO: string[] = [R.Admin, R.GiaoVu, R.LanhDaoKhoa, R.Trun
 /** Toàn bộ vai trò. */
 export const R_ALL: string[] = Object.values(R)
 
+/** Giáo vụ: chỉ import/bổ sung SV vào đợt và cấp lại mật khẩu cho SV. */
+export const R_GIAO_VU_CHI_HAI: string[] = [R.GiaoVu, R.Admin]
+
 export interface NavItem {
   path: string
   label: string
@@ -82,6 +84,9 @@ export interface NavGroup {
   items: NavItem[]
 }
 
+/** Giáo vụ chỉ dùng 2 màn hình: bổ sung SV vào đợt (/dot-ojt) và cấp lại mật khẩu SV (/nguoi-dung). */
+export const ROLES_GIAO_VU_HIEN_THI = ['/dot-ojt', '/nguoi-dung'];
+
 export const NAV_GROUPS: NavGroup[] = [
   {
     key: 'tong-quan',
@@ -89,12 +94,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/tong-quan', label: 'Tổng quan', icon: <DashboardOutlined />, roles: [] },
       { path: '/thong-bao', label: 'Thông báo', icon: <BellOutlined />, roles: [] },
-      {
-        path: '/gui-mail',
-        label: 'Gửi mail',
-        icon: <MailOutlined />,
-        roles: [R.GiaoVu, R.TrungBoMon, R.Admin],
-      },
     ],
   },
   {
@@ -201,7 +200,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/bieu-mau',
         label: 'Biểu mẫu',
         icon: <FolderOpenOutlined />,
-        roles: [],
+        roles: [R.SinhVien, R.GiangVien, R.NhanVienDN, ...R_VAN_HANH, R.TrungKhoa, R.LanhDaoKhoa],
       },
       {
         path: '/bai-nop',
@@ -284,7 +283,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: '/nhat-ky-he-thong',
         label: 'Nhật ký hệ thống',
         icon: <DatabaseOutlined />,
-        roles: R_QUAN_LY,
+        roles: [R.Admin],
       },
       { path: '/tai-khoan', label: 'Tài khoản của tôi', icon: <FileProtectOutlined />, roles: [] },
     ],

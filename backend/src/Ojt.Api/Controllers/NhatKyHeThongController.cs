@@ -13,7 +13,7 @@ namespace Ojt.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/v1/nhat-ky-he-thong")]
-[Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu}")]
+[Authorize(Roles = $"{VaiTro.Admin}")]
 public class NhatKyHeThongController : ControllerBase
 {
     private readonly INhatKyHeThongService _service;

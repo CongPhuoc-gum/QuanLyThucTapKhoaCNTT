@@ -140,7 +140,7 @@ public class ThongBaoController : ControllerBase
 
     /// <summary>Gửi thông báo thủ công: Giáo vụ/Admin theo người/vai trò; Trưởng bộ môn/Giảng viên triển khai theo đợt/phạm vi của mình.</summary>
     [HttpPost]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.GiangVien}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa},{VaiTro.GiangVien}")]
     [ProducesResponseType(typeof(ApiResponse<GuiThongBaoResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -155,7 +155,7 @@ public class ThongBaoController : ControllerBase
 
     /// <summary>Gửi mail HTML theo mẫu nghiệp vụ từ trang Gửi mail riêng (giáo vụ/Trưởng bộ môn/Admin).</summary>
     [HttpPost("gui-mail")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin},{VaiTro.TrungBoMon}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.TrungBoMon}")]
     [ProducesResponseType(typeof(ApiResponse<GuiThongBaoResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
@@ -174,7 +174,7 @@ public class ThongBaoController : ControllerBase
 
     /// <summary>Chạy job nhắc hạn nộp báo cáo trước 3 ngày (giáo vụ/admin).</summary>
     [HttpPost("nhac-han-nop")]
-    [Authorize(Roles = $"{VaiTro.GiaoVu},{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin}")]
     [ProducesResponseType(typeof(ApiResponse<NhacHanNopResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

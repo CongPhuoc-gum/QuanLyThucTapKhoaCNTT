@@ -59,7 +59,7 @@ public class UngTuyenController : ControllerBase
 
     /// <summary>Giảng viên/giáo vụ/admin thêm hồ sơ sinh viên vào bài tuyển dụng còn thiếu.</summary>
     [HttpPost("them-sinh-vien")]
-    [Authorize(Roles = VaiTro.GiangVien + "," + VaiTro.GiaoVu + "," + VaiTro.Admin)]
+    [Authorize(Roles = VaiTro.GiangVien + "," + VaiTro.Admin)]
     [ProducesResponseType(typeof(ApiResponse<HoSoUngTuyenResponse>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status404NotFound)]
