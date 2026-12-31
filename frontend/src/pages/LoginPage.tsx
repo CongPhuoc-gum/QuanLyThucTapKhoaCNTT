@@ -16,6 +16,29 @@ interface LoginFormValues {
   matKhau: string
 }
 
+const SLIDES = [
+  {
+    src: '/images/slide-saplab.jpg',
+    alt: 'Hội thảo công nghệ bán dẫn cùng doanh nghiệp tại UTE',
+    caption: 'Hội thảo công nghệ đóng gói bán dẫn cùng doanh nghiệp',
+  },
+  {
+    src: '/images/slide-workshop-cns.jpg',
+    alt: 'Workshop hồ sơ năng lực số E-Portfolio cùng doanh nghiệp',
+    caption: 'Workshop hồ sơ năng lực số cùng TINO Group, VNIC',
+  },
+  {
+    src: '/images/slide-hoptac.jpg',
+    alt: 'Hợp tác đào tạo giữa Trường Đại học Sư phạm Kỹ thuật và đối tác',
+    caption: 'Hợp tác đào tạo giữa Nhà trường và các đối tác',
+  },
+  {
+    src: '/images/slide-ketnoi-dn.jpg',
+    alt: 'Kết nối sinh viên UTE với doanh nghiệp',
+    caption: 'Kết nối sinh viên với doanh nghiệp qua chương trình đổi mới',
+  },
+]
+
 const TAI_KHOAN_MAU = [
   { label: 'Quản trị', email: 'admin@ute.udn.vn' },
   { label: 'Giáo vụ', email: 'giaovu01@ute.udn.vn' },
@@ -31,12 +54,20 @@ export function LoginPage() {
   const location = useLocation()
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [slideIndex, setSlideIndex] = useState(0)
 
   const rawFrom = (location.state as { from?: string } | null)?.from
   const from = rawFrom && rawFrom !== '/' && rawFrom !== '/login' ? rawFrom : '/tong-quan'
 
   useEffect(() => {
     document.title = `Đăng nhập – ${SYSTEM_NAME}`
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSlideIndex((prev) => (prev + 1) % SLIDES.length)
+    }, 5000)
+    return () => window.clearInterval(timer)
   }, [])
 
   if (user) {
@@ -92,6 +123,31 @@ export function LoginPage() {
           </ul>
         </div>
 
+        <div className="ojt-login-brand-foot">
+          <div className="ojt-login-slider">
+            {SLIDES.map((item, idx) => (
+              <div
+                key={item.src}
+                className={`ojt-login-slide ${idx === slideIndex ? 'is-active' : ''}`}
+                aria-hidden={idx !== slideIndex}
+              >
+                <img src={item.src} alt={item.alt} />
+                <div className="ojt-login-slide-caption">{item.caption}</div>
+              </div>
+            ))}
+          </div>
+          <div className="ojt-login-slider-dots">
+            {SLIDES.map((item, idx) => (
+              <button
+                key={item.src}
+                type="button"
+                className={idx === slideIndex ? 'is-active' : ''}
+                aria-label={`Xem ảnh ${idx + 1}: ${item.caption}`}
+                onClick={() => setSlideIndex(idx)}
+              />
+            ))}
+          </div>
+        </div>
       </aside>
 
       <main className="ojt-login-form-side">

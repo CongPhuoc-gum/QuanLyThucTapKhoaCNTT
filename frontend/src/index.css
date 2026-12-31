@@ -1319,7 +1319,7 @@ button:focus-visible,
   flex-direction: column;
   justify-content: space-between;
   overflow: hidden;
-  padding: 46px 56px;
+  padding: 36px 48px;
   background: linear-gradient(136deg, #0b3c7d 0%, #0b4684 58%, #0f5aa8 100%);
   color: #fff;
 }
@@ -1392,9 +1392,9 @@ button:focus-visible,
 }
 
 .ojt-login-brand-title {
-  margin: 38px 0 12px;
+  margin: 24px 0 10px;
   color: #fff;
-  font-size: 34px;
+  font-size: 32px;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.25;
@@ -1406,7 +1406,7 @@ button:focus-visible,
 }
 
 .ojt-login-brand-sub {
-  margin: 0 0 26px;
+  margin: 0 0 16px;
   color: #d7e6fa;
   font-size: 14.5px;
   line-height: 1.7;
@@ -1415,7 +1415,7 @@ button:focus-visible,
 .ojt-login-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1438,8 +1438,74 @@ button:focus-visible,
 .ojt-login-brand-foot {
   position: relative;
   z-index: 1;
-  color: #b9cde6;
+  max-width: 520px;
+  margin-top: 12px;
+}
+
+.ojt-login-slider {
+  position: relative;
+  height: 146px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 12px 32px rgba(3, 24, 54, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ojt-login-slide {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+  pointer-events: none;
+}
+
+.ojt-login-slide.is-active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ojt-login-slide img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ojt-login-slide-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 24px 16px 11px;
+  background: linear-gradient(transparent, rgba(7, 30, 66, 0.86));
+  color: #fff;
   font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.ojt-login-slider-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 11px;
+}
+
+.ojt-login-slider-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.ojt-login-slider-dots button.is-active {
+  width: 24px;
+  background: #ffd166;
 }
 
 .ojt-login-form-side {
