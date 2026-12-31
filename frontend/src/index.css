@@ -1371,15 +1371,25 @@ button:focus-visible,
 
 .ojt-login-brand-school {
   color: #fff;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-  line-height: 1.3;
+  line-height: 1.35;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ojt-login-brand-school-sub {
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin-top: 2px;
+  white-space: nowrap;
 }
 
 .ojt-login-brand-khoa {
-  color: rgba(255, 255, 255, 0.85);
-  font-size: 14px;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.45;
   margin-top: 4px;
@@ -1394,15 +1404,17 @@ button:focus-visible,
 .ojt-login-brand-title {
   margin: 24px 0 10px;
   color: #fff;
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.25;
+  line-height: 1.28;
 }
 
 .ojt-login-brand-title em {
   color: #ffd166;
   font-style: normal;
+  font-size: 27px;
+  white-space: nowrap;
 }
 
 .ojt-login-brand-sub {

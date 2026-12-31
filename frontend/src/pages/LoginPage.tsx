@@ -8,7 +8,7 @@ import { Alert, Button, Card, Form, Input } from 'antd'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { FACULTY_NAME, LOGO_URL, SCHOOL_NAME_FULL, SYSTEM_NAME } from '../constants/brand'
+import { FACULTY_NAME, LOGO_URL, SCHOOL_NAME, SYSTEM_NAME } from '../constants/brand'
 import { toApiError } from '../lib/http'
 
 interface LoginFormValues {
@@ -93,10 +93,11 @@ export function LoginPage() {
         <div className="ojt-login-brand-content">
           <div className="ojt-login-brand-row">
             <div className="ojt-login-logo-chip">
-              <img src={LOGO_URL} alt={SCHOOL_NAME_FULL} />
+              <img src={LOGO_URL} alt={`${SCHOOL_NAME} – Đại học Đà Nẵng`} />
             </div>
             <div className="ojt-login-brand-text">
-              <div className="ojt-login-brand-school">{SCHOOL_NAME_FULL}</div>
+              <div className="ojt-login-brand-school">Đại học Đà Nẵng</div>
+              <div className="ojt-login-brand-school-sub">{SCHOOL_NAME}</div>
               <div className="ojt-login-brand-khoa">{FACULTY_NAME}</div>
             </div>
           </div>
@@ -104,7 +105,7 @@ export function LoginPage() {
           <h1 className="ojt-login-brand-title">
             Cổng thông tin
             <br />
-            <em>thực tập tốt nghiệp</em>
+            <em>nhà trường – doanh nghiệp</em>
           </h1>
           <p className="ojt-login-brand-sub">
             Một nơi để sinh viên, doanh nghiệp và giảng viên phối hợp xuyên suốt quá trình thực tập.
