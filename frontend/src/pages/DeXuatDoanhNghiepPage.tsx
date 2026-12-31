@@ -1,24 +1,5 @@
 import { CheckOutlined, CloseOutlined, EditOutlined, EyeOutlined, MailOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Steps,
-  Tag,
-  Typography,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Steps, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -615,12 +596,15 @@ export function DeXuatDoanhNghiepPage() {
         </Form>
       </Modal>
 
-      <Drawer
+      <Modal
         title={detail ? `Đề xuất — ${detail.tenDoanhNghiep}` : ''}
         open={Boolean(detail)}
-        onClose={() => setDetail(null)}
-        width={640}
-      >
+        onCancel={() => setDetail(null)}
+        width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }}
+      
+      footer={null}>
         {detail ? (
           <>
             <Space wrap style={{ marginBottom: 12 }}>
@@ -741,7 +725,7 @@ export function DeXuatDoanhNghiepPage() {
             </Descriptions>
           </>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <Modal
         title="Từ chối đề xuất doanh nghiệp"

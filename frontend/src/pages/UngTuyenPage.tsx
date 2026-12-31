@@ -1,25 +1,5 @@
 import { CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  DatePicker,
-  Drawer,
-  Form,
-  Input,
-  Modal,
-  Row,
-  Segmented,
-  Select,
-  Space,
-  Spin,
-  Switch,
-  Tabs,
-  Tag,
-  Typography,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, DatePicker, Form, Input, Modal, Row, Segmented, Select, Space, Spin, Switch, Tabs, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect, useState } from 'react'
@@ -501,11 +481,13 @@ export function UngTuyenPage() {
         )}
       </Card>
 
-      <Drawer
+      <Modal
         title="Chi tiết hồ sơ ứng tuyển"
         open={Boolean(detail)}
-        width="min(880px, 100vw)"
-        onClose={() => setDetail(null)}
+        width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }}
+        onCancel={() => setDetail(null)}
         footer={<Button onClick={() => setDetail(null)}>Đóng</Button>}
       >
         {detail ? (
@@ -662,7 +644,7 @@ export function UngTuyenPage() {
 
           </Space>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <Modal
         open={Boolean(pvTarget)}

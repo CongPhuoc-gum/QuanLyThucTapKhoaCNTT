@@ -1,21 +1,5 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Tag,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Descriptions, Form, Input, Modal, Popconfirm, Row, Select, Space, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
@@ -307,14 +291,18 @@ export function ToTrinhPage() {
         <DataTable list={list} columns={columns} rowKey="maToTrinh" scrollX={1010} emptyText="Chưa có tờ trình nào" />
       </Card>
 
-      <Drawer
+      <Modal
         open={Boolean(detail)}
         title="Chi tiết tờ trình"
-        width={640}
-        onClose={() => setDetail(null)}
-        extra={
-          detail ? (
-            <Space wrap>
+        width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }}
+        onCancel={() => setDetail(null)}
+      
+      footer={null}>
+        {detail ? (
+          <>
+          <Space wrap style={{ marginBottom: 16 }}>
               {isStudent && detail.trangThaiDuyet === 'ChoDuyet' ? (
                 <>
                   <Button onClick={() => openEdit(detail)}>Sửa</Button>
@@ -345,10 +333,6 @@ export function ToTrinhPage() {
                 </Button>
               ) : null}
             </Space>
-          ) : null
-        }
-      >
-        {detail ? (
           <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label="Trạng thái">
               <StatusTag map={TRANG_THAI_TO_TRINH} value={detail.trangThaiDuyet} />
@@ -378,8 +362,9 @@ export function ToTrinhPage() {
               {detail.tenDoanhNghiepDaTao ?? '—'}
             </Descriptions.Item>
           </Descriptions>
+          </>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <Modal
         open={formOpen}

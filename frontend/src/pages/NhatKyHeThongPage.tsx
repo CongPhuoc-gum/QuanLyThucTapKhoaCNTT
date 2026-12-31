@@ -1,5 +1,5 @@
 import { EyeOutlined, ReloadOutlined } from '@ant-design/icons'
-import { Alert, Button, Card, Col, DatePicker, Descriptions, Drawer, Input, Row, Select, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Col, DatePicker, Descriptions, Input, Modal, Row, Select, Space, Tag, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import dayjs from 'dayjs'
 import { useMemo, useState } from 'react'
@@ -222,7 +222,10 @@ export function NhatKyHeThongPage() {
         <DataTable list={list} columns={columns} rowKey="maNhatKy" scrollX={990} emptyText="Không có bản ghi phù hợp" />
       </Card>
 
-      <Drawer open={Boolean(detail)} title="Chi tiết nhật ký" width={"min(760px, calc(100vw - 32px))"} onClose={() => setDetail(null)}>
+      <Modal open={Boolean(detail)} title="Chi tiết nhật ký" width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }} onCancel={() => setDetail(null)}
+      footer={null}>
         {detail ? (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered>
@@ -256,7 +259,7 @@ export function NhatKyHeThongPage() {
             </div>
           </Space>
         ) : null}
-      </Drawer>
+      </Modal>
     </div>
   )
 }

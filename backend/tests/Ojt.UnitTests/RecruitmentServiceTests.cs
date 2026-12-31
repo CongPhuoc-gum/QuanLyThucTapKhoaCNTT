@@ -231,14 +231,14 @@ public class RecruitmentServiceTests
     // P2.1 — đợt thực tập
     // -------------------------------------------------------------------
     [Fact]
-    public async Task TaoDot_TrungHocKyNamHoc_KhongChoPhep()
+    public async Task TaoDot_TrungHocKyNamHocTenDot_KhongChoPhep()
     {
         var c = await ChuanBiAsync();
         var service = TaoDotService(c, TruongBoMon());
 
         var ex = await Assert.ThrowsAsync<AppException>(() => service.TaoAsync(new TaoDotOjtRequest
         {
-            TenDot = "Đợt trùng",
+            TenDot = "Đợt test",
             MaHocPhan = c.MaHocPhanQldt,
             HocKy = "HK1",
             NamHoc = "2026-2027",
@@ -247,6 +247,27 @@ public class RecruitmentServiceTests
         }));
 
         Assert.Equal(409, ex.StatusCode);
+    }
+
+    [Fact]
+    public async Task TaoDot_CungHocKyNamHoc_KhacTenDot_ChoPhep()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoDotService(c, TruongBoMon());
+
+        var kq = await service.TaoAsync(new TaoDotOjtRequest
+        {
+            TenDot = "Thực tập chuyên môn HK1 2026-2027",
+            MaHocPhan = c.MaHocPhanQldt,
+            HocKy = "HK1",
+            NamHoc = "2026-2027",
+            NgayBatDau = new DateOnly(2026, 9, 1),
+            NgayKetThuc = new DateOnly(2026, 12, 31)
+        });
+
+        Assert.Equal("Thực tập chuyên môn HK1 2026-2027", kq.TenDot);
+        Assert.Equal("HK1", kq.HocKy);
+        Assert.Equal("2026-2027", kq.NamHoc);
     }
 
     [Fact]

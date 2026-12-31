@@ -1,23 +1,5 @@
 import { CopyOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Table,
-  Tag,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
@@ -412,7 +394,10 @@ export function RubricPage() {
         />
       </Card>
 
-      <Drawer open={Boolean(detail)} title={detail?.tenBo} width={"min(720px, calc(100vw - 32px))"} onClose={() => setDetail(null)}>
+      <Modal open={Boolean(detail)} title={detail?.tenBo} width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }} onCancel={() => setDetail(null)}
+      footer={null}>
         {detail ? (
           <>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
@@ -457,7 +442,7 @@ export function RubricPage() {
             ) : null}
           </>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <Modal
         open={formOpen}

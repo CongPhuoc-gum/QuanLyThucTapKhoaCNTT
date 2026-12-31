@@ -1,22 +1,5 @@
 import { AppstoreOutlined, CheckOutlined, DeleteOutlined, EditOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Table,
-  Tag,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Descriptions, Form, Input, Modal, Popconfirm, Row, Select, Space, Table, Tag } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
@@ -336,7 +319,10 @@ export function DanhGiaPage({ loai }: Props) {
         />
       </Card>
 
-      <Drawer open={Boolean(detail)} title="Chi tiết phiếu chấm" width={700} onClose={() => setDetail(null)}>
+      <Modal open={Boolean(detail)} title="Chi tiết phiếu chấm" width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }} onCancel={() => setDetail(null)}
+      footer={null}>
         {detail ? (
           <>
             <Descriptions column={{ xs: 1, sm: 1, md: 2 }} size="small" bordered style={{ marginBottom: 16 }}>
@@ -382,7 +368,7 @@ export function DanhGiaPage({ loai }: Props) {
             </div>
           </>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <PhieuChamModal
         open={formOpen}

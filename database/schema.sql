@@ -1023,7 +1023,7 @@ ALTER TABLE lan_import ADD CONSTRAINT fk_lan_import_nguoi_thuc_hien FOREIGN KEY 
 -- ============================================================================
 
 ALTER TABLE ky_nang ADD CONSTRAINT uk_ky_nang_sv_danh_muc UNIQUE (ma_sinh_vien, ma_danh_muc_ky_nang);
-ALTER TABLE dot_ojt ADD CONSTRAINT uk_dot_ojt_hoc_ky_nam_hoc UNIQUE (hoc_ky, nam_hoc);
+ALTER TABLE dot_ojt ADD CONSTRAINT uk_dot_ojt_hoc_ky_nam_hoc_ten_dot UNIQUE (hoc_ky, nam_hoc, ten_dot);
 -- (Đợt 2A) UNIQUE lich_bao_cao (ma_dot, loai) và phien_ojt (ma_sinh_vien, ma_dot) toàn phần
 -- được thay bằng partial unique ở BƯỚC 5 bên dưới.
 ALTER TABLE nhat_ky_tuan ADD CONSTRAINT uk_nhat_ky_tuan_phien_tuan UNIQUE (ma_phien, tuan);

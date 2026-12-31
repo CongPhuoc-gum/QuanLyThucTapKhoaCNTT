@@ -114,13 +114,6 @@ public class DotOjtService : IDotOjtService
         var hocKy = request.HocKy.Trim();
         var namHoc = request.NamHoc.Trim();
 
-        // UNIQUE (hoc_ky, nam_hoc) — kiểm tra cả bản ghi đã xoá mềm vì ràng buộc DB là unique toàn phần
-        var daCo = await _db.DotOjts.IgnoreQueryFilters()
-            .AnyAsync(d => d.HocKy == hocKy && d.NamHoc == namHoc, cancellationToken);
-
-        if (daCo)
-            throw AppException.Conflict($"Đợt {hocKy} năm học {namHoc} đã tồn tại.");
-
         // Validate cấu hình thành phần điểm TRƯỚC khi tạo đợt (tổng=100/trùng tên → 422, không tạo đợt mồ côi).
         var cacThanhPhan = request.ThanhPhanDiem is { Count: > 0 }
             ? KiemTraThanhPhanDiem(request.ThanhPhanDiem)
@@ -165,6 +158,13 @@ public class DotOjtService : IDotOjtService
         var tenDot = string.IsNullOrWhiteSpace(request.TenDot)
             ? SinhTenDotTuHocPhan(hocPhanLienKet, hocKy, namHoc)
             : request.TenDot.Trim();
+
+        // UNIQUE (hoc_ky, nam_hoc, ten_dot) — kiểm tra cả bản ghi đã xoá mềm vì ràng buộc DB là unique toàn phần.
+        // Nhiều học phần (HKDN/TTTN/TTCM) được mở trong cùng học kỳ/năm học nếu tên đợt khác nhau.
+        var daCo = await _db.DotOjts.IgnoreQueryFilters()
+            .AnyAsync(d => d.HocKy == hocKy && d.NamHoc == namHoc && d.TenDot == tenDot, cancellationToken);
+        if (daCo)
+            throw AppException.Conflict($"Đợt {tenDot} ({hocKy} năm học {namHoc}) đã tồn tại.");
 
         var ngayKetThuc = request.NgayKetThuc ?? request.NgayBatDau.AddMonths(5);
 
@@ -240,19 +240,19 @@ public class DotOjtService : IDotOjtService
         var hocKy = request.HocKy.Trim();
         var namHoc = request.NamHoc.Trim();
 
+        // Tên trống khi sửa thì giữ tên cũ; ngày kết thúc trống thì giữ ngày cũ.
+        var tenDotMoi = string.IsNullOrWhiteSpace(request.TenDot) ? dot.TenDot : request.TenDot.Trim();
         var trungDotKhac = await _db.DotOjts.IgnoreQueryFilters()
-            .AnyAsync(d => d.Id != maDot && d.HocKy == hocKy && d.NamHoc == namHoc, cancellationToken);
+            .AnyAsync(d => d.Id != maDot && d.HocKy == hocKy && d.NamHoc == namHoc && d.TenDot == tenDotMoi, cancellationToken);
 
         if (trungDotKhac)
-            throw AppException.Conflict($"Đợt {hocKy} năm học {namHoc} đã tồn tại.");
+            throw AppException.Conflict($"Đợt {tenDotMoi} ({hocKy} năm học {namHoc}) đã tồn tại.");
 
         var truoc = new { dot.TenDot, dot.HocKy, dot.NamHoc, dot.NgayBatDau, dot.NgayKetThuc, dot.TrongSoDiemDoanhNghiep };
 
         var hanUngTuyen = request.HanUngTuyen ?? request.NgayBatDau.AddMonths(1);
 
-        // Tên trống khi sửa thì giữ tên cũ; ngày kết thúc trống thì giữ ngày cũ.
-        if (!string.IsNullOrWhiteSpace(request.TenDot))
-            dot.TenDot = request.TenDot.Trim();
+        dot.TenDot = tenDotMoi;
         dot.HocKy = hocKy;
         dot.NamHoc = namHoc;
         dot.NgayBatDau = request.NgayBatDau;

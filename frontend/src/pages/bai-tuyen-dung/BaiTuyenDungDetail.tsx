@@ -1,5 +1,5 @@
 import { CheckOutlined, CloseOutlined, SendOutlined, StopOutlined } from '@ant-design/icons'
-import { App as AntdApp, Alert, Button, Descriptions, Drawer, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
+import { Alert, App as AntdApp, Button, Descriptions, Form, Input, List, Modal, Popconfirm, Space, Tag, Typography } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { useAuth } from '../../auth/AuthContext'
@@ -78,14 +78,19 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
   }
 
   return (
-    <Drawer
+    <Modal
       open={Boolean(record)}
-      onClose={onClose}
-      width="min(720px, calc(100vw - 32px))"
+      onCancel={onClose}
+      width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }}
       title={record ? `${record.tenViTri} — ${record.tenDoanhNghiep ?? ''}` : ''}
-      extra={
-        record ? (
-          <Space wrap>
+    
+      footer={null}>
+      {record ? (
+        <>
+          
+          <Space wrap style={{ marginBottom: 16 }}><Space wrap>
             {canEdit ? <Button onClick={() => onEdit(record)}>Sửa</Button> : null}
             {hasRole(R.SinhVien) && record.trangThaiDuyet === 'DaDuyet' && record.trangThaiTuyen === 'DangTuyen' && conHanUngTuyen ? (
               <Button type="primary" icon={<SendOutlined />} loading={applying} onClick={() => setChonHoSoOpen(true)}>
@@ -121,13 +126,8 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
                 <Button icon={<StopOutlined />}>Đóng tuyển</Button>
               </Popconfirm>
             ) : null}
-          </Space>
-        ) : null
-      }
-    >
-      {record ? (
-        <>
-          <Space style={{ marginBottom: 12 }} wrap>
+          </Space></Space>
+        <Space style={{ marginBottom: 12 }} wrap>
             <StatusTag map={TRANG_THAI_DUYET_BAI} value={record.trangThaiDuyet} />
             <StatusTag map={TRANG_THAI_TUYEN} value={record.trangThaiTuyen} />
             <Tag>Phiên bản {record.phienBan}</Tag>
@@ -266,6 +266,6 @@ export function BaiTuyenDungDetail({ record, onClose, onChanged, onEdit }: Props
         onCancel={() => setChonHoSoOpen(false)}
         onChon={(maHoSoCaNhan) => void apply(maHoSoCaNhan)}
       />
-    </Drawer>
+    </Modal>
   )
 }

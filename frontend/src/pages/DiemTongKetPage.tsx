@@ -1,24 +1,5 @@
 import { DownloadOutlined, EditOutlined, LockOutlined, PlusOutlined, ReloadOutlined, UnlockOutlined } from '@ant-design/icons'
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Card,
-  Col,
-  Descriptions,
-  Drawer,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Row,
-  Select,
-  Space,
-  Statistic,
-  Switch,
-  Tag,
-  Tooltip,
-} from 'antd'
+import { Alert, App as AntdApp, Button, Card, Col, Descriptions, Form, Input, InputNumber, Modal, Row, Select, Space, Statistic, Switch, Tag, Tooltip } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -470,7 +451,10 @@ export function DiemTongKetPage() {
         />
       </Card>
 
-      <Drawer open={Boolean(detail)} title="Chi tiết điểm tổng kết" width="min(720px, calc(100vw - 32px))" onClose={() => setDetail(null)}>
+      <Modal open={Boolean(detail)} title="Chi tiết điểm tổng kết" width="min(960px, 94vw)"
+      centered
+      styles={{ body: { maxHeight: "72vh", overflowY: "auto", padding: 24 } }} onCancel={() => setDetail(null)}
+      footer={null}>
         {detail ? (
           <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label="Sinh viên">
@@ -508,7 +492,7 @@ export function DiemTongKetPage() {
             </Descriptions.Item>
           </Descriptions>
         ) : null}
-      </Drawer>
+      </Modal>
 
       <Modal
         open={chotOpen}
