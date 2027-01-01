@@ -13,6 +13,10 @@ public interface IThuDoanhNghiepService
         GuiThuDoanhNghiepRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<GuiHangLoatThuDoanhNghiepResponse> GuiHangLoatAsync(
+        GuiHangLoatThuDoanhNghiepRequest request,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Lịch sử thư của một DN — tối đa 50 bản ghi mới nhất.</summary>
     Task<List<LichSuThuDnResponse>> LichSuAsync(
         string maDoanhNghiep,

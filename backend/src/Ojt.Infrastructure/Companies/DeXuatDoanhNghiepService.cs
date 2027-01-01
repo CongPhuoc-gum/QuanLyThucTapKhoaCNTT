@@ -683,6 +683,94 @@ public class DeXuatDoanhNghiepService : IDeXuatDoanhNghiepService
         return ketQua;
     }
 
+    /// <summary>
+    /// Cấp tài khoản HR/Mentor hàng loạt cho các DN đã tick chọn: tìm đề xuất đã tạo DN tương ứng
+    /// và gọi lại CapTaiKhoanAsync từng đề xuất (đủ audit + mail tài khoản + mật khẩu mặc định).
+    /// DN đã có tài khoản (409) được đánh dấu «đã cấp», không làm hỏng các DN còn lại.
+    /// </summary>
+    public async Task<CapTaiKhoanHangLoatResponse> CapTaiKhoanHangLoatAsync(
+        CapTaiKhoanHangLoatRequest request, CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenQuanLy();
+
+        var maDn = (request.MaDoanhNghips ?? new List<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        static AppException Loi422(string message) => new(message, 422,
+            new Dictionary<string, string[]> { ["maDoanhNghips"] = new[] { message } });
+        if (maDn.Count == 0) throw Loi422("Chọn ít nhất một doanh nghiệp.");
+        if (maDn.Count > 100) throw Loi422("Mỗi lần cấp tối đa 100 doanh nghiệp.");
+
+        var deXuats = await _db.DeXuatDoanhNghieps.AsNoTracking()
+            .Where(d => d.MaDoanhNghiep != null && maDn.Contains(d.MaDoanhNghiep))
+            .OrderByDescending(d => d.NgayTao)
+            .ToListAsync(cancellationToken);
+        var tenDn = await _db.DoanhNghieps.AsNoTracking()
+            .Where(d => maDn.Contains(d.Id))
+            .Select(d => new { d.Id, d.TenDoanhNghiep })
+            .ToListAsync(cancellationToken);
+        var tenTheoMa = tenDn.ToDictionary(d => d.Id, d => d.TenDoanhNghiep, StringComparer.OrdinalIgnoreCase);
+
+        var ketQua = new CapTaiKhoanHangLoatResponse { TongSo = maDn.Count };
+        foreach (var id in maDn)
+        {
+            var item = new KetQuaCapTaiKhoanHangLoatItem
+            {
+                MaDoanhNghiep = id,
+                TenDoanhNghiep = tenTheoMa.TryGetValue(id, out var ten) ? ten : id
+            };
+            // Ưu tiên đề xuất có thông tin HR/Mentor để cấp được nhiều tài khoản nhất.
+            var deXuat = deXuats
+                .Where(d => string.Equals(d.MaDoanhNghiep, id, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(d => !string.IsNullOrWhiteSpace(d.EmailHr) || !string.IsNullOrWhiteSpace(d.EmailMentor))
+                .FirstOrDefault();
+            if (deXuat is null)
+            {
+                item.TrangThai = "KhongCoDeXuat";
+                item.Loi = "Doanh nghiệp không có đề xuất gắn với tài khoản HR/Mentor (thêm nhân viên trực tiếp trên màn Doanh nghiệp).";
+                ketQua.SoLoi++;
+                ketQua.KetQua.Add(item);
+                continue;
+            }
+            try
+            {
+                var cap = await CapTaiKhoanAsync(deXuat.Id, cancellationToken);
+                item.CanhBao = cap.CanhBao;
+                item.TaiKhoanDaTao = cap.TaiKhoanDaTao;
+                if (cap.TaiKhoanDaTao.Count > 0)
+                {
+                    item.ThanhCong = true;
+                    item.TrangThai = "DaCap";
+                    item.MatKhauBanDau = cap.MatKhauBanDau;
+                    ketQua.SoDaCap++;
+                    ketQua.MatKhauBanDau ??= cap.MatKhauBanDau;
+                }
+                else
+                {
+                    item.TrangThai = "ChuaCoThongTin";
+                    item.Loi = cap.CanhBao;
+                    ketQua.SoBoQua++;
+                }
+            }
+            catch (AppException ex) when (ex.StatusCode == 409)
+            {
+                item.TrangThai = "DaCoTaiKhoan";
+                item.Loi = ex.Message;
+                ketQua.SoBoQua++;
+            }
+            catch (AppException ex)
+            {
+                item.TrangThai = "Loi";
+                item.Loi = ex.Message;
+                ketQua.SoLoi++;
+            }
+            ketQua.KetQua.Add(item);
+        }
+        return ketQua;
+    }
+
     private static DeXuatDoanhNghiepResponse Map(DeXuatDoanhNghiep d) => new()
     {
         MaDeXuat = d.Id,

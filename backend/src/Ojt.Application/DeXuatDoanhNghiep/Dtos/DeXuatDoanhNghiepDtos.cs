@@ -161,6 +161,37 @@ public class CapTaiKhoanDeXuatResponse
     public List<TaiKhoanNhanVienDnDaCap> TaiKhoanDaTao { get; set; } = new();
 }
 
+/// <summary>Cấp tài khoản HR/Mentor hàng loạt cho các DN đã tick chọn (lấy từ đề xuất đã tạo DN).</summary>
+public class CapTaiKhoanHangLoatRequest
+{
+    [Required(ErrorMessage = "Chọn ít nhất một doanh nghiệp.")]
+    [MinLength(1, ErrorMessage = "Chọn ít nhất một doanh nghiệp.")]
+    public List<string> MaDoanhNghips { get; set; } = new();
+}
+
+public class KetQuaCapTaiKhoanHangLoatItem
+{
+    public string MaDoanhNghiep { get; set; } = string.Empty;
+    public string TenDoanhNghiep { get; set; } = string.Empty;
+    public bool ThanhCong { get; set; }
+    /// <summary>DaCap / DaCoTaiKhoan / ChuaCoThongTin / KhongCoDeXuat / Loi.</summary>
+    public string TrangThai { get; set; } = string.Empty;
+    public string? Loi { get; set; }
+    public string? CanhBao { get; set; }
+    public string? MatKhauBanDau { get; set; }
+    public List<TaiKhoanNhanVienDnDaCap> TaiKhoanDaTao { get; set; } = new();
+}
+
+public class CapTaiKhoanHangLoatResponse
+{
+    public int TongSo { get; set; }
+    public int SoDaCap { get; set; }
+    public int SoBoQua { get; set; }
+    public int SoLoi { get; set; }
+    public string? MatKhauBanDau { get; set; }
+    public List<KetQuaCapTaiKhoanHangLoatItem> KetQua { get; set; } = new();
+}
+
 /// <summary>HR/CaHai của doanh nghiệp tự thêm nhân viên DN mới.</summary>
 public class ThemNhanVienDnRequest
 {

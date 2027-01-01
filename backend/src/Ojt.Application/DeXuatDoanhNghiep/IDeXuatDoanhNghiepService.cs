@@ -20,5 +20,8 @@ public interface IDeXuatDoanhNghiepService
 
     Task<CapTaiKhoanDeXuatResponse> CapTaiKhoanAsync(string maDeXuat, CancellationToken cancellationToken = default);
 
+    Task<CapTaiKhoanHangLoatResponse> CapTaiKhoanHangLoatAsync(
+        CapTaiKhoanHangLoatRequest request, CancellationToken cancellationToken = default);
+
     Task<DeXuatDoanhNghiepResponse> CapNhatThongTinHrMentorAsync(string maDeXuat, CapNhatThongTinHrMentorRequest request, CancellationToken cancellationToken = default);
 }

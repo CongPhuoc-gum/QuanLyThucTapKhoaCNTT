@@ -151,4 +151,22 @@ public class DeXuatDoanhNghiepController : ControllerBase
         return StatusCode(StatusCodes.Status201Created,
             ApiResponse<CapTaiKhoanDeXuatResponse>.Ok(data, "Đã cấp tài khoản nhân viên doanh nghiệp.", TraceId));
     }
+
+    /// <summary>
+    /// Cấp tài khoản HR/Mentor hàng loạt cho các DN đã tick chọn (từ đề xuất đã tạo DN).
+    /// DN đã có tài khoản (409) được đánh dấu «đã cấp», không làm hỏng các DN còn lại.
+    /// </summary>
+    [HttpPost("cap-tai-khoan-hang-loat")]
+    [Authorize(Roles = $"{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<CapTaiKhoanHangLoatResponse>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> CapTaiKhoanHangLoat([FromBody] CapTaiKhoanHangLoatRequest request, CancellationToken cancellationToken)
+    {
+        var data = await _service.CapTaiKhoanHangLoatAsync(request, cancellationToken);
+        return StatusCode(StatusCodes.Status201Created,
+            ApiResponse<CapTaiKhoanHangLoatResponse>.Ok(
+                data, $"Đã xử lý {data.TongSo} doanh nghiệp: {data.SoDaCap} cấp mới, {data.SoBoQua} bỏ qua, {data.SoLoi} lỗi.", TraceId));
+    }
 }

@@ -1087,6 +1087,43 @@ export interface GuiThongBaoKetQua {
   thongBaos: ThongBao[]
 }
 
+export interface KetQuaThuHangLoatItem {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  emailDich?: string | null
+  thanhCong: boolean
+  daGuiMail: boolean
+  trangThai?: string | null
+  loi?: string | null
+}
+
+export interface GuiHangLoatThuKetQua {
+  tongSo: number
+  soThanhCong: number
+  soDaGuiMail: number
+  soLoi: number
+  ketQua: KetQuaThuHangLoatItem[]
+}
+
+export interface KetQuaCapTaiKhoanHangLoatItem {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  thanhCong: boolean
+  trangThai: string
+  loi?: string | null
+  canhBao?: string | null
+  taiKhoanDaTao: TaiKhoanNhanVienDnDaCap[]
+}
+
+export interface CapTaiKhoanHangLoatKetQua {
+  tongSo: number
+  soDaCap: number
+  soBoQua: number
+  soLoi: number
+  matKhauBanDau?: string | null
+  ketQua: KetQuaCapTaiKhoanHangLoatItem[]
+}
+
 export interface NhatKyHeThong {
   maNhatKy: string
   maNguoiDung: string | null

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Ojt.Domain.Constants;
 
 namespace Ojt.Application.Companies.Dtos;
 
@@ -55,6 +56,49 @@ public class GuiThuDoanhNghiepResponse
     public string Kenh { get; set; } = string.Empty;
     public string EmailDich { get; set; } = string.Empty;
     public bool DaGuiMail { get; set; }
+}
+
+/// <summary>Gửi cùng một mẫu thư cho nhiều doanh nghiệp đã tick chọn (tự render tên DN/người gửi riêng từng DN).</summary>
+public class GuiHangLoatThuDoanhNghiepRequest
+{
+    [Required(ErrorMessage = "Chọn ít nhất một doanh nghiệp.")]
+    [MinLength(1, ErrorMessage = "Chọn ít nhất một doanh nghiệp.")]
+    public List<string> MaDoanhNghips { get; set; } = new();
+
+    /// <summary>CamOnHopTac / CamOnTiepNhanSV / ThongBaoChung / TuyChinh.</summary>
+    [Required(ErrorMessage = "Mẫu thư không được để trống.")]
+    public string MauThu { get; set; } = string.Empty;
+
+    /// <summary>Để trống = dùng tiêu đề mẫu đã render riêng cho từng DN.</summary>
+    [MaxLength(255, ErrorMessage = "Tiêu đề tối đa 255 ký tự.")]
+    public string? TieuDe { get; set; }
+
+    /// <summary>Để trống = dùng nội dung mẫu đã render riêng cho từng DN.</summary>
+    [MaxLength(4000, ErrorMessage = "Nội dung thư tối đa 4000 ký tự.")]
+    public string? NoiDung { get; set; }
+
+    /// <summary>Batch luôn gửi qua kênh HeThong (SMTP hệ thống).</summary>
+    public string Kenh { get; set; } = KenhGuiThu.HeThong;
+}
+
+public class KetQuaThuHangLoatItem
+{
+    public string MaDoanhNghiep { get; set; } = string.Empty;
+    public string TenDoanhNghiep { get; set; } = string.Empty;
+    public string? EmailDich { get; set; }
+    public bool ThanhCong { get; set; }
+    public bool DaGuiMail { get; set; }
+    public string? TrangThai { get; set; }
+    public string? Loi { get; set; }
+}
+
+public class GuiHangLoatThuDoanhNghiepResponse
+{
+    public int TongSo { get; set; }
+    public int SoThanhCong { get; set; }
+    public int SoDaGuiMail { get; set; }
+    public int SoLoi { get; set; }
+    public List<KetQuaThuHangLoatItem> KetQua { get; set; } = new();
 }
 
 /// <summary>Một dòng lịch sử thư đã gửi cho doanh nghiệp.</summary>

@@ -281,6 +281,39 @@ public class DeXuatDoanhNghiepServiceTests
     }
 
     [Fact]
+    public async Task CapTaiKhoanHangLoat_NhieuDn_ChayLaiKhongLoiVaBaoDaCoTaiKhoan()
+    {
+        var c = await ChuanBiAsync();
+        var req1 = DeXuatRequest(emailHr: "hr1@dn1.vn", emailMentor: "mentor1@dn1.vn", maSoThue: "0311111001");
+        var req2 = DeXuatRequest(emailHr: "hr2@dn2.vn", emailMentor: null, maSoThue: "0311111002");
+        var dx1 = await TaoVaDuyetAsync(c, req1);
+        var dx2 = await TaoVaDuyetAsync(c, req2);
+        var svc = TaoService(c, TruongBoMon());
+        var dn1 = (await svc.TaoDoanhNghiepAsync(dx1.MaDeXuat)).MaDoanhNghiep;
+        var dn2 = (await svc.TaoDoanhNghiepAsync(dx2.MaDeXuat)).MaDoanhNghiep;
+
+        var kq = await svc.CapTaiKhoanHangLoatAsync(new CapTaiKhoanHangLoatRequest
+        {
+            MaDoanhNghips = new List<string> { dn1, dn2 }
+        });
+        Assert.Equal(2, kq.TongSo);
+        Assert.Equal(2, kq.SoDaCap);
+        Assert.Equal("Abc123456@", kq.MatKhauBanDau);
+        // DN1: HR + Mentor (2); DN2: HR + hồ sơ mentor chưa có email/mật khẩu (2).
+        Assert.Equal(4, (await c.Db.NhanVienDns.ToListAsync()).Count);
+
+        // Chạy lại lần 2: DN đã có tài khoản → 409 được gom thành «đã cấp», không ném lỗi.
+        var kq2 = await svc.CapTaiKhoanHangLoatAsync(new CapTaiKhoanHangLoatRequest
+        {
+            MaDoanhNghips = new List<string> { dn1, dn2 }
+        });
+        Assert.Equal(0, kq2.SoDaCap);
+        Assert.Equal(2, kq2.SoBoQua);
+        Assert.Equal(0, kq2.SoLoi);
+        Assert.All(kq2.KetQua, x => Assert.Equal("DaCoTaiKhoan", x.TrangThai));
+    }
+
+    [Fact]
     public async Task Tao_KhongThongTinHrMentor_VanTaoDuoc()
     {
         var c = await ChuanBiAsync();

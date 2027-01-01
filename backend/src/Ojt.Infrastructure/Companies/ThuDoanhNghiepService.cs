@@ -281,4 +281,86 @@ public class ThuDoanhNghiepService : IThuDoanhNghiepService
             NgayGui = t.NgayGui
         }).ToList();
     }
+
+    /// <summary>
+    /// Gửi cùng mẫu thư cho nhiều DN đã tick chọn: mỗi DN tự render tên DN/người gửi riêng,
+    /// gọi lại GuiAsync nên vẫn đầy đủ lịch sử + audit. Một DN lỗi không làm hỏng các DN còn lại.
+    /// </summary>
+    public async Task<GuiHangLoatThuDoanhNghiepResponse> GuiHangLoatAsync(
+        GuiHangLoatThuDoanhNghiepRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        YeuCauQuyenGuiThu();
+
+        var maDn = (request.MaDoanhNghips ?? new List<string>())
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (maDn.Count == 0)
+            throw Loi422("Chọn ít nhất một doanh nghiệp.", "maDoanhNghips");
+        if (maDn.Count > 100)
+            throw Loi422("Mỗi lần gửi tối đa 100 doanh nghiệp.", "maDoanhNghips");
+
+        var mauThu = request.MauThu?.Trim() ?? string.Empty;
+        if (!MauThuDoanhNghiep.HopLe(mauThu))
+            throw Loi422("Mẫu thư phải là CamOnHopTac, CamOnTiepNhanSV, ThongBaoChung hoặc TuyChinh.", "mauThu");
+        var kenh = string.IsNullOrWhiteSpace(request.Kenh) ? KenhGuiThu.HeThong : request.Kenh.Trim();
+        if (!KenhGuiThu.HopLe(kenh))
+            throw Loi422("Kênh gửi phải là HeThong hoặc MailCaNhan.", "kenh");
+
+        var danhSachDn = await _db.DoanhNghieps.AsNoTracking()
+            .Where(d => maDn.Contains(d.Id))
+            .Select(d => new { d.Id, d.TenDoanhNghiep })
+            .ToListAsync(cancellationToken);
+        var tenDnTheoMa = danhSachDn.ToDictionary(d => d.Id, d => d.TenDoanhNghiep, StringComparer.OrdinalIgnoreCase);
+
+        var ketQua = new GuiHangLoatThuDoanhNghiepResponse { TongSo = maDn.Count };
+        foreach (var id in maDn)
+        {
+            var item = new KetQuaThuHangLoatItem
+            {
+                MaDoanhNghiep = id,
+                TenDoanhNghiep = tenDnTheoMa.TryGetValue(id, out var ten) ? ten : id
+            };
+            try
+            {
+                var mauTheoDn = await LayMauAsync(id, cancellationToken);
+                item.EmailDich = mauTheoDn.EmailDich;
+                var mauChon = mauTheoDn.DanhSachMau.FirstOrDefault(m => m.MaMau == mauThu);
+                var tieuDe = string.IsNullOrWhiteSpace(request.TieuDe)
+                    ? mauChon?.TieuDe ?? request.TieuDe ?? string.Empty
+                    : request.TieuDe.Trim();
+                var noiDung = string.IsNullOrWhiteSpace(request.NoiDung)
+                    ? mauChon?.NoiDung ?? request.NoiDung ?? string.Empty
+                    : request.NoiDung.Trim();
+
+                var gui = await GuiAsync(new GuiThuDoanhNghiepRequest
+                {
+                    MaDoanhNghiep = id,
+                    MauThu = mauThu,
+                    TieuDe = tieuDe,
+                    NoiDung = noiDung,
+                    EmailDich = null,
+                    Kenh = kenh
+                }, cancellationToken);
+
+                item.ThanhCong = true;
+                item.DaGuiMail = gui.DaGuiMail;
+                item.TrangThai = gui.TrangThai;
+                item.EmailDich = gui.EmailDich;
+                ketQua.SoThanhCong++;
+                if (gui.DaGuiMail) ketQua.SoDaGuiMail++;
+            }
+            catch (AppException ex)
+            {
+                item.ThanhCong = false;
+                item.TrangThai = "Loi";
+                item.Loi = ex.Message;
+                ketQua.SoLoi++;
+            }
+            ketQua.KetQua.Add(item);
+        }
+        return ketQua;
+    }
 }

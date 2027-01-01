@@ -85,6 +85,29 @@ public class ThuDoanhNghiepServiceTests
     };
 
     [Fact]
+    public async Task GuiHangLoat_MotCoEmailMotKhong_RenderTenRiengVaBaoLoiTungDn()
+    {
+        var c = await ChuanBiAsync();
+        var email = new FakeEmailSender();
+        var kq = await TaoService(c, NguoiGui(c), email).GuiHangLoatAsync(new GuiHangLoatThuDoanhNghiepRequest
+        {
+            MaDoanhNghips = new List<string> { c.DnCoEmail.Id, c.DnKhongEmail.Id, "khong-ton-tai" },
+            MauThu = MauThuDoanhNghiep.CamOnHopTac,
+            Kenh = KenhGuiThu.HeThong
+        });
+
+        Assert.Equal(3, kq.TongSo);
+        Assert.Equal(1, kq.SoThanhCong);
+        Assert.Equal(1, kq.SoDaGuiMail);
+        Assert.Equal(2, kq.SoLoi);
+        Assert.Single(email.DaGui);
+        Assert.Equal("lienhe@congtythu.vn", email.DaGui[0]);
+        var lichSu = await c.Db.LichSuThuDns.SingleAsync();
+        Assert.Contains("Công ty Thư", lichSu.NoiDung);
+        Assert.Contains(kq.KetQua, x => x.MaDoanhNghiep == c.DnKhongEmail.Id && !x.ThanhCong);
+    }
+
+    [Fact]
     public async Task GuiQuaHeThong_ThanhCong_LuuDaGuiVaSnapshotNguoiGui()
     {
         var c = await ChuanBiAsync();
