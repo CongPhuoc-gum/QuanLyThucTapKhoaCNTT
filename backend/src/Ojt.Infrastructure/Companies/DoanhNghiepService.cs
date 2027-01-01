@@ -159,6 +159,62 @@ public class DoanhNghiepService : IDoanhNghiepService
         }).ToList();
     }
 
+    public async Task<List<DoanhNghiepDeGuiMailResponse>> DanhSachDeGuiMailAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var coQuyen = _currentUser.CacVaiTro.Any(v =>
+            v is VaiTro.LanhDaoKhoa or VaiTro.TrungKhoa or VaiTro.TrungBoMon or VaiTro.Admin);
+        if (!coQuyen)
+            throw AppException.Forbidden("Chỉ Lãnh đạo khoa, Trưởng khoa, Trưởng bộ môn hoặc Admin được xem danh sách gửi thư hàng loạt.");
+
+        var danhSach = await _db.DoanhNghieps.AsNoTracking()
+            .OrderBy(d => d.TenDoanhNghiep)
+            .Select(d => new
+            {
+                d.Id,
+                d.TenDoanhNghiep,
+                d.MaSoThue,
+                d.TrangThai,
+                d.EmailLienHe
+            })
+            .ToListAsync(cancellationToken);
+        if (danhSach.Count == 0) return new List<DoanhNghiepDeGuiMailResponse>();
+
+        var cacMaDn = danhSach.Select(d => d.Id).ToList();
+        var coDeXuat = await _db.DeXuatDoanhNghieps.AsNoTracking()
+            .Where(x => x.MaDoanhNghiep != null && cacMaDn.Contains(x.MaDoanhNghiep)
+                        && (!string.IsNullOrWhiteSpace(x.EmailHr)
+                            || !string.IsNullOrWhiteSpace(x.EmailMentor)
+                            || !string.IsNullOrWhiteSpace(x.HoTenMentor)))
+            .Select(x => x.MaDoanhNghiep!)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var soTaiKhoan = await _db.NhanVienDns.AsNoTracking()
+            .Where(n => cacMaDn.Contains(n.MaDoanhNghiep)
+                        && n.MaNguoiDung != null
+                        && n.NguoiDung != null
+                        && n.NguoiDung.MatKhauHash != null)
+            .Select(n => n.MaDoanhNghiep)
+            .ToListAsync(cancellationToken);
+        var soPhien = await _db.PhienOjts.AsNoTracking()
+            .Where(p => cacMaDn.Contains(p.MaDoanhNghiep))
+            .Select(p => p.MaDoanhNghiep)
+            .ToListAsync(cancellationToken);
+
+        var tapCoDeXuat = new HashSet<string>(coDeXuat, StringComparer.Ordinal);
+        return danhSach.Select(d => new DoanhNghiepDeGuiMailResponse
+        {
+            MaDoanhNghiep = d.Id,
+            TenDoanhNghiep = d.TenDoanhNghiep,
+            MaSoThue = d.MaSoThue,
+            TrangThai = d.TrangThai,
+            EmailLienHe = d.EmailLienHe,
+            CoDeXuatHrMentor = tapCoDeXuat.Contains(d.Id),
+            SoTaiKhoanDangNhap = soTaiKhoan.Count(x => x == d.Id),
+            SoPhienDaNhan = soPhien.Count(x => x == d.Id)
+        }).ToList();
+    }
+
     public async Task<ThongKeDnTheoDotResponse> ThongKeTheoDotAsync(string maDot, CancellationToken cancellationToken = default)
     {
         var coQuyen = _currentUser.CacVaiTro.Any(v =>

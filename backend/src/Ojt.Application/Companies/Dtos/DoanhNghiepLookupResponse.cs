@@ -1,5 +1,18 @@
 namespace Ojt.Application.Companies.Dtos;
 
+/// <summary>Danh sách DN cho màn hình gửi thư / cấp tài khoản hàng loạt (chỉ lãnh đạo & TBM/Admin).</summary>
+public class DoanhNghiepDeGuiMailResponse
+{
+    public string MaDoanhNghiep { get; set; } = string.Empty;
+    public string TenDoanhNghiep { get; set; } = string.Empty;
+    public string? MaSoThue { get; set; }
+    public string? TrangThai { get; set; }
+    public string? EmailLienHe { get; set; }
+    public bool CoDeXuatHrMentor { get; set; }
+    public int SoTaiKhoanDangNhap { get; set; }
+    public int SoPhienDaNhan { get; set; }
+}
+
 /// <summary>Thông tin rút gọn của doanh nghiệp để đổ vào ô chọn (tạo phiên, import Excel).</summary>
 public class DoanhNghiepLookupResponse
 {

@@ -31,7 +31,7 @@ import { R } from '../layout/navigation'
 import type { PagedResult } from '../types/api'
 import type {
   CapTaiKhoanHangLoatKetQua,
-  DoanhNghiepLookup,
+  DoanhNghiepDeGuiMail,
   GuiHangLoatThuKetQua,
   KetQuaThuHangLoatItem,
   GuiThongBaoKetQua,
@@ -93,7 +93,7 @@ export function GuiMailPage() {
   const kieuNguoiNhan = Form.useWatch('kieuNguoiNhan', form) ?? 'emailTiep'
 
   const mauMails = useAsync(async () => http.get<MauMail[]>('/thong-bao/mau-mail'), [])
-  const danhSachDn = useAsync(async () => http.get<DoanhNghiepLookup[]>('/doanh-nghiep'), [])
+  const danhSachDn = useAsync(async () => http.get<DoanhNghiepDeGuiMail[]>('/doanh-nghiep/de-gui-mail'), [])
   const users = useAsync(async () => {
     if (!canPickUser) return [] as NguoiDung[]
     const result = await http.get<PagedResult<NguoiDung>>('/nguoi-dung', { page: 1, pageSize: 300 })
@@ -236,7 +236,7 @@ export function GuiMailPage() {
     setSending(false)
   }
 
-  const columnsDn: ColumnsType<DoanhNghiepLookup> = [
+  const columnsDn: ColumnsType<DoanhNghiepDeGuiMail> = [
     {
       title: 'Doanh nghiệp',
       dataIndex: 'tenDoanhNghiep',
@@ -248,24 +248,31 @@ export function GuiMailPage() {
       ),
     },
     {
+      title: 'Email liên hệ',
+      dataIndex: 'emailLienHe',
+      render: (v?: string | null) =>
+        v ? <span>{v}</span> : <Tag color="orange">Chưa có email</Tag>,
+    },
+    {
+      title: 'Thông tin HR/Mentor',
+      dataIndex: 'coDeXuatHrMentor',
+      width: 160,
+      render: (co: boolean) =>
+        co ? <Tag color="green">Có đề xuất</Tag> : <Tag>Chưa có đề xuất</Tag>,
+    },
+    {
       title: 'Trạng thái',
       dataIndex: 'trangThai',
-      width: 160,
+      width: 150,
       render: (v: string) => <StatusTag map={TRANG_THAI_DOANH_NGHIEP} value={v} />,
     },
     {
       title: 'Tài khoản',
       dataIndex: 'soTaiKhoanDangNhap',
-      width: 120,
+      width: 110,
       align: 'center',
       render: (v: number) =>
-        v > 0 ? <Tag color="green">{v} tài khoản</Tag> : <Tag color="orange">Chưa có</Tag>,
-    },
-    {
-      title: 'Phiên nhận',
-      dataIndex: 'soPhienDaNhan',
-      width: 100,
-      align: 'center',
+        v > 0 ? <Tag color="green">{v} TK</Tag> : <Tag color="orange">Chưa có</Tag>,
     },
   ]
 
@@ -348,7 +355,7 @@ export function GuiMailPage() {
           </Space>
         }
       >
-        <Table<DoanhNghiepLookup>
+        <Table<DoanhNghiepDeGuiMail>
           rowKey="maDoanhNghiep"
           size="small"
           loading={danhSachDn.loading}

@@ -10,6 +10,10 @@ public interface IDoanhNghiepService
         string? tuKhoa,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Danh sách DN kèm email liên hệ & cờ có đề xuất HR/Mentor cho thao tác hàng loạt.</summary>
+    Task<List<DoanhNghiepDeGuiMailResponse>> DanhSachDeGuiMailAsync(
+        CancellationToken cancellationToken = default);
+
     /// <summary>Ngừng hợp tác: chặn khi còn phiên đang thực tập; khóa toàn bộ tài khoản nhân viên DN.</summary>
     Task NgungHopTacAsync(string maDoanhNghiep, CancellationToken cancellationToken = default);
 

@@ -34,6 +34,18 @@ public class DoanhNghiepController : ControllerBase
         return Ok(ApiResponse<List<DoanhNghiepLookupResponse>>.Ok(data, null, TraceId));
     }
 
+    /// <summary>Danh sách DN kèm email liên hệ & cờ có đề xuất HR/Mentor cho gửi thư/cấp tài khoản hàng loạt.</summary>
+    [HttpGet("de-gui-mail")]
+    [Authorize(Roles = $"{VaiTro.LanhDaoKhoa},{VaiTro.TrungKhoa},{VaiTro.TrungBoMon},{VaiTro.Admin}")]
+    [ProducesResponseType(typeof(ApiResponse<List<DoanhNghiepDeGuiMailResponse>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> DanhSachDeGuiMail(CancellationToken cancellationToken)
+    {
+        var data = await _service.DanhSachDeGuiMailAsync(cancellationToken);
+        return Ok(ApiResponse<List<DoanhNghiepDeGuiMailResponse>>.Ok(data, null, TraceId));
+    }
+
     /// <summary>Thống kê hoạt động của từng doanh nghiệp trong một đợt (giáo vụ/lãnh đạo/trưởng bộ môn).</summary>
     [HttpGet("thong-ke")]
     [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.TrungBoMon},{VaiTro.TrungKhoa},{VaiTro.LanhDaoKhoa}")]

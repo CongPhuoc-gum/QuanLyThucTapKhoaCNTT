@@ -1087,6 +1087,17 @@ export interface GuiThongBaoKetQua {
   thongBaos: ThongBao[]
 }
 
+export interface DoanhNghiepDeGuiMail {
+  maDoanhNghiep: string
+  tenDoanhNghiep: string
+  maSoThue?: string | null
+  trangThai?: string | null
+  emailLienHe?: string | null
+  coDeXuatHrMentor: boolean
+  soTaiKhoanDangNhap: number
+  soPhienDaNhan: number
+}
+
 export interface KetQuaThuHangLoatItem {
   maDoanhNghiep: string
   tenDoanhNghiep: string
