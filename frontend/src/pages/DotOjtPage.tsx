@@ -35,11 +35,11 @@ import {
 import type { TableColumnsType, UploadProps } from 'antd'
 import dayjs from 'dayjs'
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { ImportDangKyDotModal } from '../components/ImportDangKyDotModal'
-import { QuanLyDangKyMonDrawer } from '../components/QuanLyDangKyMonDrawer'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_HOC_PHAN, LOAI_NGUOI_CHAM_OPTIONS, TRANG_THAI_DOT, meta, optionsOf } from '../constants/labels'
 import { docFileDanhMucQldt, type DongQldtDoc, type KetQuaDocQldt } from '../lib/excelImportQldt'
@@ -92,6 +92,7 @@ export function DotOjtPage() {
   const { token } = theme.useToken()
   const { hasRole } = useAuth()
   const { message } = AntdApp.useApp()
+  const navigate = useNavigate()
   const canManage = hasRole(...R_TRUONG_BO_MON_ADMIN)
   const canDangKyHocPhan = hasRole(...R_VAN_HANH)
 
@@ -121,7 +122,6 @@ export function DotOjtPage() {
   const [tomTatHocPhan, setTomTatHocPhan] = useState<HocPhan | null>(null)
   const [statusTarget, setStatusTarget] = useState<DotOjt | null>(null)
   const [statusValue, setStatusValue] = useState<string | undefined>(undefined)
-  const [dangKyTarget, setDangKyTarget] = useState<DotOjt | null>(null)
   /** Đợt vừa tạo xong → tự mở hộp import Excel đăng ký học phần ngay. */
   const [dotDangImport, setDotDangImport] = useState<DotOjt | null>(null)
   /** Mẫu chấm điểm (rubric) import từ Excel khi tạo đợt — áp cho đợt mới sau khi lưu. */
@@ -171,11 +171,6 @@ export function DotOjtPage() {
   const [previewQldt, setPreviewQldt] = useState<DongBoQldtPreview | null>(null)
   const [dangDongBoQldt, setDangDongBoQldt] = useState(false)
   const [loaiMonTaoMoi, setLoaiMonTaoMoi] = useState<string>('HocKyDoanhNghiep')
-
-  // Lấy lại bản ghi mới nhất từ danh sách để số lượng đăng ký cập nhật sau khi import.
-  const dangKyDot = dangKyTarget
-    ? (list.items.find((dot) => dot.maDot === dangKyTarget.maDot) ?? dangKyTarget)
-    : null
 
   const openCreate = () => {
     setEditing(null)
@@ -673,7 +668,7 @@ export function DotOjtPage() {
               <Space>
                 {canDangKyHocPhan ? (
                   <Tooltip title="Đăng ký học phần">
-                    <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(record)} />
+                    <Button size="small" icon={<TeamOutlined />} onClick={() => navigate(`/dot-ojt/${record.maDot}/dang-ky-mon`)} />
                   </Tooltip>
                 ) : null}
                 {canManage ? (
@@ -805,7 +800,7 @@ export function DotOjtPage() {
               {canManage || canDangKyHocPhan ? (
                 <Space wrap style={{ marginTop: 8 }}>
                   {canDangKyHocPhan ? (
-                    <Button size="small" icon={<TeamOutlined />} onClick={() => setDangKyTarget(r)}>
+                    <Button size="small" icon={<TeamOutlined />} onClick={() => navigate(`/dot-ojt/${r.maDot}/dang-ky-mon`)}>
                       Đăng ký học phần
                     </Button>
                   ) : null}
@@ -1440,13 +1435,6 @@ export function DotOjtPage() {
           options={optionsOf(TRANG_THAI_DOT).filter((option) => option.value !== statusTarget?.trangThai)}
         />
       </Modal>
-
-      <QuanLyDangKyMonDrawer
-        open={Boolean(dangKyTarget)}
-        dot={dangKyDot}
-        onClose={() => setDangKyTarget(null)}
-        onChanged={list.reload}
-      />
 
       <ImportDangKyDotModal
         open={dotDangImport !== null}

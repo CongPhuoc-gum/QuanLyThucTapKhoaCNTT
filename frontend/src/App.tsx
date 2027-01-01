@@ -18,6 +18,7 @@ const BangTinPage = page(() => import('./pages/bang-tin/BangTinPage'), 'BangTinP
 const ChamDiemDoanhNghiepPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemDoanhNghiepPage')
 const ChamDiemSanPhamPage = page(() => import('./pages/cham-diem/ChamDiemPages'), 'ChamDiemSanPhamPage')
 const DangKyCuaToiPage = page(() => import('./pages/DangKyCuaToiPage'), 'DangKyCuaToiPage')
+const DangKyMonDotPage = page(() => import('./pages/DangKyMonDotPage'), 'DangKyMonDotPage')
 const DashboardPage = page(() => import('./pages/DashboardPage'), 'DashboardPage')
 const DeXuatDoanhNghiepPage = page(() => import('./pages/DeXuatDoanhNghiepPage'), 'DeXuatDoanhNghiepPage')
 const DoanhNghiepPage = page(() => import('./pages/DoanhNghiepPage'), 'DoanhNghiepPage')
@@ -92,6 +93,14 @@ export default function App() {
 
               {/* Tuyển dụng */}
               <Route path="/dot-ojt" element={<DotOjtPage />} />
+              <Route
+                path="/dot-ojt/:maDot/dang-ky-mon"
+                element={
+                  <RequireRole roles={[...R_VAN_HANH, R.GiangVien, ...R_XEM_TOAN_BO]}>
+                    <DangKyMonDotPage />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/dang-ky-cua-toi"
                 element={

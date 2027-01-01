@@ -191,7 +191,7 @@ export function PublicLayout() {
       <Drawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        placement="right"
+        placement="left"
         width={286}
         title={
           <span style={{ fontSize: 15, fontWeight: 700, color: '#102a4c' }}>{SYSTEM_NAME}</span>

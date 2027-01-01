@@ -1,21 +1,11 @@
-import { DeleteOutlined, DownloadOutlined, ImportOutlined, ReloadOutlined } from '@ant-design/icons'
-import {
-  App as AntdApp,
-  Button,
-  Col,
-  Drawer,
-  Input,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Tag,
-  Tooltip,
-} from 'antd'
+import { ArrowLeftOutlined, DeleteOutlined, DownloadOutlined, ImportOutlined, ReloadOutlined } from '@ant-design/icons'
+import { App as AntdApp, Button, Col, Input, Popconfirm, Row, Select, Space, Tag, Tooltip } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useState } from 'react'
-import { DataTable } from './DataTable'
-import { ImportDangKyDotModal } from './ImportDangKyDotModal'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { DataTable } from '../components/DataTable'
+import { ImportDangKyDotModal } from '../components/ImportDangKyDotModal'
+import { PageHeader } from '../components/PageHeader'
 import { LOAI_HOC_PHAN, TRANG_THAI_DANG_KY, meta, optionsOf } from '../constants/labels'
 import { xuatFilePhanCongThucTap } from '../lib/excelImportPhienOjt'
 import { formatDateTime } from '../lib/format'
@@ -24,54 +14,46 @@ import { http, toApiError } from '../lib/http'
 import type { PagedResult } from '../types/api'
 import type { DangKyMon, DotOjt } from '../types/models'
 
-interface Props {
-  open: boolean
-  dot: DotOjt | null
-  onClose: () => void
-  /** Gọi sau khi import/xoá để màn hình đợt tải lại số lượng đăng ký. */
-  onChanged: () => void
-}
-
-/**
- * Danh sách sinh viên đã đăng ký học phần trong một đợt.
- * Giáo vụ import theo từng học phần (HKDN / TTTN) và xoá đăng ký sai.
- */
-export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) {
+/** Trang riêng: danh sách sinh viên đã đăng ký học phần trong một đợt (thay thế Drawer bên phải). */
+export function DangKyMonDotPage() {
+  const { maDot } = useParams<{ maDot: string }>()
+  const navigate = useNavigate()
   const { message } = AntdApp.useApp()
+  const [dot, setDot] = useState<DotOjt | null>(null)
   const [loaiMon, setLoaiMon] = useState<string | undefined>(undefined)
   const [trangThai, setTrangThai] = useState<string | undefined>(undefined)
   const [tuKhoa, setTuKhoa] = useState('')
   const [openImport, setOpenImport] = useState(false)
   const [dangXuat, setDangXuat] = useState(false)
 
-  const list = usePagedList<DangKyMon>(
-    (page, pageSize) => {
-      if (!dot) {
-        return Promise.resolve<PagedResult<DangKyMon>>({
-          items: [],
-          page: 1,
-          pageSize,
-          totalItems: 0,
-          totalPages: 0,
-        })
-      }
+  useEffect(() => {
+    if (!maDot) return
+    let huy = false
+    http
+      .get<DotOjt>(`/dot-ojt/${maDot}`)
+      .then((data) => {
+        if (!huy) setDot(data)
+      })
+      .catch((err) => message.error(toApiError(err).message))
+    return () => {
+      huy = true
+    }
+  }, [maDot, message])
 
-      return http.get<PagedResult<DangKyMon>>(`/dot-ojt/${dot.maDot}/dang-ky`, {
+  const list = usePagedList<DangKyMon>(
+    (page, pageSize) =>
+      http.get<PagedResult<DangKyMon>>(`/dot-ojt/${maDot}/dang-ky`, {
         page,
         pageSize,
         loaiMon,
         trangThai,
         tuKhoa: tuKhoa || undefined,
-      })
-    },
-    [dot?.maDot, loaiMon, trangThai, tuKhoa],
+      }),
+    [maDot, loaiMon, trangThai, tuKhoa],
     20,
   )
 
-  const reload = () => {
-    list.reload()
-    onChanged()
-  }
+  const reload = () => list.reload()
 
   const xoa = async (record: DangKyMon) => {
     try {
@@ -83,10 +65,7 @@ export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) 
     }
   }
 
-  /**
-   * Xuất Excel phân công: điền sẵn thông tin sinh viên + đợt, để trống doanh nghiệp/
-   * địa chỉ/mentor (sinh viên điền) và giảng viên hướng dẫn (giáo vụ điền).
-   */
+  /** Xuất Excel phân công: điền sẵn thông tin sinh viên + đợt để giáo vụ/mentor điền tiếp. */
   const xuatPhanCong = async () => {
     if (!dot) return
     setDangXuat(true)
@@ -111,11 +90,7 @@ export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) 
       }
 
       await xuatFilePhanCongThucTap(
-        {
-          tenDot: dot.tenDot,
-          hocKy: dot.hocKy,
-          namHoc: dot.namHoc,
-        },
+        { tenDot: dot.tenDot, hocKy: dot.hocKy, namHoc: dot.namHoc },
         tatCa.map((dangKy) => ({
           hoTen: dangKy.hoTen,
           maSoSinhVien: dangKy.maSoSinhVien,
@@ -196,26 +171,32 @@ export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) 
   ]
 
   return (
-    <Drawer
-      open={open}
-      onClose={onClose}
-      width={1000}
-      title={`Đăng ký học phần${dot ? ` — ${dot.tenDot}` : ''}`}
-      destroyOnHidden
-      extra={
-        <Space wrap>
-          <Button icon={<ReloadOutlined />} onClick={reload}>
-            Làm mới
-          </Button>
-          <Button icon={<DownloadOutlined />} loading={dangXuat} onClick={() => void xuatPhanCong()}>
-            Xuất Excel phân công
-          </Button>
-          <Button type="primary" icon={<ImportOutlined />} onClick={() => setOpenImport(true)}>
-            Import danh sách
-          </Button>
-        </Space>
-      }
-    >
+    <div>
+      <PageHeader
+        breadcrumb={[
+          { label: 'Đợt thực tập', href: '/dot-ojt' },
+          { label: 'Đăng ký học phần' },
+        ]}
+        title={`Đăng ký học phần${dot ? ` — ${dot.tenDot}` : ''}`}
+        description="Quản lý danh sách sinh viên đã đăng ký học phần trong đợt; nhập danh sách riêng từng học phần (HKDN / TTTN)."
+        actions={
+          <>
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/dot-ojt')}>
+              Về danh sách đợt
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={reload}>
+              Làm mới
+            </Button>
+            <Button icon={<DownloadOutlined />} loading={dangXuat} onClick={() => void xuatPhanCong()}>
+              Xuất Excel phân công
+            </Button>
+            <Button type="primary" icon={<ImportOutlined />} onClick={() => setOpenImport(true)}>
+              Import danh sách
+            </Button>
+          </>
+        }
+      />
+
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col xs={24} sm={8}>
           <Input.Search
@@ -260,6 +241,6 @@ export function QuanLyDangKyMonDrawer({ open, dot, onClose, onChanged }: Props) 
         onClose={() => setOpenImport(false)}
         onDone={reload}
       />
-    </Drawer>
+    </div>
   )
 }
