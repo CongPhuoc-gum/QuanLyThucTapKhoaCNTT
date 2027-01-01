@@ -1,46 +1,72 @@
 import {
+  BarChartOutlined,
+  BellOutlined,
+  CalendarOutlined,
+  CheckCircleOutlined,
   CheckOutlined,
+  ClockCircleOutlined,
+  CloseCircleOutlined,
   DeleteOutlined,
+  FileDoneOutlined,
+  InboxOutlined,
   MailOutlined,
   PlusOutlined,
+  RollbackOutlined,
+  SearchOutlined,
+  SwapOutlined,
   ThunderboltOutlined,
+  TrophyOutlined,
 } from '@ant-design/icons'
 import {
   Alert,
   App as AntdApp,
-  Badge,
   Button,
-  Card,
-  Col,
   DatePicker,
+  Empty,
   Form,
   Input,
   Modal,
+  Pagination,
   Popconfirm,
-  Row,
   Select,
   Space,
+  Spin,
   Switch,
   Tag,
-  Typography,
+  Tooltip,
 } from 'antd'
-import type { TableColumnsType } from 'antd'
 import type { Dayjs } from 'dayjs'
+import type { ReactNode } from 'react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
-import { DataTable } from '../components/DataTable'
 import { PageHeader } from '../components/PageHeader'
 import { StatusTag } from '../components/StatusTag'
 import { LOAI_SU_KIEN_THONG_BAO, VAI_TRO_OPTIONS } from '../constants/labels'
 import { useAsync, usePagedList } from '../lib/hooks'
 import { http, toApiError } from '../lib/http'
-import { formatDateTime } from '../lib/format'
+import { formatDateTime, formatTimeAgo } from '../lib/format'
 import type { PagedResult } from '../types/api'
 import type { DotOjt, GuiThongBaoKetQua, MauMail, NguoiDung, ThongBao } from '../types/models'
 import { R, R_QUAN_LY } from '../layout/navigation'
 
 // Gửi mail theo mẫu nghiệp vụ nằm ở trang riêng /gui-mail (menu Gửi mail).
+
+/** Icon + màu riêng cho từng loại sự kiện — giúp quét nhanh hộp thư như Gmail. */
+const SU_KIEN_GIAO_DIEN: Record<string, { icon: ReactNode; color: string; bg: string }> = {
+  MoiPhongVan: { icon: <CalendarOutlined />, color: '#1d6fd6', bg: '#e6f1ff' },
+  KetQuaPhongVan: { icon: <TrophyOutlined />, color: '#0891b2', bg: '#e4f8fb' },
+  BaiTuyenDungDuyet: { icon: <FileDoneOutlined />, color: '#16803c', bg: '#e6f8ed' },
+  BaiTuyenDungTraVe: { icon: <RollbackOutlined />, color: '#d13438', bg: '#fdecec' },
+  NhatKyDuyet: { icon: <CheckCircleOutlined />, color: '#16803c', bg: '#e6f8ed' },
+  NhatKyKhongDuyet: { icon: <CloseCircleOutlined />, color: '#d13438', bg: '#fdecec' },
+  NhatKyDuyetThay: { icon: <SwapOutlined />, color: '#7c3aed', bg: '#f1ebff' },
+  NhacHanNop: { icon: <ClockCircleOutlined />, color: '#c26a00', bg: '#fff4e3' },
+  CongBoDiem: { icon: <BarChartOutlined />, color: '#2b5fd9', bg: '#e8eeff' },
+  LichBaoCao: { icon: <BellOutlined />, color: '#c2410c', bg: '#fff0e6' },
+  HeThong: { icon: <BellOutlined />, color: '#475569', bg: '#eef2f6' },
+}
+const suKienGiaoDien = (loai: string) => SU_KIEN_GIAO_DIEN[loai] ?? SU_KIEN_GIAO_DIEN.HeThong
 
 const NHOM_TRIEN_KHAI_OPTIONS = [
   { value: 'SinhVienCuaToi', label: 'Sinh viên của tôi (GVHD của đợt)' },
@@ -71,6 +97,7 @@ export function ThongBaoPage() {
   const [daDoc, setDaDoc] = useState<string>('')
   const [loai, setLoai] = useState<string | undefined>(undefined)
   const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null)
+  const [timKiem, setTimKiem] = useState('')
   const [detail, setDetail] = useState<ThongBao | null>(null)
   const [sendOpen, setSendOpen] = useState(false)
   const [sending, setSending] = useState(false)
@@ -98,6 +125,17 @@ export function ThongBaoPage() {
     [daDoc, loai, range?.[0]?.valueOf(), range?.[1]?.valueOf()],
   )
 
+  /** Tổng số chưa đọc thật (không chỉ trên trang hiện tại) để hiện huy hiệu ở hộp thư. */
+  const unreadStat = useAsync(async () => {
+    const result = await http.get<PagedResult<ThongBao>>('/thong-bao', { daDoc: false, page: 1, pageSize: 1 })
+    return result.totalItems
+  }, [])
+
+  const taiLai = () => {
+    list.reload()
+    unreadStat.reload()
+  }
+
   const users = useAsync(async () => {
     if (!sendOpen || kieuGui !== 'nguoiDung') return []
     const result = await http.get<PagedResult<NguoiDung>>('/nguoi-dung', { page: 1, pageSize: 300 })
@@ -124,7 +162,7 @@ export function ThongBaoPage() {
     if (!item.daDoc) {
       try {
         await http.patch(`/thong-bao/${item.maThongBao}/da-doc`)
-        list.reload()
+        taiLai()
       } catch {
         // Không chặn việc xem chi tiết nếu đánh dấu đã đọc thất bại
       }
@@ -135,7 +173,7 @@ export function ThongBaoPage() {
     try {
       await http.patch('/thong-bao/da-doc-tat-ca')
       message.success('Đã đánh dấu tất cả thông báo là đã đọc')
-      list.reload()
+      taiLai()
     } catch (err) {
       message.error(toApiError(err).message)
     }
@@ -145,7 +183,7 @@ export function ThongBaoPage() {
     try {
       await http.del(`/thong-bao/${item.maThongBao}`)
       message.success('Đã xóa thông báo')
-      list.reload()
+      taiLai()
     } catch (err) {
       message.error(toApiError(err).message)
     }
@@ -159,7 +197,7 @@ export function ThongBaoPage() {
       message.success(
         `Có ${data.soLichSapHetHan} lịch sắp hết hạn, đã gửi ${data.soThongBaoDaGui} thông báo (bỏ qua ${data.soThongBaoBoQua}).`,
       )
-      list.reload()
+      taiLai()
     } catch (err) {
       message.error(toApiError(err).message)
     }
@@ -181,7 +219,7 @@ export function ThongBaoPage() {
       message.success(`Đã gửi thông báo cho ${data.soNguoiNhan} người`)
       setSendOpen(false)
       form.resetFields()
-      list.reload()
+      taiLai()
     } catch (err) {
       message.error(toApiError(err).message)
     } finally {
@@ -189,92 +227,45 @@ export function ThongBaoPage() {
     }
   }
 
-  const columns = useMemo<TableColumnsType<ThongBao>>(
-    () => [
-      {
-        title: 'Tiêu đề',
-        dataIndex: 'tieuDe',
-        width: 320,
-        render: (_, record) => (
-          <Space align="start">
-            {record.daDoc ? null : <Badge status="processing" />}
-            <Typography.Link
-              // Tiêu đề dài phải xuống dòng được: <Button> mặc định nowrap sẽ đẩy bảng rộng ra
-              style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}
-              onClick={() => void openDetail(record)}
-            >
-              {record.tieuDe}
-            </Typography.Link>
-          </Space>
-        ),
-      },
-      {
-        title: 'Loại',
-        dataIndex: 'loaiSuKien',
-        width: 190,
-        render: (value: string) => <StatusTag map={LOAI_SU_KIEN_THONG_BAO} value={value} />,
-      },
-      {
-        title: 'Thời gian',
-        dataIndex: 'ngayTao',
-        width: 170,
-        render: (value: string) => formatDateTime(value),
-      },
-      {
-        title: 'Email',
-        key: 'emailTrangThai',
-        width: 150,
-        render: (_, record) => {
-          if (!record.daGuiMail) return '—'
-          if (record.ngayClickMail) return <Tag color="green">Đã bấm link</Tag>
-          if (record.ngayMoMail) return <Tag color="blue">Đã mở mail</Tag>
-          return <Tag>Đã gửi</Tag>
-        },
-      },
-      {
-        title: '',
-        key: 'actions',
-        width: 130,
-        render: (_, record) => (
-          <Space>
-            {record.daDoc ? null : (
-              <Button
-                size="small"
-                icon={<CheckOutlined />}
-                onClick={async () => {
-                  try {
-                    await http.patch(`/thong-bao/${record.maThongBao}/da-doc`)
-                    list.reload()
-                  } catch (err) {
-                    message.error(toApiError(err).message)
-                  }
-                }}
-              />
-            )}
-            <Button
-              size="small"
-              icon={<MailOutlined />}
-              title="Gửi lại email"
-              onClick={async () => {
-                try {
-                  await http.post(`/thong-bao/${record.maThongBao}/gui-lai-mail`)
-                  message.success('Đã gửi lại email.')
-                  list.reload()
-                } catch (err) {
-                  message.error(toApiError(err).message)
-                }
-              }}
-            />
-            <Popconfirm title="Xóa thông báo này?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-              <Button size="small" danger icon={<DeleteOutlined />} />
-            </Popconfirm>
-          </Space>
-        ),
-      },
-    ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [list.reload],
-  )
+  /** Lọc thêm theo ô tìm kiếm (tiêu đề / nội dung / người gửi) ngay trên danh sách đã tải. */
+  const thuHien = useMemo(() => {
+    const tu = timKiem.trim().toLowerCase()
+    if (!tu) return list.items
+    return list.items.filter((item) =>
+      [item.tieuDe, item.noiDung, item.hoTenNguoiGui ?? 'Hệ thống OJT']
+        .join(' ')
+        .toLowerCase()
+        .includes(tu),
+    )
+  }, [list.items, timKiem])
+
+  const soChuaDoc = unreadStat.data ?? 0
+
+  const danhDauDaDoc = async (item: ThongBao) => {
+    try {
+      await http.patch(`/thong-bao/${item.maThongBao}/da-doc`)
+      taiLai()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const guiLaiMail = async (item: ThongBao) => {
+    try {
+      await http.post(`/thong-bao/${item.maThongBao}/gui-lai-mail`)
+      message.success('Đã gửi lại email.')
+      taiLai()
+    } catch (err) {
+      message.error(toApiError(err).message)
+    }
+  }
+
+  const nhanEmail = (item: ThongBao) => {
+    if (!item.daGuiMail) return null
+    if (item.ngayClickMail) return <Tag color="green">Đã bấm link</Tag>
+    if (item.ngayMoMail) return <Tag color="blue">Đã mở mail</Tag>
+    return <Tag>Đã gửi</Tag>
+  }
 
   return (
     <div>
@@ -283,9 +274,6 @@ export function ThongBaoPage() {
         description="Thông báo của bạn từ hệ thống (kết quả phỏng vấn, duyệt bài, nhật ký, điểm, nhắc hạn nộp…)."
         actions={
           <Space wrap>
-            <Button icon={<CheckOutlined />} onClick={() => void markAllRead()}>
-              Đánh dấu tất cả đã đọc
-            </Button>
             {hasRole(R.GiaoVu, R.TrungBoMon, R.Admin) ? (
               <Button icon={<MailOutlined />} onClick={() => navigate('/gui-mail')}>
                 Gửi mail theo mẫu
@@ -330,45 +318,232 @@ export function ThongBaoPage() {
         }
       />
 
-      <Card>
-        <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-          <Col xs={24} sm={8} md={5}>
-            <Select
-              value={daDoc}
-              onChange={setDaDoc}
-              style={{ width: '100%' }}
-              options={[
-                { value: '', label: 'Tất cả trạng thái' },
-                { value: 'false', label: 'Chưa đọc' },
-                { value: 'true', label: 'Đã đọc' },
-              ]}
-            />
-          </Col>
-          <Col xs={24} sm={8} md={6}>
-            <Select
-              allowClear
-              placeholder="Loại sự kiện"
-              value={loai}
-              onChange={setLoai}
-              style={{ width: '100%' }}
-              options={Object.entries(LOAI_SU_KIEN_THONG_BAO).map(([value, item]) => ({
-                value,
-                label: item.label,
-              }))}
-            />
-          </Col>
-          <Col xs={24} sm={8} md={8}>
-            <DatePicker.RangePicker
-              style={{ width: '100%' }}
-              value={range}
-              onChange={(value) => setRange((value as [Dayjs, Dayjs] | null) ?? null)}
-              placeholder={['Từ ngày', 'Đến ngày']}
-            />
-          </Col>
-        </Row>
+      <div className="ojt-inbox">
+        {/* Thanh thống kê nổi bật — khác biệt với bảng danh sách thông thường */}
+        <div className="ojt-inbox-hero">
+          <div className="ojt-inbox-hero-left">
+            <div className="ojt-inbox-eyebrow">HỘP THƯ OJT · CỔNG THÔNG TIN THỰC TẬP</div>
+            <div className="ojt-inbox-hero-title">Thông báo dành cho bạn</div>
+            <div className="ojt-inbox-hero-sub">
+              {soChuaDoc > 0
+                ? `Bạn có ${soChuaDoc} thông báo chưa đọc — nhấn vào thư để xem chi tiết nội dung.`
+                : 'Tất cả thông báo đã được đọc. Hệ thống sẽ tự gửi khi có cập nhật mới.'}
+            </div>
+          </div>
+          <div className="ojt-inbox-hero-stats">
+            <div className="ojt-inbox-stat ojt-inbox-stat-unread">
+              <span className="ojt-inbox-stat-num">{soChuaDoc}</span>
+              <span className="ojt-inbox-stat-label">Chưa đọc</span>
+            </div>
+            <div className="ojt-inbox-stat">
+              <span className="ojt-inbox-stat-num">{list.total}</span>
+              <span className="ojt-inbox-stat-label">Tổng thư</span>
+            </div>
+            <div className="ojt-inbox-stat">
+              <span className="ojt-inbox-stat-num">
+                {list.items.filter((x) => x.daGuiMail).length}
+              </span>
+              <span className="ojt-inbox-stat-label">Có gửi mail</span>
+            </div>
+          </div>
+        </div>
 
-        <DataTable list={list} columns={columns} rowKey="maThongBao" scrollX={980} emptyText="Bạn chưa có thông báo nào" />
-      </Card>
+        <div className="ojt-inbox-layout">
+          {/* Thư mục trái kiểu Gmail */}
+          <aside className="ojt-inbox-sidebar">
+            <div className="ojt-inbox-side-title">HỘP THƯ</div>
+            <button
+              type="button"
+              className={`ojt-inbox-folder ${daDoc === '' ? 'is-active' : ''}`}
+              onClick={() => setDaDoc('')}
+            >
+              <InboxOutlined />
+              <span>Tất cả</span>
+              <span className="ojt-inbox-folder-count">{list.total}</span>
+            </button>
+            <button
+              type="button"
+              className={`ojt-inbox-folder ${daDoc === 'false' ? 'is-active' : ''}`}
+              onClick={() => setDaDoc('false')}
+            >
+              <MailOutlined />
+              <span>Chưa đọc</span>
+              {soChuaDoc > 0 ? <span className="ojt-inbox-folder-count is-blue">{soChuaDoc}</span> : null}
+            </button>
+            <button
+              type="button"
+              className={`ojt-inbox-folder ${daDoc === 'true' ? 'is-active' : ''}`}
+              onClick={() => setDaDoc('true')}
+            >
+              <CheckCircleOutlined />
+              <span>Đã đọc</span>
+            </button>
+
+            <div className="ojt-inbox-side-title" style={{ marginTop: 20 }}>
+              LOẠI SỰ KIỆN
+            </div>
+            <button
+              type="button"
+              className={`ojt-inbox-folder ${!loai ? 'is-active' : ''}`}
+              onClick={() => setLoai(undefined)}
+            >
+              <span className="ojt-inbox-dot" style={{ background: '#94a3b8' }} />
+              <span>Tất cả loại</span>
+            </button>
+            {Object.entries(LOAI_SU_KIEN_THONG_BAO).map(([value, item]) => (
+              <button
+                key={value}
+                type="button"
+                className={`ojt-inbox-folder ${loai === value ? 'is-active' : ''}`}
+                onClick={() => setLoai(loai === value ? undefined : value)}
+              >
+                <span className="ojt-inbox-dot" style={{ background: item.color }} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </aside>
+
+          {/* Danh sách thư */}
+          <section className="ojt-inbox-main">
+            <div className="ojt-inbox-toolbar">
+              <Input
+                allowClear
+                prefix={<SearchOutlined style={{ color: '#94a3b8' }} />}
+                placeholder="Tìm tiêu đề, nội dung, người gửi…"
+                value={timKiem}
+                onChange={(e) => setTimKiem(e.target.value)}
+                className="ojt-inbox-search"
+              />
+              <Space wrap size={8}>
+                <Select
+                  allowClear
+                  placeholder="Tất cả loại"
+                  value={loai}
+                  onChange={setLoai}
+                  style={{ width: 160 }}
+                  options={Object.entries(LOAI_SU_KIEN_THONG_BAO).map(([value, item]) => ({
+                    value,
+                    label: item.label,
+                  }))}
+                />
+                <DatePicker.RangePicker
+                  value={range}
+                  onChange={(value) => setRange((value as [Dayjs, Dayjs] | null) ?? null)}
+                  placeholder={['Từ ngày', 'Đến ngày']}
+                />
+              </Space>
+            </div>
+
+            <div className="ojt-inbox-list-head">
+              <span>
+                {list.loading ? 'Đang tải thư…' : `${thuHien.length} / ${list.total} thông báo`}
+                {loai ? ` · ${LOAI_SU_KIEN_THONG_BAO[loai]?.label ?? loai}` : ''}
+              </span>
+              <Button type="link" size="small" icon={<CheckOutlined />} onClick={() => void markAllRead()}>
+                Đánh dấu tất cả đã đọc
+              </Button>
+            </div>
+
+            {list.error ? (
+              <Alert type="error" showIcon message="Không tải được danh sách" description={list.error} />
+            ) : list.loading ? (
+              <div className="ojt-inbox-loading">
+                <Spin />
+              </div>
+            ) : thuHien.length === 0 ? (
+              <Empty description="Bạn chưa có thông báo nào" style={{ padding: '48px 0' }} />
+            ) : (
+              <div className="ojt-inbox-list">
+                {thuHien.map((item) => {
+                  const giaoDien = suKienGiaoDien(item.loaiSuKien)
+                  const nguoiGui = item.hoTenNguoiGui || 'Hệ thống OJT'
+                  return (
+                    <div
+                      key={item.maThongBao}
+                      className={`ojt-mail-row ${item.daDoc ? '' : 'is-unread'}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => void openDetail(item)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          void openDetail(item)
+                        }
+                      }}
+                    >
+                      <div
+                        className="ojt-mail-icon"
+                        style={{ background: giaoDien.bg, color: giaoDien.color }}
+                        aria-hidden
+                      >
+                        {giaoDien.icon}
+                      </div>
+                      <div className="ojt-mail-body">
+                        <div className="ojt-mail-meta">
+                          <span className="ojt-mail-sender">{nguoiGui}</span>
+                          <StatusTag map={LOAI_SU_KIEN_THONG_BAO} value={item.loaiSuKien} />
+                          {nhanEmail(item)}
+                          <span className="ojt-mail-time" title={formatDateTime(item.ngayTao)}>
+                            {formatTimeAgo(item.ngayTao)}
+                          </span>
+                        </div>
+                        <div className="ojt-mail-subject">
+                          {item.daDoc ? null : <span className="ojt-mail-unread-dot" aria-label="Chưa đọc" />}
+                          <span>{item.tieuDe}</span>
+                        </div>
+                        {/* Xem trước nội dung ngay dưới tiêu đề kiểu Gmail (tối đa 2 dòng) */}
+                        <div className="ojt-mail-snippet">{item.noiDung}</div>
+                      </div>
+                      <div className="ojt-mail-actions" onClick={(e) => e.stopPropagation()}>
+                        {item.daDoc ? null : (
+                          <Tooltip title="Đánh dấu đã đọc">
+                            <Button size="small" type="text" icon={<CheckOutlined />} onClick={() => void danhDauDaDoc(item)} />
+                          </Tooltip>
+                        )}
+                        {item.daGuiMail ? (
+                          <Tooltip title="Gửi lại email">
+                            <Button size="small" type="text" icon={<MailOutlined />} onClick={() => void guiLaiMail(item)} />
+                          </Tooltip>
+                        ) : null}
+                        <Popconfirm
+                          title="Xóa thông báo này?"
+                          okText="Xóa"
+                          cancelText="Hủy"
+                          onConfirm={() => void remove(item)}
+                        >
+                          <Tooltip title="Xóa thông báo">
+                            <Button size="small" type="text" danger icon={<DeleteOutlined />} />
+                          </Tooltip>
+                        </Popconfirm>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {list.total > list.pageSize ? (
+              <div className="ojt-inbox-pagination">
+                <Pagination
+                  current={list.page}
+                  pageSize={list.pageSize}
+                  total={list.total}
+                  showSizeChanger
+                  showTotal={(total, range) => `${range[0]}–${range[1]} trên ${total} thông báo`}
+                  onChange={(page, pageSize) => {
+                    if (pageSize !== list.pageSize) {
+                      list.setPageSize(pageSize)
+                      list.setPage(1)
+                      return
+                    }
+                    list.setPage(page)
+                  }}
+                />
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </div>
 
       <Modal
         open={Boolean(detail)}
