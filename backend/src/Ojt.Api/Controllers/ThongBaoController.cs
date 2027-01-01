@@ -174,7 +174,7 @@ public class ThongBaoController : ControllerBase
 
     /// <summary>Chạy job nhắc hạn nộp báo cáo trước 3 ngày (giáo vụ/admin).</summary>
     [HttpPost("nhac-han-nop")]
-    [Authorize(Roles = $"{VaiTro.Admin}")]
+    [Authorize(Roles = $"{VaiTro.Admin},{VaiTro.GiaoVu}")]
     [ProducesResponseType(typeof(ApiResponse<NhacHanNopResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status403Forbidden)]

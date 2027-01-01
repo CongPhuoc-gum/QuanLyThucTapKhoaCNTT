@@ -709,6 +709,78 @@ public class BieuMauFileQldtTests
         Assert.Equal(404, loi.StatusCode);
     }
     [Fact]
+    public async Task GuiThongBao_GvhdThuan_ChiTrongPhamViPhienVaKhongBroadcast()
+    {
+        var db = TestSupport.TaoDb();
+        var dot = await ThemDotAsync(db);
+
+        var gvUser = await TestSupport.ThemNguoiDungAsync(db, "gv-scope@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var gvKhacUser = await TestSupport.ThemNguoiDungAsync(db, "gv-khac2@ute.udn.vn", vaiTro: VaiTro.GiangVien);
+        var mentorCuaToiUser = await TestSupport.ThemNguoiDungAsync(db, "mentor-minh@gmail.com", vaiTro: VaiTro.NhanVienDN);
+        var mentorKhacUser = await TestSupport.ThemNguoiDungAsync(db, "mentor-khac@gmail.com", vaiTro: VaiTro.NhanVienDN);
+        var svKhacUser = await TestSupport.ThemNguoiDungAsync(db, "sv-khac@sv.ute.udn.vn", vaiTro: VaiTro.SinhVien);
+
+        var gv = new GiangVien { MaNguoiDung = gvUser.Id, MaSoGiangVien = "GV-SCOPE" };
+        var gvKhac = new GiangVien { MaNguoiDung = gvKhacUser.Id, MaSoGiangVien = "GV-KHAC2" };
+        var mentorCuaToi = new NhanVienDn { MaNguoiDung = mentorCuaToiUser.Id, MaDoanhNghiep = "dn-minh", VaiTroNoiBo = VaiTroNoiBo.Mentor };
+        var mentorKhac = new NhanVienDn { MaNguoiDung = mentorKhacUser.Id, MaDoanhNghiep = "dn-khac", VaiTroNoiBo = VaiTroNoiBo.Mentor };
+        var svKhac = new SinhVien { MaNguoiDung = svKhacUser.Id, MaSoSinhVien = "SV-KHAC2" };
+        db.GiangViens.AddRange(gv, gvKhac);
+        db.NhanVienDns.AddRange(mentorCuaToi, mentorKhac);
+        db.SinhViens.Add(svKhac);
+        db.PhienOjts.AddRange(
+            new PhienOjt
+            {
+                MaDot = dot.Id, MaSinhVien = svKhac.Id, MaDoanhNghiep = "dn-minh",
+                MaGiangVien = gv.Id, MaNhanVien = mentorCuaToi.Id, TrangThai = TrangThaiPhienOjt.DangThucTap
+            },
+            new PhienOjt
+            {
+                MaDot = dot.Id, MaSinhVien = svKhac.Id, MaDoanhNghiep = "dn-khac",
+                MaGiangVien = gvKhac.Id, MaNhanVien = mentorKhac.Id, TrangThai = TrangThaiPhienOjt.DangThucTap
+            });
+        await db.SaveChangesAsync();
+
+        var notifier = new FakeThongBaoNotifier();
+        var svcGv = new Ojt.Infrastructure.Notifications.ThongBaoService(db,
+            new FakeCurrentUser { MaNguoiDung = gvUser.Id, VaiTro = VaiTro.GiangVien }, notifier);
+
+        // Mentor của đợt: GVHD chỉ gửi được cho mentor thuộc phiên mình phụ trách.
+        var kq = await svcGv.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id, NhomTrienKhai = "MentorCuaDot",
+            TieuDe = "Nhắc duyệt nhật ký", NoiDung = "Kiểm tra nhật ký tuần này.", GuiMail = true
+        });
+        Assert.Equal(1, kq.SoNguoiNhan);
+        Assert.Contains(notifier.DaGui, t => t.MaNguoiDung == mentorCuaToiUser.Id);
+        Assert.DoesNotContain(notifier.DaGui, t => t.MaNguoiDung == mentorKhacUser.Id);
+
+        // GVHD không được broadcast theo vai trò.
+        var loiBroadcast = await Assert.ThrowsAsync<AppException>(() => svcGv.GuiAsync(new GuiThongBaoRequest
+        {
+            VaiTro = VaiTro.SinhVien, TieuDe = "Broadcast", NoiDung = "Không được"
+        }));
+        Assert.Equal(403, loiBroadcast.StatusCode);
+
+        // GVHD không được gửi cho toàn bộ giảng viên của đợt.
+        var loiGv = await Assert.ThrowsAsync<AppException>(() => svcGv.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id, NhomTrienKhai = "GiangVienCuaDot",
+            TieuDe = "GV", NoiDung = "Không được"
+        }));
+        Assert.Equal(403, loiGv.StatusCode);
+
+        // Mentor (Nhân viên DN) không được gửi thông báo.
+        var svcMentor = new Ojt.Infrastructure.Notifications.ThongBaoService(db,
+            new FakeCurrentUser { MaNguoiDung = mentorCuaToiUser.Id, VaiTro = VaiTro.NhanVienDN }, notifier);
+        var loiMentor = await Assert.ThrowsAsync<AppException>(() => svcMentor.GuiAsync(new GuiThongBaoRequest
+        {
+            MaDot = dot.Id, NhomTrienKhai = "SinhVienCuaDot",
+            TieuDe = "Mentor", NoiDung = "Không được"
+        }));
+        Assert.Equal(403, loiMentor.StatusCode);
+    }
+    [Fact]
     public async Task NhanBanRubric_SangDotKhacLaBanNhapGiuNguyenTieuChi()
     {
         var db = TestSupport.TaoDb();
