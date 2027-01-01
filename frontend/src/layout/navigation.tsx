@@ -14,9 +14,11 @@ import {
   FormOutlined,
   FolderOpenOutlined,
   IdcardOutlined,
+  MailOutlined,
   ProfileOutlined,
   ReadOutlined,
   SafetyCertificateOutlined,
+  SendOutlined,
   SolutionOutlined,
   SwapOutlined,
   StarOutlined,
@@ -94,6 +96,18 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/tong-quan', label: 'Tổng quan', icon: <DashboardOutlined />, roles: [] },
       { path: '/thong-bao', label: 'Thông báo', icon: <BellOutlined />, roles: [] },
+      {
+        path: '/trien-khai-thong-bao',
+        label: 'Triển khai thông báo',
+        icon: <SendOutlined />,
+        roles: [R.GiaoVu, R.TrungBoMon, R.GiangVien, R.Admin],
+      },
+      {
+        path: '/gui-mail',
+        label: 'Gửi mail theo mẫu',
+        icon: <MailOutlined />,
+        roles: [R.GiaoVu, R.TrungBoMon, R.Admin],
+      },
     ],
   },
   {

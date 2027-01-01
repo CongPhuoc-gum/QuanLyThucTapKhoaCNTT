@@ -47,6 +47,7 @@ const TienDoPage = page(() => import('./pages/TienDoPage'), 'TienDoPage')
 const RubricPage = page(() => import('./pages/RubricPage'), 'RubricPage')
 const TaiKhoanPage = page(() => import('./pages/TaiKhoanPage'), 'TaiKhoanPage')
 const ThongBaoPage = page(() => import('./pages/ThongBaoPage'), 'ThongBaoPage')
+const GuiThongBaoPage = page(() => import('./pages/GuiThongBaoPage'), 'GuiThongBaoPage')
 const GuiMailPage = page(() => import('./pages/GuiMailPage'), 'GuiMailPage')
 const ThongKeDiemPage = page(() => import('./pages/ThongKeDiemPage'), 'ThongKeDiemPage')
 const ToTrinhPage = page(() => import('./pages/ToTrinhPage'), 'ToTrinhPage')
@@ -337,6 +338,14 @@ export default function App() {
               />
 
               <Route path="/thong-bao" element={<ThongBaoPage />} />
+              <Route
+                path="/trien-khai-thong-bao"
+                element={
+                  <RequireRole roles={[R.GiaoVu, R.TrungBoMon, R.GiangVien, R.Admin]}>
+                    <GuiThongBaoPage />
+                  </RequireRole>
+                }
+              />
               <Route
                 path="/gui-mail"
                 element={
