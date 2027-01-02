@@ -105,7 +105,6 @@ export function DangKyCuaToiPage() {
               columns={columns}
               dataSource={danhSach}
               pagination={false}
-              scroll={{ x: 900 }}
             />
           </Card>
         </Space>

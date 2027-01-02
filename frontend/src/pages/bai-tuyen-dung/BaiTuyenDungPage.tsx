@@ -183,7 +183,7 @@ export function BaiTuyenDungPage() {
             {editable ? (
               <Button
                 size="small"
-                icon={<EditOutlined />}
+                title="Sửa" icon={<EditOutlined />}
                 onClick={() => {
                   setEditing(record)
                   setFormOpen(true)
@@ -192,7 +192,7 @@ export function BaiTuyenDungPage() {
             ) : null}
             {deletable ? (
               <Popconfirm title="Xóa bài tuyển dụng?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-                <Button size="small" danger icon={<DeleteOutlined />} />
+                <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
               </Popconfirm>
             ) : null}
           </Space>

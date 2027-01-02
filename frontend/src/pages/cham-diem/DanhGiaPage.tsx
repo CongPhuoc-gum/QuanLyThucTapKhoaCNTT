@@ -167,7 +167,7 @@ export function DanhGiaPage({ loai }: Props) {
             <Button
               size="small"
               type={record.trangThai === 'DaXacNhan' ? 'default' : 'primary'}
-              icon={<CheckOutlined />}
+              title="Duyệt" icon={<CheckOutlined />}
               onClick={() => {
                 confirmForm.setFieldsValue({ xacNhan: record.trangThai !== 'DaXacNhan' })
                 setDetail(null)
@@ -177,7 +177,7 @@ export function DanhGiaPage({ loai }: Props) {
           ) : null}
           {canQuanLy && record.trangThai !== 'DaXacNhan' ? (
             <Popconfirm title="Xóa phiếu chấm?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-              <Button size="small" danger icon={<DeleteOutlined />} />
+              <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
             </Popconfirm>
           ) : null}
         </Space>
@@ -346,7 +346,6 @@ export function DanhGiaPage({ loai }: Props) {
               rowKey="maTieuChi"
               size="small"
               pagination={false}
-              scroll={{ x: 640 }}
               dataSource={detail.diemChiTiet}
               columns={[
                 { title: 'Tiêu chí', dataIndex: 'tenTieuChi' },

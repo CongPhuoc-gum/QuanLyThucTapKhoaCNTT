@@ -262,11 +262,11 @@ export function RubricPage() {
               />
               <Button
                 size="small"
-                icon={<EditOutlined />}
+                title="Sửa" icon={<EditOutlined />}
                 disabled={record.daSuDung}
                 onClick={() => void openEdit(record)}
               />
-              <Button size="small" icon={<SwapOutlined />} onClick={() => void toggleStatus(record)} />
+              <Button size="small" title="Đổi trạng thái" icon={<SwapOutlined />} onClick={() => void toggleStatus(record)} />
               <Popconfirm
                 title="Xóa bộ rubric?"
                 description="Chỉ xóa được khi chưa có phiếu chấm nào dùng bộ này."
@@ -274,7 +274,7 @@ export function RubricPage() {
                 cancelText="Hủy"
                 onConfirm={() => void remove(record)}
               >
-                <Button size="small" danger icon={<DeleteOutlined />} disabled={record.daSuDung} />
+                <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} disabled={record.daSuDung} />
               </Popconfirm>
             </>
           ) : null}
@@ -419,7 +419,6 @@ export function RubricPage() {
               rowKey="maTieuChi"
               size="small"
               pagination={false}
-              scroll={{ x: 720 }}
               dataSource={detail.tieuChis.slice().sort((a, b) => a.thuTu - b.thuTu)}
               columns={[
                 { title: 'Thứ tự', dataIndex: 'thuTu', width: 80 },
@@ -540,7 +539,7 @@ export function RubricPage() {
                       </Form.Item>
                     </Col>
                     <Col xs={4} md={3}>
-                      <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
+                      <Button danger type="text" title="Xóa" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
                     </Col>
                   </Row>
                 ))}

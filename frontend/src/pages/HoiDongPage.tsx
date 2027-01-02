@@ -702,7 +702,6 @@ export function HoiDongPage() {
             columns={cotSinhVien}
             dataSource={daChon.danhSachSinhVien}
             pagination={false}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Hội đồng chưa có sinh viên nào' }}
           />
         </Card>
@@ -892,8 +891,7 @@ export function HoiDongPage() {
               <Table<PhanCongSinhVienItem>
                 size="small"
                 rowKey="maSinhVien"
-                pagination={false}
-                scroll={{ x: 'max-content', y: 300 }}
+                pagination={false} scroll={{ y: 300 }}
                 dataSource={svChuaPhan}
                 columns={[
                   {
@@ -929,7 +927,6 @@ export function HoiDongPage() {
               size="small"
               rowKey="_index"
               pagination={false}
-              scroll={{ x: 'max-content' }}
               dataSource={cacHd.map((hd, i) => ({ ...hd, _index: i }))}
               columns={cotXacNhan}
             />
@@ -1077,8 +1074,7 @@ export function HoiDongPage() {
         <Table<HoiDongSinhVien>
           size="small"
           rowKey="maSinhVien"
-          pagination={false}
-          scroll={{ x: 'max-content', y: 420 }}
+          pagination={false} scroll={{ y: 420 }}
           dataSource={(daChon?.danhSachSinhVien ?? []).filter((sv) => sv.maDiem)}
           locale={{ emptyText: 'Hội đồng chưa có sinh viên nào có bản ghi điểm' }}
           columns={[

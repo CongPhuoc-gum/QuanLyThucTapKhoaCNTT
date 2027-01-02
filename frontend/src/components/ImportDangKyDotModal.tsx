@@ -202,7 +202,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
     <Modal
       open={open}
       title={`Import đăng ký học phần${dot ? ` — ${dot.tenDot}` : ''}`}
-      width={1080}
+      width="min(1080px, 96vw)"
       onCancel={dongModal}
       footer={footer}
       maskClosable={!importDangGui}
@@ -319,8 +319,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
                 rowKey={(dong) => `${dong.sheet}-${dong.dong}`}
                 columns={columns}
                 dataSource={importFile.ketQua.dong}
-                pagination={false}
-                scroll={{ x: 1100, y: 320 }}
+                pagination={false} scroll={{ y: 320 }}
               />
             </>
           ) : null}

@@ -242,7 +242,7 @@ export function ChamDiemLuoiModal({ loai, open, onClose, onSaved }: Props) {
           columns={columns}
           dataSource={phien.data ?? []}
           pagination={false}
-          scroll={{ x: 210 + tieuChis.length * 145, y: 480 }}
+          scroll={{ y: 480 }}
           locale={{ emptyText: 'Chưa có sinh viên nào trong đợt' }}
         />
       )}

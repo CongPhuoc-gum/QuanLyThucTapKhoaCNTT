@@ -1849,6 +1849,38 @@ button:focus-visible,
 }
 
 /* ===========================================================================
+   Chống cuộn ngang: mọi bảng tự co giãn trong khung, ô dài xuống dòng
+   =========================================================================== */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.ant-table-wrapper,
+.ant-table-container,
+.ant-table-content {
+  max-width: 100%;
+  overflow-x: visible;
+}
+.ant-table table {
+  width: 100% !important;
+  table-layout: auto !important;
+}
+.ant-table-thead > tr > th,
+.ant-table-tbody > tr > td {
+  white-space: normal !important;
+  overflow-wrap: break-word;
+  min-width: 80px;
+}
+.ant-table-cell .ant-space {
+  flex-wrap: wrap;
+}
+.ant-modal {
+  max-width: calc(100vw - 24px) !important;
+}
+
+/* ===========================================================================
    Hộp thư thông báo kiểu Gmail (gọn: thanh mỏng + thư mục + 1 dòng xem trước)
    =========================================================================== */
 .ojt-form-card {
@@ -2132,5 +2164,60 @@ button:focus-visible,
   }
   .ojt-mail-time {
     margin-left: 0;
+  }
+}
+
+/* ===========================================================================
+   Bảng responsive <1200px: mỗi dòng là 1 thẻ dọc có nhãn cột → KHÔNG cuộn ngang
+   =========================================================================== */
+@media (max-width: 1200px) {
+  .ant-table-wrapper .ant-table-thead,
+  .ant-table-wrapper colgroup {
+    display: none;
+  }
+  .ant-table-wrapper .ant-table-container,
+  .ant-table-wrapper .ant-table-content,
+  .ant-table-wrapper table,
+  .ant-table-wrapper .ant-table-tbody,
+  .ant-table-wrapper .ant-table-tbody > tr,
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--ojt-border);
+    border-radius: 10px;
+    background: #fff;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td {
+    border: 0 !important;
+    padding: 4px 0 !important;
+    min-width: 0 !important;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td[data-title]::before {
+    content: attr(data-title);
+    flex: 0 0 120px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    padding-top: 2px;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td > * {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-right,
+  .ant-table-wrapper .ant-table-tbody > tr > td.ant-table-cell-fix-left {
+    position: static !important;
+  }
+  .ant-table-wrapper .ant-table-placeholder > td::before {
+    display: none;
   }
 }

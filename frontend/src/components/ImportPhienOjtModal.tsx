@@ -261,7 +261,7 @@ export function ImportPhienOjtModal({ open, onClose, onDone, dots, giangViens, d
     <Modal
       open={open}
       title="Import phiên thực tập từ Excel"
-      width={1080}
+      width="min(1080px, 96vw)"
       onCancel={dongModal}
       footer={footer}
       maskClosable={!importDangGui}
@@ -412,8 +412,7 @@ export function ImportPhienOjtModal({ open, onClose, onDone, dots, giangViens, d
                 rowKey={(dong) => `${dong.sheet}-${dong.dong}`}
                 columns={columns}
                 dataSource={importFile.ketQua.dong}
-                pagination={false}
-                scroll={{ x: 1320, y: 320 }}
+                pagination={false} scroll={{ y: 320 }}
               />
             </>
           ) : null}

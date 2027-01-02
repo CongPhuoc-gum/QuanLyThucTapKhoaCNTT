@@ -3,6 +3,7 @@ import { Suspense, lazy, type ComponentType } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
 import { RequireAuth, RequireRole } from './auth/Guards'
+import { ResponsiveTableLabels } from './components/ResponsiveTableLabels'
 import { AppLayout } from './layout/AppLayout'
 import { PublicLayout } from './layout/PublicLayout'
 import { R, R_QUAN_LY, R_VAN_HANH, R_XEM_TOAN_BO } from './layout/navigation'
@@ -66,6 +67,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <ResponsiveTableLabels />
         <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route element={<PublicLayout />}>

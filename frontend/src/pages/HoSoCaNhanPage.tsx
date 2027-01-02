@@ -296,7 +296,7 @@ export function HoSoCaNhanPage() {
                       cancelText="Hủy"
                       onConfirm={() => void xoa(hoSo)}
                     >
-                      <Button size="small" danger icon={<DeleteOutlined />} />
+                      <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
                     </Popconfirm>
                   </Space>
                 }

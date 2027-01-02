@@ -298,7 +298,6 @@ export function TienDoPage() {
             columns={cotTheoDn}
             dataSource={theoDn}
             pagination={false}
-            scroll={{ x: 700 }}
             onRow={(r) => ({ onClick: () => setMaDn(r.ma) })}
           />
           <Text type="secondary" style={{ fontSize: 12 }}>

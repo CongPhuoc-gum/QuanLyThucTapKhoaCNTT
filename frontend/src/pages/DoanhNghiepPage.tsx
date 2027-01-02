@@ -367,7 +367,6 @@ export function DoanhNghiepPage() {
             dataSource={list.data ?? []}
             loading={list.loading}
             pagination={{ pageSize: 20, showSizeChanger: true }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có doanh nghiệp nào' }}
           />
         </Space>
@@ -405,7 +404,6 @@ export function DoanhNghiepPage() {
               rowKey="maDoanhNghiep"
               size="small"
               pagination={{ pageSize: 20, showSizeChanger: true }}
-              scroll={{ x: 'max-content' }}
               loading={thongKeDot.loading}
               dataSource={thongKeDot.data?.doanhNghieps ?? []}
               locale={{ emptyText: maDotThongKe ? 'Đợt này chưa có hoạt động doanh nghiệp nào' : 'Chọn một đợt để xem thống kê' }}
@@ -524,7 +522,6 @@ export function DoanhNghiepPage() {
           pagination={false}
           dataSource={lichSuThu}
           locale={{ emptyText: 'Chưa có thư nào' }}
-          scroll={{ x: 'max-content' }}
           columns={[
             {
               title: 'Thời gian',

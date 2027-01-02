@@ -468,7 +468,6 @@ export function BieuMauPage() {
           dataSource={danhSachLoc}
           loading={forms.loading}
           pagination={false}
-          scroll={{ x: 980 }}
           locale={{ emptyText: 'Chưa có biểu mẫu nào trong mục/lọc này.' }}
         />
         <div className="ojt-muted" style={{ marginTop: 8 }}>

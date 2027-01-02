@@ -163,7 +163,7 @@ export function XacMinhChungChiPage() {
             <Button
               size="small"
               danger
-              icon={<CloseOutlined />}
+              title="Đóng" icon={<CloseOutlined />}
               onClick={() => {
                 setDuyet(false)
                 form.resetFields()
@@ -241,7 +241,6 @@ export function XacMinhChungChiPage() {
             columns={columns}
             dataSource={list.data}
             pagination={{ pageSize: 15, showSizeChanger: true }}
-            scroll={{ x: 1360 }}
           />
         )}
       </Card>

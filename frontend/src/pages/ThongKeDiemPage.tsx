@@ -162,7 +162,6 @@ export function ThongKeDiemPage() {
                   rowKey="maDoanhNghiep"
                   size="small"
                   pagination={false}
-                  scroll={{ x: 520 }}
                   dataSource={data.danhSachDoanhNghiep}
                   locale={{ emptyText: 'Chưa có dữ liệu doanh nghiệp' }}
                   columns={[

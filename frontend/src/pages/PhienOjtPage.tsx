@@ -298,10 +298,10 @@ export function PhienOjtPage() {
               <Space>
                 {canManage ? (
                   <>
-                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                    <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openEdit(record)} />
                     <Button
                       size="small"
-                      icon={<SwapOutlined />}
+                      title="Đổi trạng thái" icon={<SwapOutlined />}
                       onClick={() => {
                         statusForm.setFieldsValue({ trangThai: record.trangThai })
                         setStatusTarget(record)

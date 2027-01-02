@@ -343,9 +343,9 @@ export function HoSoSinhVienPage() {
             >
               <Button size="small" icon={<UploadOutlined />}>Đính kèm</Button>
             </Upload>
-            <Button size="small" icon={<EditOutlined />} onClick={() => openChungChi(record)} />
+            <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openChungChi(record)} />
             <Popconfirm title="Xóa chứng chỉ?" okText="Xóa" cancelText="Hủy" onConfirm={() => void xoaChungChi(record)}>
-              <Button size="small" danger icon={<DeleteOutlined />} />
+              <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
             </Popconfirm>
           </Space>
         ),
@@ -382,9 +382,9 @@ export function HoSoSinhVienPage() {
       width: 110,
       render: (_, record) => (
         <Space>
-          <Button size="small" icon={<EditOutlined />} onClick={() => openKyNang(record)} />
+          <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openKyNang(record)} />
           <Popconfirm title="Xóa kỹ năng?" okText="Xóa" cancelText="Hủy" onConfirm={() => void xoaKyNang(record)}>
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
           </Popconfirm>
         </Space>
       ),
@@ -416,14 +416,14 @@ export function HoSoSinhVienPage() {
       width: 110,
       render: (_, record) => (
         <Space>
-          <Button size="small" icon={<EditOutlined />} onClick={() => openKinhNghiem(record)} />
+          <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openKinhNghiem(record)} />
           <Popconfirm
             title="Xóa kinh nghiệm?"
             okText="Xóa"
             cancelText="Hủy"
             onConfirm={() => void xoaKinhNghiem(record)}
           >
-            <Button size="small" danger icon={<DeleteOutlined />} />
+            <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
           </Popconfirm>
         </Space>
       ),
@@ -452,7 +452,6 @@ export function HoSoSinhVienPage() {
         dataSource={state.data}
         pagination={false}
         size="middle"
-        scroll={{ x: 900 }}
       />
     )
   }

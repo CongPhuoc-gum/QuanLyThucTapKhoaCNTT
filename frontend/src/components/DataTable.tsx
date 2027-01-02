@@ -8,6 +8,7 @@ interface DataTableProps<T> {
   list: PagedListState<T>
   columns: TableColumnsType<T>
   rowKey: keyof T | ((row: T) => string)
+  /** Giữ lại để tương thích chữ ký cũ; bảng hiện tự co giãn, không còn cuộn ngang. */
   scrollX?: number
   expandable?: ReactNode
   size?: 'small' | 'middle' | 'large'
@@ -29,7 +30,6 @@ export function DataTable<T extends object>({
   list,
   columns,
   rowKey,
-  scrollX,
   size = 'middle',
   emptyText = 'Chưa có dữ liệu',
   emptyAction,
@@ -128,7 +128,8 @@ export function DataTable<T extends object>({
       loading={list.loading}
       pagination={pagination}
       size={isMobile ? 'small' : size}
-      scroll={scrollX ? { x: scrollX } : { x: 'max-content' }}
+      // Không ép chiều rộng cố định / cuộn ngang: bảng tự co giãn theo khung, ô dài xuống dòng.
+      tableLayout="auto"
       locale={{
         emptyText: <EmptyState title={emptyText} action={emptyAction} />,
       }}

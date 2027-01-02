@@ -299,21 +299,21 @@ export function LichBaoCaoPage() {
                 <Space>
                   {canManage ? (
                     <>
-                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+                      <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openEdit(record)} />
                       <Button
                         size="small"
                         icon={record.daKhoa ? <UnlockOutlined /> : <LockOutlined />}
                         onClick={() => void toggleLock(record)}
                       />
                       <Popconfirm title="Xóa lịch nộp?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-                        <Button size="small" danger icon={<DeleteOutlined />} />
+                        <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
                       </Popconfirm>
                     </>
                   ) : lichRiengCuaToi ? (
                     <>
-                      <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record, true)} />
+                      <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openEdit(record, true)} />
                       <Popconfirm title="Xóa lịch riêng này?" okText="Xóa" cancelText="Hủy" onConfirm={() => void removeCaNhan(record)}>
-                        <Button size="small" danger icon={<DeleteOutlined />} />
+                        <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
                       </Popconfirm>
                     </>
                   ) : null}

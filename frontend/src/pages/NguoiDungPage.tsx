@@ -1167,8 +1167,7 @@ export function NguoiDungPage() {
                   size="small"
                   rowKey={(record) => `${record.sheet}::${record.dong}`}
                   dataSource={importFile.ketQua.dong}
-                  pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }}
-                  scroll={{ x: 760, y: 300 }}
+                  pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }} scroll={{ y: 300 }}
                   rowClassName={(record) => (record.loi.length ? 'ojt-row-loi' : '')}
                   columns={[
                     {

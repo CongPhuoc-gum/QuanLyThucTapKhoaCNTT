@@ -391,7 +391,6 @@ export function CanXuLyPage() {
               showSizeChanger: true,
               onChange: (page, pageSize) => { nhatKys.setPage(page); nhatKys.setPageSize(pageSize) },
             }}
-            scroll={{ x: 'max-content' }}
             rowSelection={{
               selectedRowKeys: duocChon,
               onChange: setDuocChon,
@@ -417,7 +416,6 @@ export function CanXuLyPage() {
               showSizeChanger: true,
               onChange: (page, pageSize) => { baiNops.setPage(page); baiNops.setPageSize(pageSize) },
             }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có bài nộp nào chưa chấm' }}
           />
         </Card>
@@ -438,7 +436,6 @@ export function CanXuLyPage() {
               showSizeChanger: true,
               onChange: (page, pageSize) => { dons.setPage(page); dons.setPageSize(pageSize) },
             }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có đơn nào đang chờ duyệt' }}
           />
         </Card>
@@ -459,7 +456,6 @@ export function CanXuLyPage() {
               showSizeChanger: true,
               onChange: (page, pageSize) => { hoSos.setPage(page); hoSos.setPageSize(pageSize) },
             }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Không có hồ sơ ứng tuyển mới nào' }}
           />
         </Card>

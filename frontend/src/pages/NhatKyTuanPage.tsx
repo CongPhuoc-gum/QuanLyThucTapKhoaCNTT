@@ -314,7 +314,7 @@ export function NhatKyTuanPage() {
           ) : null}
           {hasRole(R.SinhVien) && ['ChoDuyet', 'KhongDuyet'].includes(record.trangThaiDuyet) ? (
             <>
-              <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+              <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openEdit(record)} />
               <Popconfirm title="Xóa nhật ký?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
                 <Button size="small" danger>
                   Xóa

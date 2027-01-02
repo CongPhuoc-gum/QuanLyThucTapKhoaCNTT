@@ -694,7 +694,7 @@ export function DotOjtPage() {
                         cancelText="Hủy"
                         onConfirm={() => void remove(record)}
                       >
-                        <Button size="small" danger icon={<DeleteOutlined />} />
+                        <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
                       </Popconfirm>
                     ) : null}
                   </>
@@ -1132,7 +1132,7 @@ export function DotOjtPage() {
                         {bo.tenBo}: {bo.tieuChis.length} tiêu chí · {bo.tongDiem} điểm
                       </Tag>
                     ))}
-                    <Button size="small" danger icon={<DeleteOutlined />} onClick={() => setMauRubric(null)} />
+                    <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} onClick={() => setMauRubric(null)} />
                   </>
                 ) : null}
               </Space>
@@ -1235,7 +1235,7 @@ export function DotOjtPage() {
                   <Button
                     danger
                     size="small"
-                    icon={<DeleteOutlined />}
+                    title="Xóa" icon={<DeleteOutlined />}
                     disabled={thanhPhan.length <= 1}
                     onClick={() => setThanhPhan((prev) => prev.filter((_, i) => i !== index))}
                   />
@@ -1307,8 +1307,7 @@ export function DotOjtPage() {
               rowKey="maQldt"
               columns={cotXemTruocQldt}
               dataSource={previewQldt.danhSach}
-              pagination={false}
-              scroll={{ x: 'max-content', y: 240 }}
+              pagination={false} scroll={{ y: 240 }}
               locale={{ emptyText: 'Không có dòng QLDT nào khớp với danh mục hiện tại' }}
             />
             <div style={{ marginTop: 10, display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1380,8 +1379,7 @@ export function DotOjtPage() {
             rowKey={(d) => `${d.dong}-${d.maQldt}`}
             columns={columnsQldt}
             dataSource={tepQldt.ketQua.dong}
-            pagination={false}
-            scroll={{ x: 760, y: 260 }}
+            pagination={false} scroll={{ y: 260 }}
           />
         ) : null}
         {ketQuaQldt ? (

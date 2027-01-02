@@ -214,9 +214,9 @@ export function ToTrinhPage() {
           </Button>
           {isStudent && record.trangThaiDuyet === 'ChoDuyet' ? (
             <>
-              <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(record)} />
+              <Button size="small" title="Sửa" icon={<EditOutlined />} onClick={() => openEdit(record)} />
               <Popconfirm title="Xóa tờ trình?" okText="Xóa" cancelText="Hủy" onConfirm={() => void remove(record)}>
-                <Button size="small" danger icon={<DeleteOutlined />} />
+                <Button size="small" danger title="Xóa" icon={<DeleteOutlined />} />
               </Popconfirm>
             </>
           ) : null}

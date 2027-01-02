@@ -486,7 +486,6 @@ export function PhanCongPage() {
             columns={cotSv}
             dataSource={locTheoTuKhoa(nhom?.daCoViec ?? [])}
             pagination={{ pageSize: 20, showSizeChanger: true }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có sinh viên nào ở nhóm này' }}
           />
         ),
@@ -500,7 +499,6 @@ export function PhanCongPage() {
             columns={cotSv}
             dataSource={locTheoTuKhoa(nhom?.dangXuLy ?? [])}
             pagination={{ pageSize: 20, showSizeChanger: true }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có sinh viên nào ở nhóm này' }}
           />
         ),
@@ -514,7 +512,6 @@ export function PhanCongPage() {
             columns={cotSv}
             dataSource={locTheoTuKhoa(nhom?.chuaCoViec ?? [])}
             pagination={{ pageSize: 20, showSizeChanger: true }}
-            scroll={{ x: 'max-content' }}
             locale={{ emptyText: 'Chưa có sinh viên nào ở nhóm này' }}
           />
         ),
@@ -648,7 +645,6 @@ export function PhanCongPage() {
           dataSource={duLieu.data?.baiCuaDot ?? []}
           loading={duLieu.loading}
           pagination={{ pageSize: 20, showSizeChanger: true }}
-          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'Chưa có tin tuyển dụng nào còn slot' }}
         />
         <Alert
@@ -666,7 +662,6 @@ export function PhanCongPage() {
           dataSource={duLieu.data?.yeuCau ?? []}
           loading={duLieu.loading}
           pagination={{ pageSize: 20, showSizeChanger: true }}
-          scroll={{ x: 'max-content' }}
           locale={{ emptyText: 'Chưa gửi yêu cầu mở thêm chỉ tiêu nào' }}
         />
       </Card>

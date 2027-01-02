@@ -263,7 +263,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
                       </Form.Item>
                     </Col>
                     <Col xs={6} md={2}>
-                      <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
+                      <Button danger type="text" title="Xóa" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
                     </Col>
                   </Row>
                 ))}
@@ -302,7 +302,7 @@ export function BaiTuyenDungForm({ open, record, dots, onClose, onSaved }: Props
                       </Form.Item>
                     </Col>
                     <Col xs={6} md={2}>
-                      <Button danger type="text" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
+                      <Button danger type="text" title="Xóa" icon={<DeleteOutlined />} onClick={() => remove(field.name)} />
                     </Col>
                   </Row>
                 ))}
