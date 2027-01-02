@@ -215,6 +215,7 @@ CREATE TABLE dot_ojt (
     trang_thai VARCHAR(20) NOT NULL DEFAULT 'ChuanBi' CHECK (trang_thai IN ('ChuanBi','DangDienRa','DaKetThuc','DaKhoa')),
     trong_so_diem_doanh_nghiep SMALLINT NOT NULL DEFAULT 30,
     trong_so_giang_vien SMALLINT NOT NULL DEFAULT 70,
+    ma_hoc_phan CHAR(36),
     nguoi_tao CHAR(36),
     ghi_chu VARCHAR(500),
     ngay_tao TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -884,6 +885,7 @@ ALTER TABLE kinh_nghiem ADD CONSTRAINT fk_kinh_nghiem_ma_sinh_vien FOREIGN KEY (
 
 -- dot_ojt
 ALTER TABLE dot_ojt ADD CONSTRAINT fk_dot_ojt_nguoi_tao FOREIGN KEY (nguoi_tao) REFERENCES nguoi_dung(ma_nguoi_dung);
+ALTER TABLE dot_ojt ADD CONSTRAINT fk_dot_ojt_ma_hoc_phan FOREIGN KEY (ma_hoc_phan) REFERENCES hoc_phan(ma_hoc_phan);
 
 -- lich_bao_cao
 ALTER TABLE dot_thanh_phan_diem ADD CONSTRAINT fk_dot_thanh_phan_ma_dot FOREIGN KEY (ma_dot) REFERENCES dot_ojt(ma_dot) ON DELETE CASCADE;
@@ -1024,6 +1026,7 @@ ALTER TABLE lan_import ADD CONSTRAINT fk_lan_import_nguoi_thuc_hien FOREIGN KEY 
 
 ALTER TABLE ky_nang ADD CONSTRAINT uk_ky_nang_sv_danh_muc UNIQUE (ma_sinh_vien, ma_danh_muc_ky_nang);
 ALTER TABLE dot_ojt ADD CONSTRAINT uk_dot_ojt_hoc_ky_nam_hoc_ten_dot UNIQUE (hoc_ky, nam_hoc, ten_dot);
+CREATE INDEX idx_dot_ojt_ma_hoc_phan ON dot_ojt(ma_hoc_phan) WHERE ma_hoc_phan IS NOT NULL;
 -- (Đợt 2A) UNIQUE lich_bao_cao (ma_dot, loai) và phien_ojt (ma_sinh_vien, ma_dot) toàn phần
 -- được thay bằng partial unique ở BƯỚC 5 bên dưới.
 ALTER TABLE nhat_ky_tuan ADD CONSTRAINT uk_nhat_ky_tuan_phien_tuan UNIQUE (ma_phien, tuan);

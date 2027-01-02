@@ -47,6 +47,7 @@ public class DangKyMonServiceTests
             Id = MaHocPhanHkdn,
             TenHocPhan = "Học kỳ doanh nghiệp",
             LoaiMon = LoaiHocPhan.HocKyDoanhNghiep,
+            MaQldt = "5505333",
             SoTinChi = 3
         };
         var tttn = new HocPhan
@@ -54,6 +55,7 @@ public class DangKyMonServiceTests
             Id = MaHocPhanTttn,
             TenHocPhan = "Thực tập tốt nghiệp",
             LoaiMon = LoaiHocPhan.ThucTapTotNghiep,
+            MaQldt = "5505327",
             SoTinChi = 6
         };
         db.HocPhans.AddRange(hkdn, tttn);
@@ -95,13 +97,23 @@ public class DangKyMonServiceTests
 
     private static FakeCurrentUser GiaoVu() => new() { VaiTro = VaiTro.GiaoVu };
 
+    private static readonly Dictionary<string, string> MaQldtMacDinh = new()
+    {
+        [MaHocPhanHkdn] = "5505333",
+        [MaHocPhanTttn] = "5505327"
+    };
+
     private static ImportDangKyMonRequest Request(
         string maHocPhan,
         params DongImportDangKyMon[] danhSach) => new()
     {
         MaHocPhan = maHocPhan,
         TenFile = "dang-ky.xlsx",
-        DanhSach = danhSach.ToList()
+        DanhSach = danhSach.Select(d =>
+        {
+            d.MaMonQldt ??= MaQldtMacDinh.GetValueOrDefault(maHocPhan);
+            return d;
+        }).ToList()
     };
 
     private static DongImportDangKyMon Dong(
@@ -119,6 +131,32 @@ public class DangKyMonServiceTests
     // -------------------------------------------------------------------
     // Import
     // -------------------------------------------------------------------
+
+    [Fact]
+    public async Task Import_ThieuHoacSaiMaMonQldt_BaoLoiDong_KhongImport()
+    {
+        var c = await ChuanBiAsync();
+        var service = TaoService(c);
+
+        var kq = await service.ImportAsync(c.Dot.Id, new ImportDangKyMonRequest
+        {
+            MaHocPhan = MaHocPhanHkdn,
+            TenFile = "dang-ky.xlsx",
+            DanhSach = new List<DongImportDangKyMon>
+            {
+                new() { Dong = 2, MaSoSinhVien = "SV001", MaMonQldt = null },
+                new() { Dong = 3, MaSoSinhVien = "SV002", HoTen = "SV Hai", MaMonQldt = "5505327" },
+                new() { Dong = 4, MaSoSinhVien = "SV003", HoTen = "SV Ba", MaMonQldt = "KD5505333" }
+            }
+        });
+
+        Assert.Equal(3, kq.TongSoDong);
+        Assert.Equal(1, kq.ThanhCong);
+        Assert.Equal(2, kq.ThatBai);
+        Assert.Contains(kq.Loi, x => x.Contains("Dòng 2") && x.Contains("Thiếu Mã môn"));
+        Assert.Contains(kq.Loi, x => x.Contains("Dòng 3") && x.Contains("không khớp"));
+        Assert.Equal(1, await c.Db.DangKyMons.CountAsync());
+    }
 
     [Fact]
     public async Task Import_DangKyMoi_GuiThongBao_DongTrungBoQua_KhongGuiThem()

@@ -27,6 +27,10 @@ public class DotOjt : BaseEntity, IDeleteAuditable
     public short TrongSoDiemDoanhNghiep { get; set; } = 30;
     public short TrongSoGiangVien { get; set; } = 70;
 
+    /// <summary>Học phần QLDT gắn cố định với đợt (HKDN / TTTN / TTCM). Mỗi đợt 1 học phần.</summary>
+    public string? MaHocPhan { get; set; }
+    public HocPhan? HocPhanLienKet { get; set; }
+
     public string? NguoiTao { get; set; }
     public string? GhiChu { get; set; }
 }

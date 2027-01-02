@@ -77,6 +77,10 @@ public class DotOjtService : IDotOjtService
                 TrongSoDiemDoanhNghiep = d.TrongSoDiemDoanhNghiep,
                 TrongSoGiangVien = d.TrongSoGiangVien,
                 GhiChu = d.GhiChu,
+                MaHocPhan = d.MaHocPhan,
+                MaQldt = d.HocPhanLienKet != null ? d.HocPhanLienKet.MaQldt : null,
+                TenHocPhan = d.HocPhanLienKet != null ? d.HocPhanLienKet.TenHocPhan : null,
+                LoaiMon = d.HocPhanLienKet != null ? d.HocPhanLienKet.LoaiMon : null,
                 SoBaiTuyenDung = _db.BaiTuyenDungs.Count(b => b.MaDot == d.Id),
                 SoDangKyHocKyDoanhNghiep = _db.DangKyMons.Count(k => k.MaDot == d.Id
                     && k.HocPhan != null && k.HocPhan.LoaiMon == LoaiHocPhan.HocKyDoanhNghiep),
@@ -98,6 +102,7 @@ public class DotOjtService : IDotOjtService
     public async Task<DotOjtResponse> ChiTietAsync(string maDot, CancellationToken cancellationToken = default)
     {
         var dot = await _db.DotOjts.AsNoTracking()
+            .Include(d => d.HocPhanLienKet)
             .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
@@ -184,7 +189,8 @@ public class DotOjtService : IDotOjtService
             TrongSoDiemDoanhNghiep = request.TrongSoDiemDoanhNghiep,
             TrongSoGiangVien = request.TrongSoGiangVien,
             NguoiTao = _currentUser.MaNguoiDung,
-            GhiChu = request.GhiChu
+            GhiChu = request.GhiChu,
+            MaHocPhan = hocPhanLienKet.Id
         };
 
         _db.DotOjts.Add(dot);
@@ -231,7 +237,8 @@ public class DotOjtService : IDotOjtService
     {
         YeuCauQuyenQuanLyDot();
 
-        var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+        var dot = await _db.DotOjts.Include(d => d.HocPhanLienKet)
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
         if (dot.TrangThai == TrangThaiDotOjt.DaKhoa)
@@ -287,7 +294,8 @@ public class DotOjtService : IDotOjtService
     {
         YeuCauQuyenQuanLyDot();
 
-        var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+        var dot = await _db.DotOjts.Include(d => d.HocPhanLienKet)
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
         if (dot.TrangThai == request.TrangThai)
@@ -320,7 +328,8 @@ public class DotOjtService : IDotOjtService
     {
         YeuCauQuyenQuanLyDot();
 
-        var dot = await _db.DotOjts.FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
+        var dot = await _db.DotOjts.Include(d => d.HocPhanLienKet)
+            .FirstOrDefaultAsync(d => d.Id == maDot, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy đợt thực tập.");
 
         if (dot.TrangThai != TrangThaiDotOjt.ChuanBi)
@@ -361,6 +370,10 @@ public class DotOjtService : IDotOjtService
         TrongSoDiemDoanhNghiep = d.TrongSoDiemDoanhNghiep,
         TrongSoGiangVien = d.TrongSoGiangVien,
         GhiChu = d.GhiChu,
+        MaHocPhan = d.MaHocPhan,
+        MaQldt = d.HocPhanLienKet?.MaQldt,
+        TenHocPhan = d.HocPhanLienKet?.TenHocPhan,
+        LoaiMon = d.HocPhanLienKet?.LoaiMon,
         SoBaiTuyenDung = soBai,
         SoDangKyHocKyDoanhNghiep = soDangKyHkdn,
         SoDangKyThucTapTotNghiep = soDangKyTttn,

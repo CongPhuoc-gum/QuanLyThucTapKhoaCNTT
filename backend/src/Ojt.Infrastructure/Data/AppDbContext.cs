@@ -393,13 +393,15 @@ public class AppDbContext : DbContext, IAppDbContext
             e.Property(x => x.TrangThai).HasColumnName("trang_thai").HasMaxLength(20).IsRequired();
             e.Property(x => x.TrongSoDiemDoanhNghiep).HasColumnName("trong_so_diem_doanh_nghiep");
             e.Property(x => x.TrongSoGiangVien).HasColumnName("trong_so_giang_vien");
+            e.Property(x => x.MaHocPhan).HasColumnName("ma_hoc_phan").HasColumnType("char(36)");
+            e.HasOne(x => x.HocPhanLienKet).WithMany().HasForeignKey(x => x.MaHocPhan);
             e.Property(x => x.NguoiTao).HasColumnName("nguoi_tao").HasColumnType("char(36)");
             e.Property(x => x.GhiChu).HasColumnName("ghi_chu").HasMaxLength(500);
             e.Property(x => x.NgayTao).HasColumnName("ngay_tao");
             e.Property(x => x.NgaySua).HasColumnName("ngay_sua");
             e.Property(x => x.DaXoa).HasColumnName("da_xoa");
 
-            e.HasIndex(x => new { x.HocKy, x.NamHoc }).IsUnique();
+            e.HasIndex(x => new { x.HocKy, x.NamHoc, x.TenDot }).IsUnique();
         });
 
         b.Entity<DotThanhPhanDiem>(e =>

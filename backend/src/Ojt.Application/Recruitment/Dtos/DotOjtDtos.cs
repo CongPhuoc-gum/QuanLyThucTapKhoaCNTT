@@ -116,6 +116,12 @@ public class DotOjtResponse
     public string? GhiChu { get; set; }
     public int SoBaiTuyenDung { get; set; }
 
+    /// <summary>Học phần QLDT gắn với đợt (hiển thị đúng từ Danh mục học phần QLDT).</summary>
+    public string? MaHocPhan { get; set; }
+    public string? MaQldt { get; set; }
+    public string? TenHocPhan { get; set; }
+    public string? LoaiMon { get; set; }
+
     /// <summary>Số sinh viên đã đăng ký Học kỳ doanh nghiệp trong đợt.</summary>
     public int SoDangKyHocKyDoanhNghiep { get; set; }
 

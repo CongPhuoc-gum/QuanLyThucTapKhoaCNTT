@@ -120,6 +120,11 @@ export interface DotOjt {
   soBaiTuyenDung: number
   soDangKyHocKyDoanhNghiep: number
   soDangKyThucTapTotNghiep: number
+  /** Học phần QLDT gắn cố định với đợt (hiển thị đúng từ Danh mục học phần QLDT). */
+  maHocPhan?: string | null
+  maQldt?: string | null
+  tenHocPhan?: string | null
+  loaiMon?: string | null
   ngayTao: string
 }
 
@@ -198,6 +203,7 @@ export interface DangKyMon {
   nganhHoc: string | null
   heDaoTao: string | null
   maHocPhan: string
+  maQldt?: string | null
   tenHocPhan: string
   loaiMon: string
   trangThai: string
@@ -211,6 +217,7 @@ export interface DangKyCuaToi {
   hocKy: string
   namHoc: string
   maHocPhan: string
+  maQldt?: string | null
   tenHocPhan: string
   loaiMon: string
   soTinChi: number | null

@@ -20,6 +20,14 @@ export interface CotImportDangKyMon {
 export const COT_IMPORT_DANG_KY_MON: CotImportDangKyMon[] = [
   { key: 'stt', header: 'STT', width: 6 },
   {
+    key: 'maMonQldt',
+    header: 'Mã môn (Mã QLDT) (*)',
+    width: 22,
+    batBuoc: true,
+    goiY: 'Phải đúng mã QLDT của học phần đợt đang import (vd. 5505333).',
+    bietDanh: ['Mã môn', 'Mã môn (QLDT)', 'Mã học phần', 'Mã HP', 'Mã QLDT', 'MaMon', 'MaQldt'],
+  },
+  {
     key: 'maSoSinhVien',
     header: 'Mã số sinh viên (*)',
     width: 18,
@@ -46,6 +54,7 @@ export interface DongDangKyMonImport {
   /** Số dòng thật trong Excel (để báo lỗi đúng vị trí). */
   dong: number
   stt: string
+  maMonQldt: string
   maSoSinhVien: string
   hoTen: string
   lop: string
@@ -172,6 +181,7 @@ export async function docFileDangKyMon(file: File): Promise<KetQuaDocDangKyMonEx
       const giaTri = COT_IMPORT_DANG_KY_MON.map((cot) => docCot(row, cot.key))
       if (giaTri.every((item) => !item)) continue
 
+      const maMonQldt = docCot(row, 'maMonQldt')
       const maSoSinhVien = docCot(row, 'maSoSinhVien')
       const hoTen = docCot(row, 'hoTen')
       const lop = docCot(row, 'lop')
@@ -180,6 +190,8 @@ export async function docFileDangKyMon(file: File): Promise<KetQuaDocDangKyMonEx
       const heDaoTao = docCot(row, 'heDaoTao')
       const loi: string[] = []
 
+      if (!maMonQldt) loi.push('Thiếu Mã môn (Mã QLDT).')
+      if (maMonQldt.length > 30) loi.push('Mã môn tối đa 30 ký tự.')
       if (!maSoSinhVien) loi.push('Thiếu mã số sinh viên.')
       if (maSoSinhVien.length > 15) loi.push('Mã số sinh viên tối đa 15 ký tự.')
       if (!hoTen) loi.push('Thiếu họ tên sinh viên.')
@@ -193,6 +205,7 @@ export async function docFileDangKyMon(file: File): Promise<KetQuaDocDangKyMonEx
         sheet: sheet.name,
         dong: r,
         stt: docCot(row, 'stt'),
+        maMonQldt,
         maSoSinhVien,
         hoTen,
         lop,
@@ -278,7 +291,8 @@ export async function taiFileMauDangKyMon() {
 
   const ghiChu = [
     'Mỗi dòng trong sheet "Dang ky mon" là một sinh viên đăng ký học phần đang chọn khi import. Không sửa tên cột.',
-    'Cột có dấu (*) là bắt buộc: Mã số sinh viên, Họ và tên sinh viên.',
+    'Cột có dấu (*) là bắt buộc: Mã môn (Mã QLDT), Mã số sinh viên, Họ và tên sinh viên.',
+    'Mã môn (Mã QLDT) phải đúng với học phần đã chọn khi import (lấy trong Danh mục học phần QLDT kỳ này). Thiếu hoặc sai mã → dòng đó báo lỗi, không được import.',
     'Import riêng từng học phần: chọn "Học kỳ doanh nghiệp" và tải danh sách HKDN, sau đó chọn "Thực tập tốt nghiệp" và tải danh sách TTTN.',
     'Mỗi sinh viên chỉ đăng ký một học phần trong một đợt. Sinh viên đã đăng ký học phần khác phải được xoá đăng ký cũ trước khi import lại.',
     'Sinh viên đã có tài khoản được dùng lại; sinh viên chưa có tài khoản sẽ được tạo tự động với email = MSSV@sv.ute.udn.vn và mật khẩu mặc định của hệ thống.',
@@ -331,6 +345,7 @@ export async function xuatKetQuaImportDangKyMon(
   sheet.columns = [
     { header: 'STT', key: 'stt', width: 8 },
     { header: 'Dòng Excel', key: 'dong', width: 12 },
+    { header: 'Mã môn (QLDT)', key: 'maMonQldt', width: 18 },
     { header: 'Mã sinh viên', key: 'maSoSinhVien', width: 16 },
     { header: 'Họ tên', key: 'hoTen', width: 28 },
     { header: 'Lớp', key: 'lop', width: 14 },
@@ -384,6 +399,7 @@ export async function xuatKetQuaImportDangKyMon(
     sheet.addRow({
       stt: index + 1,
       dong: dong.dong,
+      maMonQldt: dong.maMonQldt,
       maSoSinhVien: dong.maSoSinhVien,
       hoTen: dong.hoTen,
       lop: dong.lop,

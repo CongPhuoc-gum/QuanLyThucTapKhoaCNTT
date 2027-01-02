@@ -48,6 +48,7 @@ public class DangKyMonResponse
     public string? NganhHoc { get; set; }
     public string? HeDaoTao { get; set; }
     public string MaHocPhan { get; set; } = string.Empty;
+    public string? MaQldt { get; set; }
     public string TenHocPhan { get; set; } = string.Empty;
     public string LoaiMon { get; set; } = string.Empty;
     public string TrangThai { get; set; } = string.Empty;
@@ -65,6 +66,10 @@ public class DongImportDangKyMon
 
     [MaxLength(15, ErrorMessage = "Mã số sinh viên tối đa 15 ký tự.")]
     public string MaSoSinhVien { get; set; } = string.Empty;
+
+    /// <summary>Mã môn (Mã QLDT) bắt buộc phải có trong file và khớp với học phần của đợt.</summary>
+    [MaxLength(30, ErrorMessage = "Mã môn tối đa 30 ký tự.")]
+    public string? MaMonQldt { get; set; }
 
     [MaxLength(100, ErrorMessage = "Họ tên sinh viên tối đa 100 ký tự.")]
     public string? HoTen { get; set; }
@@ -210,6 +215,7 @@ public class DangKyCuaToiResponse
     public string HocKy { get; set; } = string.Empty;
     public string NamHoc { get; set; } = string.Empty;
     public string MaHocPhan { get; set; } = string.Empty;
+    public string? MaQldt { get; set; }
     public string TenHocPhan { get; set; } = string.Empty;
     public string LoaiMon { get; set; } = string.Empty;
     public short? SoTinChi { get; set; }

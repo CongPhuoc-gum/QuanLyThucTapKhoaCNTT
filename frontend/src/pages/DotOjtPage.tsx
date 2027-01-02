@@ -610,6 +610,23 @@ export function DotOjtPage() {
       ),
     },
     {
+      title: 'Học phần QLDT',
+      key: 'hocPhanQldt',
+      width: 210,
+      render: (_, record) =>
+        record.tenHocPhan ? (
+          <div>
+            <div style={{ fontWeight: 600 }}>{record.tenHocPhan}</div>
+            <div className="ojt-muted">
+              {record.maQldt ? `Mã QLDT ${record.maQldt}` : 'Chưa có mã QLDT'}
+              {record.loaiMon ? ` · ${meta(LOAI_HOC_PHAN, record.loaiMon).label}` : ''}
+            </div>
+          </div>
+        ) : (
+          <Tag>Chưa gắn học phần</Tag>
+        ),
+    },
+    {
       title: 'Thời gian đợt',
       key: 'thoiGian',
       width: 195,
@@ -891,7 +908,8 @@ export function DotOjtPage() {
               <Col xs={24}>
                 <Form.Item
                   name="maHocPhanLienKet"
-                  label="Học phần (QLDT)"
+                  label="Học phần (Danh mục QLDT kỳ này)"
+                  extra="Chỉ lấy các học phần đã có trong Danh mục học phần QLDT kỳ này (có Mã QLDT). File Excel import đăng ký sau này bắt buộc có đúng mã này."
                   rules={[{ required: true, message: 'Chọn học phần từ QLDT.' }]}
                 >
                   <Select

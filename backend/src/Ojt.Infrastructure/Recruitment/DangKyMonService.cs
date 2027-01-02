@@ -127,6 +127,7 @@ public class DangKyMonService : IDangKyMonService
                 NganhHoc = d.SinhVien != null ? d.SinhVien.NganhHoc : null,
                 HeDaoTao = d.SinhVien != null ? d.SinhVien.HeDaoTao : null,
                 MaHocPhan = d.MaHocPhan,
+                MaQldt = d.HocPhan != null ? d.HocPhan.MaQldt : null,
                 TenHocPhan = d.HocPhan != null ? d.HocPhan.TenHocPhan : string.Empty,
                 LoaiMon = d.HocPhan != null ? d.HocPhan.LoaiMon : string.Empty,
                 TrangThai = d.TrangThai,
@@ -141,6 +142,15 @@ public class DangKyMonService : IDangKyMonService
             PageSize = pageSize,
             TotalItems = total
         };
+    }
+
+    /// <summary>Chuẩn hoá mã môn QLDT: chỉ giữ chữ số (bỏ tiền tố KD, khoảng trắng, dấu gạch) để so sánh 5505333 = KD5505333.</summary>
+    private static string? ChuanHoaMaMonQldt(string? ma)
+    {
+        if (string.IsNullOrWhiteSpace(ma)) return null;
+        var s = new string(ma.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        var so = new string(s.Where(char.IsDigit).ToArray());
+        return string.IsNullOrEmpty(so) ? s : so;
     }
 
     /// <summary>
@@ -160,6 +170,18 @@ public class DangKyMonService : IDangKyMonService
         var hocPhan = await _db.HocPhans.AsNoTracking()
             .FirstOrDefaultAsync(h => h.Id == request.MaHocPhan, cancellationToken)
             ?? throw AppException.NotFound("Không tìm thấy học phần.");
+
+        // Đợt đã gắn cố định học phần QLDT → chỉ được import đúng học phần đó.
+        static AppException Loi422(string message) => new(message, 422,
+            new Dictionary<string, string[]> { ["maHocPhan"] = new[] { message } });
+        if (!string.IsNullOrWhiteSpace(dot.MaHocPhan)
+            && !string.Equals(dot.MaHocPhan, hocPhan.Id, StringComparison.OrdinalIgnoreCase))
+            throw Loi422("Đợt này đã gắn với học phần khác trong Danh mục QLDT — chỉ import đúng học phần của đợt.");
+
+        // Mã môn (Mã QLDT) bắt buộc phải có trong file và khớp học phần của đợt.
+        var maQldtCanCo = ChuanHoaMaMonQldt(hocPhan.MaQldt);
+        if (string.IsNullOrEmpty(maQldtCanCo))
+            throw Loi422($"Học phần \"{hocPhan.TenHocPhan}\" chưa có mã QLDT — hãy đồng bộ Danh mục học phần QLDT trước khi import.");
 
         var ketQua = new ImportDangKyMonResponse
         {
@@ -213,6 +235,14 @@ public class DangKyMonService : IDangKyMonService
 
             try
             {
+                var maMonTrongFile = ChuanHoaMaMonQldt(dong.MaMonQldt);
+                if (string.IsNullOrEmpty(maMonTrongFile))
+                    throw new InvalidOperationException(
+                        $"Thiếu Mã môn (Mã QLDT) — file Excel phải có mã {hocPhan.MaQldt} của học phần \"{hocPhan.TenHocPhan}\".");
+                if (!string.Equals(maMonTrongFile, maQldtCanCo, StringComparison.Ordinal))
+                    throw new InvalidOperationException(
+                        $"Mã môn \"{dong.MaMonQldt?.Trim()}\" không khớp học phần \"{hocPhan.TenHocPhan}\" của đợt (cần {hocPhan.MaQldt}).");
+
                 var mssv = (dong.MaSoSinhVien ?? string.Empty).Trim();
                 var hoTen = (dong.HoTen ?? string.Empty).Trim();
                 var lop = string.IsNullOrWhiteSpace(dong.Lop) ? null : dong.Lop.Trim();
@@ -794,6 +824,7 @@ public class DangKyMonService : IDangKyMonService
                 HocKy = d.DotOjt != null ? d.DotOjt.HocKy : string.Empty,
                 NamHoc = d.DotOjt != null ? d.DotOjt.NamHoc : string.Empty,
                 MaHocPhan = d.MaHocPhan,
+                MaQldt = d.HocPhan != null ? d.HocPhan.MaQldt : null,
                 TenHocPhan = d.HocPhan != null ? d.HocPhan.TenHocPhan : string.Empty,
                 LoaiMon = d.HocPhan != null ? d.HocPhan.LoaiMon : string.Empty,
                 SoTinChi = d.HocPhan != null ? d.HocPhan.SoTinChi : null,

@@ -133,6 +133,11 @@ export function DangKyMonDotPage() {
             {meta(LOAI_HOC_PHAN, record.loaiMon).label}
           </Tag>
           <span>{record.tenHocPhan}</span>
+          {record.maQldt ? (
+            <span className="ojt-muted" style={{ fontSize: 12 }}>
+              Mã QLDT {record.maQldt}
+            </span>
+          ) : null}
         </Space>
       ),
     },
@@ -178,7 +183,7 @@ export function DangKyMonDotPage() {
           { label: 'Đăng ký học phần' },
         ]}
         title={`Đăng ký học phần${dot ? ` — ${dot.tenDot}` : ''}`}
-        description="Quản lý danh sách sinh viên đã đăng ký học phần trong đợt; nhập danh sách riêng từng học phần (HKDN / TTTN)."
+        description={`Quản lý danh sách sinh viên đã đăng ký học phần trong đợt${dot?.maQldt ? ` — Mã QLDT ${dot.maQldt}` : ''}. Mỗi đợt 1 học phần; 1 sinh viên có thể đăng ký nhiều đợt khác nhau (HKDN / TTTN / TTCM) trong cùng học kỳ, mỗi đợt gán GVHD riêng. File Excel import bắt buộc có đúng Mã môn (Mã QLDT) của học phần.`}
         actions={
           <>
             <Button icon={<ArrowLeftOutlined />} onClick={() => navigate('/dot-ojt')}>

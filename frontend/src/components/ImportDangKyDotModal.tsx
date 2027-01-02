@@ -50,6 +50,8 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
   const { message } = AntdApp.useApp()
   const [form] = Form.useForm<ImportFormValues>()
   const hocPhans = useHocPhanOptions(open)
+  const maHocPhanChon = Form.useWatch('maHocPhan', form)
+  const hocPhanChon = (hocPhans.data ?? []).find((hp) => hp.maHocPhan === maHocPhanChon)
 
   const [tepDangDoc, setTepDangDoc] = useState(false)
   const [importFile, setImportFile] = useState<{ ten: string; ketQua: KetQuaDocDangKyMonExcel } | null>(null)
@@ -118,6 +120,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
           danhSach: dongGui.map((dong) => ({
             dong: dong.dong,
             sheet: dong.sheet,
+            maMonQldt: dong.maMonQldt,
             maSoSinhVien: dong.maSoSinhVien,
             hoTen: dong.hoTen,
             lop: dong.lop || null,
@@ -152,6 +155,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
 
   const columns: TableColumnsType<DongDangKyMonImport> = [
     { title: 'Dòng', dataIndex: 'dong', width: 65 },
+    { title: 'Mã môn (QLDT)', dataIndex: 'maMonQldt', width: 130 },
     { title: 'MSSV', dataIndex: 'maSoSinhVien', width: 120 },
     { title: 'Họ tên', dataIndex: 'hoTen', width: 200 },
     { title: 'Lớp', dataIndex: 'lop', width: 110 },
@@ -252,7 +256,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
                     loading={hocPhans.loading}
                     options={(hocPhans.data ?? []).map((hocPhan) => ({
                       value: hocPhan.maHocPhan,
-                      label: `${hocPhan.tenHocPhan} (${meta(LOAI_HOC_PHAN, hocPhan.loaiMon).label})`,
+                      label: `${hocPhan.tenHocPhan}${hocPhan.maQldt ? ` · Mã QLDT ${hocPhan.maQldt}` : ''} (${meta(LOAI_HOC_PHAN, hocPhan.loaiMon).label})`,
                     }))}
                   />
                 </Form.Item>
@@ -267,6 +271,15 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
 
           {hocPhans.error ? (
             <Alert type="error" showIcon style={{ marginBottom: 12 }} message="Không tải được danh sách học phần" description={hocPhans.error} />
+          ) : null}
+          {hocPhanChon?.maQldt ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={`File Excel bắt buộc có cột «Mã môn (Mã QLDT)» = ${hocPhanChon.maQldt} của học phần «${hocPhanChon.tenHocPhan}».`}
+              description="Mã QLDT lấy đúng từ Danh mục học phần QLDT kỳ này. Thiếu hoặc sai mã → dòng đó báo lỗi, không được import."
+            />
           ) : null}
 
           <Space style={{ marginBottom: 12 }} wrap>
@@ -287,7 +300,7 @@ export function ImportDangKyDotModal({ open, onClose, onDone, dot }: Props) {
             </p>
             <p className="ant-upload-text">Nhấn hoặc kéo file Excel vào đây</p>
             <p className="ant-upload-hint">
-              Chỉ hỗ trợ .xlsx · tối đa 500 dòng · đọc mọi sheet có đủ cột Mã sinh viên + Họ tên
+              Chỉ hỗ trợ .xlsx · tối đa 500 dòng · đọc mọi sheet có đủ cột Mã môn (Mã QLDT) + Mã sinh viên + Họ tên
             </p>
           </Upload.Dragger>
 
